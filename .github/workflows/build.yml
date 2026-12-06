@@ -10,7 +10,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Extract Archive and inject All Features + Offline Patch
+      - name: Extract Archive and Inject Safe 5-in-1 Patch
         run: |
           brew install unar
           mkdir -p temp_extract www
@@ -21,56 +21,21 @@ jobs:
           cp -r "$WEB_ROOT"/* www/
           rm -f www/sw.js www/_redirects www/manifest.json
 
-          perl -i -pe 's/<script[^>]+src=["\x27]https?:\/\/[^"\x27]+["\x27][^>]*><\/script>//gi' www/index.html
-          perl -i -pe 's/<link[^>]+href=["\x27]https?:\/\/[^"\x27]+["\x27][^>]*>//gi' www/index.html
           sed -i '' 's/serviceWorker/disabledServiceWorker/g' www/index.html
+          sed -i '' 's|fonts.googleapis.com|fonts.loli.net|g' www/index.html
+          sed -i '' 's|cdn.jsdelivr.net|fastly.jsdelivr.net|g' www/index.html
 
           OHNI_JS=$(cd www && find . -name "ohni.js" | head -n 1 | sed 's|^\./||')
           OHNI_CSS=$(cd www && find . -name "ohni.css" | head -n 1 | sed 's|^\./||')
           PIN_JS=$(cd www && find . -name "pin_message.js" | head -n 1 | sed 's|^\./||')
-          STICKER_CSS_JS=$(cd www && find . -name "sticker_css.js" | head -n 1 | sed 's|^\./||')
-
-          cat << 'EOF' > boot_patch.html
-          <style>html, body { background-color: #1a1a1c !important; }</style>
-          <script>
-            (function() {
-              var bootDone = false;
-              setTimeout(function() { bootDone = true; }, 3000);
-              function isExternal(url) {
-                if (!url || typeof url !== 'string') return false;
-                return /^https?:\/\//i.test(url) && !/^https?:\/\/(localhost|127\.0\.0\.1)/i.test(url);
-              }
-              var origFetch = window.fetch;
-              window.fetch = function(input) {
-                var url = typeof input === 'string' ? input : (input && input.url);
-                if (!bootDone && isExternal(url)) return Promise.reject(new Error('Boot offline'));
-                return origFetch.apply(this, arguments);
-              };
-              var origOpen = XMLHttpRequest.prototype.open;
-              XMLHttpRequest.prototype.open = function(method, url) {
-                if (!bootDone && isExternal(url)) this._blockedBoot = true;
-                return origOpen.apply(this, arguments);
-              };
-              var origSend = XMLHttpRequest.prototype.send;
-              XMLHttpRequest.prototype.send = function() {
-                if (this._blockedBoot) { this.dispatchEvent(new Event('error')); return; }
-                return origSend.apply(this, arguments);
-              };
-              var origSetAttr = Element.prototype.setAttribute;
-              Element.prototype.setAttribute = function(name, val) {
-                if (!bootDone && (name === 'src' || name === 'href') && isExternal(val)) return;
-                return origSetAttr.apply(this, arguments);
-              };
-            })();
-          </script>
-          EOF
-
-          cat boot_patch.html www/index.html > www/index_new.html
-          mv www/index_new.html www/index.html
+          WALLET_JS=$(cd www && find . -name "wallet.js" | head -n 1 | sed 's|^\./||')
+          WALLET_CSS=$(cd www && find . -name "wallet.css" | head -n 1 | sed 's|^\./||')
 
           cat << EOF >> www/index.html
-          <link rel="stylesheet" href="${OHNI_CSS}">
+          ${OHNI_CSS:+<link rel="stylesheet" href="$OHNI_CSS">}
+          ${WALLET_CSS:+<link rel="stylesheet" href="$WALLET_CSS">}
           <style>
+            html, body { background-color: #1a1a1c !important; }
             * { -webkit-touch-callout: none !important; -webkit-user-select: none !important; user-select: none !important; }
             input, textarea, [contenteditable="true"] { -webkit-user-select: text !important; user-select: text !important; }
             img { pointer-events: none !important; }
@@ -130,30 +95,112 @@ jobs:
             .pin-fold { width: 100%; border: none; background: var(--pin-fold-bg, #d2d2d2); color: var(--pin-fold-icon, #111); border-radius: 8px; margin-top: 4px; padding: 2px 0; display: flex; justify-content: center; }
             .pin-fold svg { width: 16px; height: 16px; }
           </style>
-          <script src="${OHNI_JS}"></script>
-          <script src="${PIN_JS}"></script>
-          <script src="${STICKER_CSS_JS}"></script>
+          ${OHNI_JS:+<script src="$OHNI_JS"></script>}
+          ${PIN_JS:+<script src="$PIN_JS"></script>}
+          ${WALLET_JS:+<script src="$WALLET_JS"></script>}
           <script>
             document.addEventListener('contextmenu', function(e) {
               if (e.target.tagName !== 'INPUT' && e.target.tagName !== 'TEXTAREA') e.preventDefault();
             }, { passive: false });
 
             (function() {
-              var PIXEL_MAIL_SVG = "data:image/svg+xml;utf8," + encodeURIComponent(
-                '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" shape-rendering="crispEdges">' +
-                '<rect x="3" y="5" width="18" height="2" fill="#000"/><rect x="3" y="17" width="18" height="2" fill="#000"/>' +
-                '<rect x="2" y="7" width="2" height="10" fill="#000"/><rect x="20" y="7" width="2" height="10" fill="#000"/>' +
-                '<rect x="4" y="7" width="16" height="10" fill="#fff"/>' +
-                '<rect x="4" y="7" width="2" height="2" fill="#000"/><rect x="6" y="9" width="2" height="2" fill="#000"/>' +
-                '<rect x="8" y="11" width="2" height="2" fill="#000"/><rect x="10" y="13" width="4" height="2" fill="#000"/>' +
-                '<rect x="14" y="11" width="2" height="2" fill="#000"/><rect x="16" y="9" width="2" height="2" fill="#000"/>' +
-                '<rect x="18" y="7" width="2" height="2" fill="#000"/></svg>'
-              );
+              function safeRun(fn) { try { fn(); } catch (e) { console.warn('[SafePatch]', e); } }
 
-              function injectNewSettingsUi() {
+              // 独立拍一拍实现（不依赖新版 chat_features.js）
+              function sendSafePat(avatarEl, selfPat) {
+                if (typeof currentChatType === 'undefined' || currentChatType !== 'private') return;
+                var chat = (typeof db !== 'undefined' && db.characters) ? db.characters.find(function(c) { return c.id === currentChatId; }) : null;
+                if (!chat || !chat.patEnabled) return;
+                if (avatarEl) {
+                  avatarEl.classList.remove('pat-shake');
+                  void avatarEl.offsetWidth;
+                  avatarEl.classList.add('pat-shake');
+                  setTimeout(function() { avatarEl.classList.remove('pat-shake'); }, 600);
+                }
+                var charName = chat.remarkName || chat.realName || chat.name || 'TA';
+                var charSuffix = (chat.patCharSuffix === undefined) ? '的脑袋' : (chat.patCharSuffix || '');
+                var myName = chat.myName || '我';
+                var mySuffix = chat.patMySuffix || '';
+                var now = Date.now();
+                var visualMsg = { id: 'msg_visual_' + now, role: 'system', content: selfPat ? '[system-display:我拍了拍 自己' + mySuffix + ']' : '[system-display:我拍了拍 ' + charName + charSuffix + ']', parts: [], timestamp: now };
+                var ctxText = selfPat ? '[system: ' + myName + '拍了拍自己' + mySuffix + '。]' : '[system: ' + myName + '拍了拍你' + charSuffix + '。这是微信式的“拍一拍”小互动，可以回应。]';
+                var ctxMsg = { id: 'msg_context_' + now, role: 'user', content: ctxText, parts: [{ type: 'text', text: ctxText }], timestamp: now };
+                chat.history.push(visualMsg, ctxMsg);
+                if (typeof addMessageBubble === 'function') addMessageBubble(visualMsg, currentChatId, currentChatType);
+                if (typeof saveData === 'function') saveData();
+                if (typeof renderChatList === 'function') renderChatList();
+              }
+
+              function initSafePat() {
+                var area = document.getElementById('message-area');
+                if (!area || area.dataset.patBound) return;
+                area.dataset.patBound = '1';
+                var lastTime = 0, lastEl = null;
+                area.addEventListener('click', function(e) {
+                  var img = e.target && e.target.closest ? e.target.closest('img.message-avatar') : null;
+                  if (!img) return;
+                  var wrapper = img.closest('.message-wrapper');
+                  if (!wrapper || !(wrapper.classList.contains('received') || wrapper.classList.contains('sent'))) return;
+                  var now = Date.now();
+                  if (lastEl === img && now - lastTime < 450) {
+                    lastTime = 0; lastEl = null;
+                    sendSafePat(img, wrapper.classList.contains('sent'));
+                  } else {
+                    lastTime = now; lastEl = img;
+                  }
+                });
+              }
+
+              // 独立表情包匹配实现（不依赖新版 sticker.js）
+              function initSafeStickerMatch() {
+                var input = document.getElementById('message-input');
+                if (!input || !input.parentElement || input.dataset.smBound) return;
+                input.dataset.smBound = '1';
+                input.parentElement.style.position = 'relative';
+                var popup = document.createElement('div');
+                popup.id = 'sticker-match-popup';
+                popup.innerHTML = '<div id="sticker-match-list"></div>';
+                input.parentElement.appendChild(popup);
+                var list = popup.querySelector('#sticker-match-list');
+
+                function hide() { popup.classList.remove('visible'); }
+                function renderMatches() {
+                  if (typeof currentChatType === 'undefined' || currentChatType !== 'private' || typeof db === 'undefined') return hide();
+                  var chat = (db.characters || []).find(function(c) { return c.id === currentChatId; });
+                  if (!chat || !chat.stickerMatchEnabled || !Array.isArray(db.myStickers)) return hide();
+                  var q = input.value.trim().toLowerCase().replace(/\s+/g, '');
+                  if (!q) return hide();
+                  var matches = db.myStickers.filter(function(st) {
+                    var n = String(st.name || '').toLowerCase().replace(/\s+/g, '');
+                    return n && (n.indexOf(q) >= 0 || q.indexOf(n) >= 0);
+                  }).slice(0, 16);
+                  if (!matches.length) return hide();
+                  list.innerHTML = '';
+                  matches.forEach(function(st) {
+                    var btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'sticker-match-item';
+                    btn.innerHTML = '<img src="' + st.data + '"><span>' + st.name + '</span>';
+                    btn.addEventListener('mousedown', function(e) { e.preventDefault(); });
+                    btn.addEventListener('click', function() {
+                      if (typeof sendSticker === 'function') sendSticker(st);
+                      input.value = '';
+                      hide();
+                    });
+                    list.appendChild(btn);
+                  });
+                  var pos = parseInt(chat.stickerMatchPosition, 10) || 0;
+                  popup.style.bottom = 'calc(100% + ' + pos + 'px)';
+                  popup.classList.add('visible');
+                }
+                input.addEventListener('input', renderMatches);
+                input.addEventListener('focus', function() { if (input.value.trim()) renderMatches(); });
+                input.addEventListener('blur', function() { setTimeout(hide, 180); });
+              }
+
+              function injectSettingsUi() {
                 var funcTab = document.getElementById('setting-tab-func');
                 if (!funcTab || document.getElementById('setting-pat-enabled')) return;
-
                 var block = document.createElement('div');
                 block.innerHTML =
                   '<div class="kkt-group kkt-cluster" style="margin-top:12px;">' +
@@ -175,25 +222,14 @@ jobs:
                   '</div>';
 
                 var clearBtn = document.getElementById('clear-chat-history-btn');
-                if (clearBtn && clearBtn.parentNode === funcTab) {
-                  funcTab.insertBefore(block, clearBtn);
-                } else {
-                  funcTab.appendChild(block);
-                }
+                if (clearBtn && clearBtn.parentNode === funcTab) funcTab.insertBefore(block, clearBtn);
+                else funcTab.appendChild(block);
 
-                // 注入输入框上方的表情包匹配浮窗节点
-                var inputBox = document.getElementById('message-input');
-                if (inputBox && inputBox.parentElement && !document.getElementById('sticker-match-popup')) {
-                  inputBox.parentElement.style.position = 'relative';
-                  var pop = document.createElement('div');
-                  pop.id = 'sticker-match-popup';
-                  pop.innerHTML = '<div id="sticker-match-list"></div>';
-                  inputBox.parentElement.appendChild(pop);
-                }
-
-                // 绑定设置项读写与交互
                 document.getElementById('setting-sticker-match-enabled').addEventListener('change', function(e) {
                   document.getElementById('setting-sticker-match-position-container').style.display = e.target.checked ? 'flex' : 'none';
+                });
+                document.getElementById('setting-sticker-match-position').addEventListener('input', function(e) {
+                  document.getElementById('setting-sticker-match-position-value').textContent = e.target.value;
                 });
                 document.getElementById('setting-pat-enabled').addEventListener('change', function(e) {
                   document.getElementById('setting-pat-container').style.display = e.target.checked ? 'flex' : 'none';
@@ -234,82 +270,113 @@ jobs:
                 }
               }
 
-              function mountAll() {
-                // 1. 清空旧版 Community 并挂载独立 Oh!匿
-                var scr = document.getElementById('phone-screen');
-                if (!scr) {
-                  scr = document.createElement('div');
-                  scr.id = 'phone-screen';
-                  document.body.appendChild(scr);
-                }
-                scr.className = 'screen ohni-standalone';
-                if (!document.getElementById('ohni-root')) {
-                  scr.innerHTML = '<div id="ohni-root" class="ohni-root"></div>';
-                }
-                if (typeof window.setupOhniModule === 'function') window.setupOhniModule();
+              function bootSafeFeatures() {
+                // 1. 匿名信 Oh!匿
+                safeRun(function() {
+                  if (typeof window.setupOhniModule !== 'function') return;
+                  var PIXEL_MAIL_SVG = "data:image/svg+xml;utf8," + encodeURIComponent(
+                    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" shape-rendering="crispEdges">' +
+                    '<rect x="3" y="5" width="18" height="2" fill="#000"/><rect x="3" y="17" width="18" height="2" fill="#000"/>' +
+                    '<rect x="2" y="7" width="2" height="10" fill="#000"/><rect x="20" y="7" width="2" height="10" fill="#000"/>' +
+                    '<rect x="4" y="7" width="16" height="10" fill="#fff"/>' +
+                    '<rect x="4" y="7" width="2" height="2" fill="#000"/><rect x="6" y="9" width="2" height="2" fill="#000"/>' +
+                    '<rect x="8" y="11" width="2" height="2" fill="#000"/><rect x="10" y="13" width="4" height="2" fill="#000"/>' +
+                    '<rect x="14" y="11" width="2" height="2" fill="#000"/><rect x="16" y="9" width="2" height="2" fill="#000"/>' +
+                    '<rect x="18" y="7" width="2" height="2" fill="#000"/></svg>'
+                  );
+                  var scr = document.getElementById('phone-screen');
+                  if (!scr) { scr = document.createElement('div'); scr.id = 'phone-screen'; document.body.appendChild(scr); }
+                  scr.className = 'screen ohni-standalone';
+                  if (!document.getElementById('ohni-root')) scr.innerHTML = '<div id="ohni-root" class="ohni-root"></div>';
+                  window.setupOhniModule();
 
-                var mainGrid = document.getElementById('home-grid-layout-1');
-                if (mainGrid && !document.getElementById('app-ohni-item')) {
-                  var item = document.createElement('div');
-                  item.id = 'app-ohni-item';
-                  item.className = 'grid-item-1x1';
-                  item.setAttribute('data-id', 'app-ohni');
-                  item.innerHTML = '<a href="#" class="app-icon"><img src="' + PIXEL_MAIL_SVG + '" alt="匿名信" class="icon-img"><span class="app-name">匿名信</span></a>';
-                  item.querySelector('a').addEventListener('click', function(e) {
-                    e.preventDefault(); e.stopPropagation();
-                    scr.classList.add('active');
-                    document.body.classList.add('ohni-full');
-                    if (window.OhNi) {
-                      if (typeof window.OhNi.render === 'function') window.OhNi.render();
-                      if (typeof window.OhNi.splash === 'function') window.OhNi.splash();
-                    }
-                  });
-                  mainGrid.appendChild(item);
-                }
-
-                document.addEventListener('click', function(e) {
-                  var exitBtn = e.target.closest && e.target.closest('#ohni-root [data-act="exit"]');
-                  if (exitBtn) {
-                    e.preventDefault(); e.stopPropagation();
-                    scr.classList.remove('active');
-                    document.body.classList.remove('ohni-full');
-                  }
-                }, true);
-
-                // 2. 初始化表情包匹配、拍一拍与聊天设置 UI
-                injectNewSettingsUi();
-                if (typeof setupStickerMatchInput === 'function') setupStickerMatchInput();
-                if (typeof setupPatSystem === 'function') setupPatSystem();
-
-                // 3. 长按气泡菜单注入置顶与拍一拍快捷按钮
-                if (typeof window.createContextMenu === 'function' && !window.createContextMenu.__patched) {
-                  var origMenu = window.createContextMenu;
-                  window.createContextMenu = function(items, x, y) {
-                    try {
-                      var c = (typeof db !== 'undefined' && db.characters) ? db.characters.find(function(ch) { return ch.id === currentChatId; }) : null;
-                      var selWrapper = document.querySelector('.message-wrapper.context-active') || document.elementFromPoint(x, y)?.closest('.message-wrapper');
-                      if (c && selWrapper && selWrapper.dataset.id) {
-                        var msg = (c.history || []).find(function(m) { return m.id === selWrapper.dataset.id; });
-                        if (msg && typeof window.pinMenuItems === 'function') {
-                          var pinItems = window.pinMenuItems(c, msg);
-                          if (pinItems && pinItems.length) items = items.concat([{ separator: true }], pinItems);
-                        }
-                        if (c.patEnabled && typeof sendPatMessage === 'function') {
-                          var isSelf = selWrapper.classList.contains('sent');
-                          items.push({ label: isSelf ? '拍一拍自己' : '拍一拍TA', action: function() { sendPatMessage(selWrapper.querySelector('img.message-avatar'), isSelf); } });
-                        }
+                  var mainGrid = document.getElementById('home-grid-layout-1');
+                  if (mainGrid && !document.getElementById('app-ohni-item')) {
+                    var item = document.createElement('div');
+                    item.id = 'app-ohni-item';
+                    item.className = 'grid-item-1x1';
+                    item.setAttribute('data-id', 'app-ohni');
+                    item.innerHTML = '<a href="#" class="app-icon"><img src="' + PIXEL_MAIL_SVG + '" alt="匿名信" class="icon-img"><span class="app-name">匿名信</span></a>';
+                    item.querySelector('a').addEventListener('click', function(e) {
+                      e.preventDefault(); e.stopPropagation();
+                      scr.classList.add('active');
+                      document.body.classList.add('ohni-full');
+                      if (window.OhNi) {
+                        if (typeof window.OhNi.render === 'function') window.OhNi.render();
+                        if (typeof window.OhNi.splash === 'function') window.OhNi.splash();
                       }
-                    } catch (err) {}
-                    return origMenu.call(this, items, x, y);
-                  };
-                  window.createContextMenu.__patched = true;
-                }
+                    });
+                    mainGrid.appendChild(item);
+                  }
+                  document.addEventListener('click', function(e) {
+                    var exitBtn = e.target.closest && e.target.closest('#ohni-root [data-act="exit"]');
+                    if (exitBtn) {
+                      e.preventDefault(); e.stopPropagation();
+                      scr.classList.remove('active');
+                      document.body.classList.remove('ohni-full');
+                    }
+                  }, true);
+                });
+
+                // 2. 钱包
+                safeRun(function() {
+                  if (window.UmuWallet && typeof window.UmuWallet._init === 'function') window.UmuWallet._init();
+                  var menuGrid = document.querySelector('#more-screen .menu-grid, .menu-grid');
+                  if (menuGrid && !document.getElementById('menu-wallet-item')) {
+                    var items = Array.from(menuGrid.querySelectorAll('.menu-item'));
+                    var cal = items.find(function(el) { return el.textContent.indexOf('日历') >= 0 || el.dataset.action === 'calendar'; });
+                    var wItem = cal || (items[0] ? items[0].cloneNode(true) : document.createElement('div'));
+                    wItem.id = 'menu-wallet-item';
+                    wItem.className = 'menu-item';
+                    wItem.setAttribute('data-action', 'wallet');
+                    wItem.removeAttribute('data-target');
+                    var lbl = wItem.querySelector('.menu-item-label, span:last-child, div:last-child');
+                    if (lbl) lbl.textContent = '钱包';
+                    var svg = wItem.querySelector('svg');
+                    if (svg) svg.outerHTML = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2z"/><path d="M16 3H6a2 2 0 0 0-2 2v2h16V5a2 2 0 0 0-2-2z"/><circle cx="17" cy="14" r="1.5"/></svg>';
+                    if (!cal) menuGrid.appendChild(wItem);
+                    wItem.addEventListener('click', function(e) {
+                      e.preventDefault(); e.stopPropagation();
+                      if (window.UmuWallet && typeof window.UmuWallet.openMyWallet === 'function') window.UmuWallet.openMyWallet();
+                    });
+                  }
+                });
+
+                // 3. 表情包匹配 + 拍一拍 + 置顶消息
+                safeRun(injectSettingsUi);
+                safeRun(initSafeStickerMatch);
+                safeRun(initSafePat);
+                safeRun(function() {
+                  if (typeof window.createContextMenu === 'function' && !window.createContextMenu.__patched) {
+                    var origMenu = window.createContextMenu;
+                    window.createContextMenu = function(items, x, y) {
+                      try {
+                        var c = (typeof db !== 'undefined' && db.characters) ? db.characters.find(function(ch) { return ch.id === currentChatId; }) : null;
+                        var el = document.elementFromPoint(x, y);
+                        var selWrapper = el && el.closest ? el.closest('.message-wrapper') : null;
+                        if (c && selWrapper && selWrapper.dataset.id) {
+                          var msg = (c.history || []).find(function(m) { return m.id === selWrapper.dataset.id; });
+                          if (msg && typeof window.pinMenuItems === 'function') {
+                            var pinItems = window.pinMenuItems(c, msg);
+                            if (pinItems && pinItems.length) items = items.concat([{ separator: true }], pinItems);
+                          }
+                          if (c.patEnabled) {
+                            var isSelf = selWrapper.classList.contains('sent');
+                            items.push({ label: isSelf ? '拍一拍自己' : '拍一拍TA', action: function() { sendSafePat(selWrapper.querySelector('img.message-avatar'), isSelf); } });
+                          }
+                        }
+                      } catch (err) {}
+                      return origMenu.call(this, items, x, y);
+                    };
+                    window.createContextMenu.__patched = true;
+                  }
+                });
               }
 
               if (document.readyState === 'loading') {
-                document.addEventListener('DOMContentLoaded', function() { setTimeout(mountAll, 300); });
+                document.addEventListener('DOMContentLoaded', function() { setTimeout(bootSafeFeatures, 350); });
               } else {
-                setTimeout(mountAll, 300);
+                setTimeout(bootSafeFeatures, 350);
               }
             })();
           </script>
@@ -336,7 +403,7 @@ jobs:
             },
             "plugins": {
               "CapacitorHttp": {
-                "enabled": false
+                "enabled": true
               },
               "Keyboard": {
                 "hideFormAccessoryBar": true
