@@ -10,7 +10,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Extract Archive and inject OhNi + instant-boot patch
+      - name: Extract Archive and inject All Features + Offline Patch
         run: |
           brew install unar
           mkdir -p temp_extract www
@@ -20,46 +20,46 @@ jobs:
           WEB_ROOT=$(dirname "$INDEX_PATH")
           cp -r "$WEB_ROOT"/* www/
           rm -f www/sw.js www/_redirects www/manifest.json
-          sed -i '' 's/serviceWorker/disabledServiceWorker/g' www/index.html
-          sed -i '' 's|fonts.googleapis.com|fonts.loli.net|g' www/index.html
-          sed -i '' 's|cdn.jsdelivr.net|fastly.jsdelivr.net|g' www/index.html
-          sed -i '' 's|<script src="http|<script defer src="http|g' www/index.html
-          sed -i '' 's|rel="stylesheet" href="http|rel="preload" as="style" onload="this.rel=\x27stylesheet\x27" href="http|g' www/index.html
 
-          OHNI_JS_PATH=$(cd www && find . -name "ohni.js" | head -n 1 | sed 's|^\./||')
-          OHNI_CSS_PATH=$(cd www && find . -name "ohni.css" | head -n 1 | sed 's|^\./||')
+          perl -i -pe 's/<script[^>]+src=["\x27]https?:\/\/[^"\x27]+["\x27][^>]*><\/script>//gi' www/index.html
+          perl -i -pe 's/<link[^>]+href=["\x27]https?:\/\/[^"\x27]+["\x27][^>]*>//gi' www/index.html
+          sed -i '' 's/serviceWorker/disabledServiceWorker/g' www/index.html
+
+          OHNI_JS=$(cd www && find . -name "ohni.js" | head -n 1 | sed 's|^\./||')
+          OHNI_CSS=$(cd www && find . -name "ohni.css" | head -n 1 | sed 's|^\./||')
+          PIN_JS=$(cd www && find . -name "pin_message.js" | head -n 1 | sed 's|^\./||')
+          STICKER_CSS_JS=$(cd www && find . -name "sticker_css.js" | head -n 1 | sed 's|^\./||')
 
           cat << 'EOF' > boot_patch.html
+          <style>html, body { background-color: #1a1a1c !important; }</style>
           <script>
             (function() {
               var bootDone = false;
-              setTimeout(function() { bootDone = true; }, 2500);
+              setTimeout(function() { bootDone = true; }, 3000);
               function isExternal(url) {
                 if (!url || typeof url !== 'string') return false;
                 return /^https?:\/\//i.test(url) && !/^https?:\/\/(localhost|127\.0\.0\.1)/i.test(url);
               }
               var origFetch = window.fetch;
-              window.fetch = function(input, init) {
+              window.fetch = function(input) {
                 var url = typeof input === 'string' ? input : (input && input.url);
-                if (!bootDone && isExternal(url)) {
-                  return Promise.reject(new Error('Blocked during boot'));
-                }
+                if (!bootDone && isExternal(url)) return Promise.reject(new Error('Boot offline'));
                 return origFetch.apply(this, arguments);
               };
               var origOpen = XMLHttpRequest.prototype.open;
               XMLHttpRequest.prototype.open = function(method, url) {
-                if (!bootDone && isExternal(url)) {
-                  this._blockedBoot = true;
-                }
+                if (!bootDone && isExternal(url)) this._blockedBoot = true;
                 return origOpen.apply(this, arguments);
               };
               var origSend = XMLHttpRequest.prototype.send;
               XMLHttpRequest.prototype.send = function() {
-                if (this._blockedBoot) {
-                  this.dispatchEvent(new Event('error'));
-                  return;
-                }
+                if (this._blockedBoot) { this.dispatchEvent(new Event('error')); return; }
                 return origSend.apply(this, arguments);
+              };
+              var origSetAttr = Element.prototype.setAttribute;
+              Element.prototype.setAttribute = function(name, val) {
+                if (!bootDone && (name === 'src' || name === 'href') && isExternal(val)) return;
+                return origSetAttr.apply(this, arguments);
               };
             })();
           </script>
@@ -69,105 +69,247 @@ jobs:
           mv www/index_new.html www/index.html
 
           cat << EOF >> www/index.html
-          <link rel="stylesheet" href="${OHNI_CSS_PATH}">
+          <link rel="stylesheet" href="${OHNI_CSS}">
           <style>
-            html, body {
-              background-color: #1a1a1c !important;
-            }
-            * {
-              -webkit-touch-callout: none !important;
-              -webkit-user-select: none !important;
-              user-select: none !important;
-            }
-            input, textarea, [contenteditable="true"] {
-              -webkit-user-select: text !important;
-              user-select: text !important;
-            }
-            img {
-              pointer-events: none !important;
-            }
+            * { -webkit-touch-callout: none !important; -webkit-user-select: none !important; user-select: none !important; }
+            input, textarea, [contenteditable="true"] { -webkit-user-select: text !important; user-select: text !important; }
+            img { pointer-events: none !important; }
+            img.message-avatar { pointer-events: auto !important; }
+
+            /* Oh!匿 独立全屏容器 */
             #phone-screen.ohni-standalone {
-              position: fixed !important;
-              inset: 0 !important;
-              z-index: 9000 !important;
-              background: var(--bg-color, #f8f9fa) !important;
-              display: none;
-              flex-direction: column;
+              position: fixed !important; inset: 0 !important; width: 100% !important; height: 100% !important;
+              z-index: 9500 !important; background: var(--bg-color, #f8f9fa) !important;
+              display: none !important; flex-direction: column !important; overflow: hidden !important;
             }
-            #phone-screen.ohni-standalone.active {
-              display: flex !important;
+            #phone-screen.ohni-standalone.active { display: flex !important; }
+            html[data-ui="dark"] #phone-screen.ohni-standalone { background: #141516 !important; }
+
+            /* 表情包匹配浮窗样式 */
+            #sticker-match-popup {
+              position: absolute; left: 10px; right: 10px; bottom: calc(100% + 4px);
+              background: rgba(255,255,255,0.96); backdrop-filter: blur(10px);
+              border-radius: 14px; padding: 8px; box-shadow: 0 4px 16px rgba(0,0,0,0.12);
+              display: none; z-index: 200; overflow-x: auto;
             }
+            #sticker-match-popup.visible { display: block; }
+            #sticker-match-list { display: flex; gap: 8px; }
+            .sticker-match-item {
+              flex: none; display: flex; flex-direction: column; align-items: center; gap: 3px;
+              background: none; border: none; padding: 4px; cursor: pointer; width: 58px;
+            }
+            .sticker-match-item img { width: 46px; height: 46px; object-fit: contain; border-radius: 6px; pointer-events: auto !important; }
+            .sticker-match-item span { font-size: 10px; color: #666; max-width: 54px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+            /* 拍一拍头像震动动画 */
+            @keyframes patShakeAnim {
+              0%, 100% { transform: rotate(0deg); }
+              20% { transform: rotate(-16deg); }
+              40% { transform: rotate(14deg); }
+              60% { transform: rotate(-10deg); }
+              80% { transform: rotate(8deg); }
+            }
+            img.message-avatar.pat-shake { animation: patShakeAnim 0.55s ease; }
+
+            /* 置顶消息顶部条基础样式 */
+            .pin-bar { position: sticky; top: var(--pin-top, 8px); z-index: 50; margin: 0 12px 8px; font-size: var(--pin-font-size, 13px); }
+            .pin-surface { background: var(--pin-panel, #e0e0e0); border-radius: var(--pin-panel-radius, 8px); padding: 4px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+            .pin-card, .pin-item {
+              display: flex; align-items: center; gap: 6px; background: var(--pin-card, #fff); color: var(--pin-text, #1f1f1f);
+              border-radius: var(--pin-radius, 12px); padding: 7px 10px; cursor: pointer;
+            }
+            .pin-ico { width: 16px; height: 16px; color: var(--pin-icon, #FDBA07); flex: none; display: flex; }
+            .pin-line { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+            .pin-name { font-weight: 600; color: var(--pin-name, #1f1f1f); }
+            .pin-colon { margin: 0 4px; opacity: 0.6; }
+            .pin-remove { display: none; border: none; background: transparent; color: var(--pin-remove, #556e96); font-size: 11px; padding: 2px 6px; border-radius: 6px; }
+            .pin-bar.is-open .pin-remove { display: inline-block; }
+            .pin-list-wrap { display: none; margin-top: 4px; }
+            .pin-bar.is-open .pin-list-wrap { display: block; }
+            .pin-list { display: flex; flex-direction: column; gap: 4px; }
+            .pin-fold { width: 100%; border: none; background: var(--pin-fold-bg, #d2d2d2); color: var(--pin-fold-icon, #111); border-radius: 8px; margin-top: 4px; padding: 2px 0; display: flex; justify-content: center; }
+            .pin-fold svg { width: 16px; height: 16px; }
           </style>
-          <script src="${OHNI_JS_PATH}"></script>
+          <script src="${OHNI_JS}"></script>
+          <script src="${PIN_JS}"></script>
+          <script src="${STICKER_CSS_JS}"></script>
           <script>
             document.addEventListener('contextmenu', function(e) {
-              if (e.target.tagName !== 'INPUT' && e.target.tagName !== 'TEXTAREA') {
-                e.preventDefault();
-              }
+              if (e.target.tagName !== 'INPUT' && e.target.tagName !== 'TEXTAREA') e.preventDefault();
             }, { passive: false });
 
             (function() {
-              function mountOhniApp() {
-                if (!document.getElementById('phone-screen')) {
-                  var scr = document.createElement('div');
-                  scr.id = 'phone-screen';
-                  scr.className = 'screen ohni-standalone';
-                  scr.innerHTML = '<div id="ohni-root" class="ohni-root"></div>';
-                  document.body.appendChild(scr);
-                }
-                if (typeof window.setupOhniModule === 'function') {
-                  window.setupOhniModule();
+              var PIXEL_MAIL_SVG = "data:image/svg+xml;utf8," + encodeURIComponent(
+                '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" shape-rendering="crispEdges">' +
+                '<rect x="3" y="5" width="18" height="2" fill="#000"/><rect x="3" y="17" width="18" height="2" fill="#000"/>' +
+                '<rect x="2" y="7" width="2" height="10" fill="#000"/><rect x="20" y="7" width="2" height="10" fill="#000"/>' +
+                '<rect x="4" y="7" width="16" height="10" fill="#fff"/>' +
+                '<rect x="4" y="7" width="2" height="2" fill="#000"/><rect x="6" y="9" width="2" height="2" fill="#000"/>' +
+                '<rect x="8" y="11" width="2" height="2" fill="#000"/><rect x="10" y="13" width="4" height="2" fill="#000"/>' +
+                '<rect x="14" y="11" width="2" height="2" fill="#000"/><rect x="16" y="9" width="2" height="2" fill="#000"/>' +
+                '<rect x="18" y="7" width="2" height="2" fill="#000"/></svg>'
+              );
+
+              function injectNewSettingsUi() {
+                var funcTab = document.getElementById('setting-tab-func');
+                if (!funcTab || document.getElementById('setting-pat-enabled')) return;
+
+                var block = document.createElement('div');
+                block.innerHTML =
+                  '<div class="kkt-group kkt-cluster" style="margin-top:12px;">' +
+                    '<div class="kkt-item"><div class="kkt-item-label">表情包匹配</div><div class="kkt-item-control"><label class="kkt-switch"><input type="checkbox" id="setting-sticker-match-enabled"><span class="kkt-slider"></span></label></div></div>' +
+                    '<div class="kkt-item kkt-subitem" id="setting-sticker-match-position-container" style="display:none;flex-direction:column;align-items:stretch;gap:8px;">' +
+                      '<div style="display:flex;justify-content:space-between;"><div class="kkt-item-label">匹配弹窗位置</div><span id="setting-sticker-match-position-value" style="font-size:12px;color:#999;">0</span></div>' +
+                      '<input type="range" id="setting-sticker-match-position" min="-100" max="220" step="4" value="0" style="width:100%;accent-color:var(--primary-color);">' +
+                    '</div>' +
+                  '</div>' +
+                  '<div class="kkt-group kkt-cluster" style="margin-top:12px;">' +
+                    '<div class="kkt-item"><div class="kkt-item-label">拍一拍</div><div class="kkt-item-control"><label class="kkt-switch"><input type="checkbox" id="setting-pat-enabled"><span class="kkt-slider"></span></label></div></div>' +
+                    '<div id="setting-pat-container" style="display:none;flex-direction:column;">' +
+                      '<div class="kkt-item kkt-subitem"><div class="kkt-item-label">我的后缀</div><div class="kkt-item-control"><input type="text" id="setting-pat-my-suffix" maxlength="20" style="text-align:right;border:none;background:transparent;" placeholder="如：的脑袋"></div></div>' +
+                      '<div class="kkt-item kkt-subitem"><div class="kkt-item-label">TA的后缀</div><div class="kkt-item-control"><input type="text" id="setting-pat-char-suffix" maxlength="20" style="text-align:right;border:none;background:transparent;" placeholder="如：的脑袋"></div></div>' +
+                    '</div>' +
+                  '</div>' +
+                  '<div class="kkt-group kkt-cluster" style="margin-top:12px;">' +
+                    '<div class="kkt-item"><div class="kkt-item-label">置顶消息（长按气泡置顶）</div><div class="kkt-item-control"><label class="kkt-switch"><input type="checkbox" id="setting-pin-enabled"><span class="kkt-slider"></span></label></div></div>' +
+                  '</div>';
+
+                var clearBtn = document.getElementById('clear-chat-history-btn');
+                if (clearBtn && clearBtn.parentNode === funcTab) {
+                  funcTab.insertBefore(block, clearBtn);
+                } else {
+                  funcTab.appendChild(block);
                 }
 
-                var grids = document.querySelectorAll('.app-grid, .home-apps, .desktop-grid');
-                var targetGrid = grids.length ? grids[0] : null;
-                if (!targetGrid) {
-                  var sample = Array.from(document.querySelectorAll('div, span')).find(function(el) {
-                    return el.textContent.trim() === '世界书' || el.textContent.trim() === '小组件';
-                  });
-                  if (sample && sample.parentElement && sample.parentElement.parentElement) {
-                    targetGrid = sample.parentElement.parentElement;
-                  }
+                // 注入输入框上方的表情包匹配浮窗节点
+                var inputBox = document.getElementById('message-input');
+                if (inputBox && inputBox.parentElement && !document.getElementById('sticker-match-popup')) {
+                  inputBox.parentElement.style.position = 'relative';
+                  var pop = document.createElement('div');
+                  pop.id = 'sticker-match-popup';
+                  pop.innerHTML = '<div id="sticker-match-list"></div>';
+                  inputBox.parentElement.appendChild(pop);
                 }
-                if (targetGrid && !document.getElementById('desktop-ohni-app')) {
-                  var refItem = targetGrid.firstElementChild;
-                  var appItem = refItem ? refItem.cloneNode(true) : document.createElement('div');
-                  appItem.id = 'desktop-ohni-app';
-                  appItem.removeAttribute('data-target');
-                  appItem.removeAttribute('onclick');
-                  var label = Array.from(appItem.querySelectorAll('*')).find(function(el) {
-                    return el.children.length === 0 && el.textContent.trim().length > 0;
+
+                // 绑定设置项读写与交互
+                document.getElementById('setting-sticker-match-enabled').addEventListener('change', function(e) {
+                  document.getElementById('setting-sticker-match-position-container').style.display = e.target.checked ? 'flex' : 'none';
+                });
+                document.getElementById('setting-pat-enabled').addEventListener('change', function(e) {
+                  document.getElementById('setting-pat-container').style.display = e.target.checked ? 'flex' : 'none';
+                });
+
+                var settingsBtn = document.getElementById('chat-settings-btn');
+                if (settingsBtn) {
+                  settingsBtn.addEventListener('click', function() {
+                    setTimeout(function() {
+                      var c = (typeof db !== 'undefined' && db.characters) ? db.characters.find(function(x) { return x.id === currentChatId; }) : null;
+                      if (!c) return;
+                      var sm = document.getElementById('setting-sticker-match-enabled');
+                      if (sm) { sm.checked = !!c.stickerMatchEnabled; sm.dispatchEvent(new Event('change')); }
+                      var sp = document.getElementById('setting-sticker-match-position');
+                      if (sp) { sp.value = c.stickerMatchPosition || 0; document.getElementById('setting-sticker-match-position-value').textContent = sp.value; }
+                      var pat = document.getElementById('setting-pat-enabled');
+                      if (pat) { pat.checked = !!c.patEnabled; pat.dispatchEvent(new Event('change')); }
+                      document.getElementById('setting-pat-my-suffix').value = c.patMySuffix || '';
+                      document.getElementById('setting-pat-char-suffix').value = (c.patCharSuffix === undefined) ? '的脑袋' : c.patCharSuffix;
+                      if (typeof window.pinLoadSettings === 'function') window.pinLoadSettings(c);
+                    }, 50);
                   });
-                  if (label) label.textContent = '匿名信';
-                  var svg = appItem.querySelector('svg');
-                  if (svg) {
-                    svg.outerHTML = '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" shape-rendering="crispEdges"><rect x="3" y="5" width="18" height="14"/><polyline points="3 7 12 13 21 7"/></svg>';
-                  }
-                  appItem.addEventListener('click', function(e) {
-                    e.stopPropagation();
-                    var scr = document.getElementById('phone-screen');
-                    if (scr) {
-                      scr.classList.add('active');
-                      if (window.OhNi && typeof window.OhNi.splash === 'function') {
-                        window.OhNi.splash();
-                      }
+                }
+
+                var form = document.getElementById('chat-settings-form');
+                if (form) {
+                  form.addEventListener('submit', function() {
+                    var c = (typeof db !== 'undefined' && db.characters) ? db.characters.find(function(x) { return x.id === currentChatId; }) : null;
+                    if (!c) return;
+                    c.stickerMatchEnabled = !!document.getElementById('setting-sticker-match-enabled').checked;
+                    c.stickerMatchPosition = parseInt(document.getElementById('setting-sticker-match-position').value, 10) || 0;
+                    c.patEnabled = !!document.getElementById('setting-pat-enabled').checked;
+                    c.patMySuffix = document.getElementById('setting-pat-my-suffix').value.trim();
+                    c.patCharSuffix = document.getElementById('setting-pat-char-suffix').value.trim();
+                    if (typeof window.pinSaveSettings === 'function') window.pinSaveSettings(c);
+                    if (typeof saveData === 'function') saveData();
+                  });
+                }
+              }
+
+              function mountAll() {
+                // 1. 清空旧版 Community 并挂载独立 Oh!匿
+                var scr = document.getElementById('phone-screen');
+                if (!scr) {
+                  scr = document.createElement('div');
+                  scr.id = 'phone-screen';
+                  document.body.appendChild(scr);
+                }
+                scr.className = 'screen ohni-standalone';
+                if (!document.getElementById('ohni-root')) {
+                  scr.innerHTML = '<div id="ohni-root" class="ohni-root"></div>';
+                }
+                if (typeof window.setupOhniModule === 'function') window.setupOhniModule();
+
+                var mainGrid = document.getElementById('home-grid-layout-1');
+                if (mainGrid && !document.getElementById('app-ohni-item')) {
+                  var item = document.createElement('div');
+                  item.id = 'app-ohni-item';
+                  item.className = 'grid-item-1x1';
+                  item.setAttribute('data-id', 'app-ohni');
+                  item.innerHTML = '<a href="#" class="app-icon"><img src="' + PIXEL_MAIL_SVG + '" alt="匿名信" class="icon-img"><span class="app-name">匿名信</span></a>';
+                  item.querySelector('a').addEventListener('click', function(e) {
+                    e.preventDefault(); e.stopPropagation();
+                    scr.classList.add('active');
+                    document.body.classList.add('ohni-full');
+                    if (window.OhNi) {
+                      if (typeof window.OhNi.render === 'function') window.OhNi.render();
+                      if (typeof window.OhNi.splash === 'function') window.OhNi.splash();
                     }
                   });
-                  targetGrid.appendChild(appItem);
+                  mainGrid.appendChild(item);
                 }
 
                 document.addEventListener('click', function(e) {
                   var exitBtn = e.target.closest && e.target.closest('#ohni-root [data-act="exit"]');
                   if (exitBtn) {
-                    var scr = document.getElementById('phone-screen');
-                    if (scr) scr.classList.remove('active');
+                    e.preventDefault(); e.stopPropagation();
+                    scr.classList.remove('active');
+                    document.body.classList.remove('ohni-full');
                   }
                 }, true);
+
+                // 2. 初始化表情包匹配、拍一拍与聊天设置 UI
+                injectNewSettingsUi();
+                if (typeof setupStickerMatchInput === 'function') setupStickerMatchInput();
+                if (typeof setupPatSystem === 'function') setupPatSystem();
+
+                // 3. 长按气泡菜单注入置顶与拍一拍快捷按钮
+                if (typeof window.createContextMenu === 'function' && !window.createContextMenu.__patched) {
+                  var origMenu = window.createContextMenu;
+                  window.createContextMenu = function(items, x, y) {
+                    try {
+                      var c = (typeof db !== 'undefined' && db.characters) ? db.characters.find(function(ch) { return ch.id === currentChatId; }) : null;
+                      var selWrapper = document.querySelector('.message-wrapper.context-active') || document.elementFromPoint(x, y)?.closest('.message-wrapper');
+                      if (c && selWrapper && selWrapper.dataset.id) {
+                        var msg = (c.history || []).find(function(m) { return m.id === selWrapper.dataset.id; });
+                        if (msg && typeof window.pinMenuItems === 'function') {
+                          var pinItems = window.pinMenuItems(c, msg);
+                          if (pinItems && pinItems.length) items = items.concat([{ separator: true }], pinItems);
+                        }
+                        if (c.patEnabled && typeof sendPatMessage === 'function') {
+                          var isSelf = selWrapper.classList.contains('sent');
+                          items.push({ label: isSelf ? '拍一拍自己' : '拍一拍TA', action: function() { sendPatMessage(selWrapper.querySelector('img.message-avatar'), isSelf); } });
+                        }
+                      }
+                    } catch (err) {}
+                    return origMenu.call(this, items, x, y);
+                  };
+                  window.createContextMenu.__patched = true;
+                }
               }
+
               if (document.readyState === 'loading') {
-                document.addEventListener('DOMContentLoaded', function() { setTimeout(mountOhniApp, 300); });
+                document.addEventListener('DOMContentLoaded', function() { setTimeout(mountAll, 300); });
               } else {
-                setTimeout(mountOhniApp, 300);
+                setTimeout(mountAll, 300);
               }
             })();
           </script>
@@ -194,7 +336,7 @@ jobs:
             },
             "plugins": {
               "CapacitorHttp": {
-                "enabled": true
+                "enabled": false
               },
               "Keyboard": {
                 "hideFormAccessoryBar": true
