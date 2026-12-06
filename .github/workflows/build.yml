@@ -2109,8 +2109,15 @@ jobs:
                         area.dataset.origPadBottom = parseFloat(window.getComputedStyle(area).paddingBottom) || 12;
                       }
                       var basePad = parseFloat(area.dataset.origPadBottom) || 12;
-                      area.style.paddingBottom = (nextH > 0 ? (basePad + nextH) : basePad) + 'px';
-                      area.scrollTop = Math.max(0, area.scrollTop + delta);
+                      if (delta > 0) {
+                        // 键盘弹出：先增加底部留白撑开滚动高度，再向下滚动对应距离
+                        area.style.paddingBottom = (basePad + nextH) + 'px';
+                        area.scrollTop = Math.max(0, area.scrollTop + delta);
+                      } else {
+                        // 键盘收起：先回退 scrollTop，再恢复 paddingBottom（避免浏览器先截断 scrollTop 导致多减一次）
+                        area.scrollTop = Math.max(0, area.scrollTop + delta);
+                        area.style.paddingBottom = (nextH > 0 ? (basePad + nextH) : basePad) + 'px';
+                      }
                     }
 
                     if (typeof window.refreshStickerMatchPopup === 'function') {
