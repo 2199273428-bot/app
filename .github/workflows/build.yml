@@ -20,6 +20,29 @@ jobs:
           cp -r "$WEB_ROOT"/* www/
           rm -f www/sw.js www/_redirects www/manifest.json
           sed -i '' 's/serviceWorker/disabledServiceWorker/g' www/index.html
+          cat << 'EOF' >> www/index.html
+          <style>
+            * {
+              -webkit-touch-callout: none !important;
+              -webkit-user-select: none !important;
+              user-select: none !important;
+            }
+            input, textarea, [contenteditable="true"] {
+              -webkit-user-select: text !important;
+              user-select: text !important;
+            }
+            img {
+              pointer-events: none !important;
+            }
+          </style>
+          <script>
+            document.addEventListener('contextmenu', function(e) {
+              if (e.target.tagName !== 'INPUT' && e.target.tagName !== 'TEXTAREA') {
+                e.preventDefault();
+              }
+            }, { passive: false });
+          </script>
+          EOF
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -29,7 +52,7 @@ jobs:
       - name: Initialize Capacitor iOS Project
         run: |
           npm init -y
-          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/ios@6
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/ios@6 @capacitor/keyboard@6
           cat << 'EOF' > capacitor.config.json
           {
             "appId": "com.custom.miniphone",
@@ -42,6 +65,9 @@ jobs:
             "plugins": {
               "CapacitorHttp": {
                 "enabled": true
+              },
+              "Keyboard": {
+                "hideFormAccessoryBar": true
               }
             }
           }
