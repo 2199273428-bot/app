@@ -42,6 +42,14 @@ jobs:
             img { pointer-events: none !important; }
             img.message-avatar { pointer-events: auto !important; }
 
+            /* 锁定聊天顶栏层级，防止消息区域随键盘上移时覆盖顶栏 */
+            #chat-screen .chat-header,
+            #chat-screen .header,
+            .chat-screen .chat-header {
+              position: relative !important;
+              z-index: 60 !important;
+            }
+
             /* 修复 user 送出亲属卡重复渲染两张卡片的问题 */
             .message-bubble-row .wl-invite + .wl-invite { display: none !important; }
 
@@ -2071,22 +2079,66 @@ jobs:
                   }
                 });
 
-                // 5. 键盘弹出时保持原生上推并自动滚动消息列表到底部
+                // 5. 顶栏固定不动，仅让聊天区域与底栏（输入栏）随键盘同步上下联动
                 safeRun(function() {
-                  function scrollToBottomOnKeyboard() {
+                  var activeOffset = 0;
+
+                  function applyChatShift(shiftPx) {
                     var area = document.getElementById('message-area');
-                    if (!area) return;
-                    area.scrollTop = area.scrollHeight;
+                    var inputEl = document.getElementById('message-input');
+                    var inputBar = inputEl ? (inputEl.closest('.chat-input-wrapper, .chat-input-bar, .input-area') || inputEl.parentElement) : null;
+                    var panel = document.getElementById('chat-expansion-panel');
+
+                    var val = shiftPx > 0 ? 'translateY(-' + shiftPx + 'px)' : '';
+                    if (area) area.style.transform = val;
+                    if (inputBar) inputBar.style.transform = val;
+                    if (panel) panel.style.transform = val;
+                    activeOffset = shiftPx;
                   }
+
+                  function syncKeyboardShift() {
+                    if (window.scrollY !== 0) window.scrollTo(0, 0);
+
+                    var vv = window.visualViewport;
+                    var kbHeight = 0;
+                    if (vv) {
+                      kbHeight = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+                    }
+
+                    var inputEl = document.getElementById('message-input');
+                    var inputBar = inputEl ? (inputEl.closest('.chat-input-wrapper, .chat-input-bar, .input-area') || inputEl.parentElement) : null;
+
+                    if (kbHeight > 50) {
+                      var barBottomFromWinBottom = 0;
+                      if (inputBar) {
+                        var rect = inputBar.getBoundingClientRect();
+                        barBottomFromWinBottom = Math.max(0, window.innerHeight - (rect.bottom + activeOffset));
+                      }
+                      var needShift = Math.max(0, kbHeight - barBottomFromWinBottom);
+                      applyChatShift(needShift);
+                    } else {
+                      applyChatShift(0);
+                    }
+                  }
+
                   if (window.visualViewport) {
-                    window.visualViewport.addEventListener('resize', scrollToBottomOnKeyboard);
+                    window.visualViewport.addEventListener('resize', syncKeyboardShift);
+                    window.visualViewport.addEventListener('scroll', syncKeyboardShift);
                   }
-                  window.addEventListener('resize', scrollToBottomOnKeyboard);
+                  window.addEventListener('resize', syncKeyboardShift);
+                  window.addEventListener('scroll', function() {
+                    if (window.scrollY !== 0) window.scrollTo(0, 0);
+                  }, { passive: true });
+
                   var msgInput = document.getElementById('message-input');
                   if (msgInput) {
                     msgInput.addEventListener('focus', function() {
-                      setTimeout(scrollToBottomOnKeyboard, 120);
-                      setTimeout(scrollToBottomOnKeyboard, 350);
+                      setTimeout(syncKeyboardShift, 60);
+                      setTimeout(syncKeyboardShift, 260);
+                    });
+                    msgInput.addEventListener('blur', function() {
+                      setTimeout(syncKeyboardShift, 60);
+                      setTimeout(syncKeyboardShift, 260);
                     });
                   }
                 });
