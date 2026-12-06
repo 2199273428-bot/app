@@ -10,7 +10,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Extract Archive and Inject Safe 5-in-1 Patch
+      - name: Extract Archive and Inject Safe 10-in-1 Patch
         run: |
           brew install unar
           mkdir -p temp_extract www
@@ -30,6 +30,8 @@ jobs:
           PIN_JS=$(cd www && find . -name "pin_message.js" | head -n 1 | sed 's|^\./||')
           WALLET_JS=$(cd www && find . -name "wallet.js" | head -n 1 | sed 's|^\./||')
           WALLET_CSS=$(cd www && find . -name "wallet.css" | head -n 1 | sed 's|^\./||')
+          CAL_JS=$(cd www && find . -name "calendar.js" | head -n 1 | sed 's|^\./||')
+          HEALTH_JS=$(cd www && find . -name "health.js" | head -n 1 | sed 's|^\./||')
 
           cat << EOF >> www/index.html
           ${OHNI_CSS:+<link rel="stylesheet" href="$OHNI_CSS">}
@@ -98,6 +100,8 @@ jobs:
           ${OHNI_JS:+<script src="$OHNI_JS"></script>}
           ${PIN_JS:+<script src="$PIN_JS"></script>}
           ${WALLET_JS:+<script src="$WALLET_JS"></script>}
+          ${CAL_JS:+<script src="$CAL_JS"></script>}
+          ${HEALTH_JS:+<script src="$HEALTH_JS"></script>}
           <script>
             document.addEventListener('contextmenu', function(e) {
               if (e.target.tagName !== 'INPUT' && e.target.tagName !== 'TEXTAREA') e.preventDefault();
@@ -106,7 +110,7 @@ jobs:
             (function() {
               function safeRun(fn) { try { fn(); } catch (e) { console.warn('[SafePatch]', e); } }
 
-              // 独立拍一拍实现（不依赖新版 chat_features.js）
+              // 独立拍一拍
               function sendSafePat(avatarEl, selfPat) {
                 if (typeof currentChatType === 'undefined' || currentChatType !== 'private') return;
                 var chat = (typeof db !== 'undefined' && db.characters) ? db.characters.find(function(c) { return c.id === currentChatId; }) : null;
@@ -151,7 +155,7 @@ jobs:
                 });
               }
 
-              // 独立表情包匹配实现（不依赖新版 sticker.js）
+              // 独立表情包匹配
               function initSafeStickerMatch() {
                 var input = document.getElementById('message-input');
                 if (!input || !input.parentElement || input.dataset.smBound) return;
@@ -196,6 +200,82 @@ jobs:
                 input.addEventListener('input', renderMatches);
                 input.addEventListener('focus', function() { if (input.value.trim()) renderMatches(); });
                 input.addEventListener('blur', function() { setTimeout(hide, 180); });
+              }
+
+              // 独立暂停 + 投票 + 问卷入口
+              function initExtraPanelBtns() {
+                var grid = document.querySelector('#chat-expansion-panel .expansion-grid');
+                if (!grid || document.getElementById('safe-pause-btn')) return;
+
+                var extraHtml =
+                  '<div class="expansion-item" id="safe-pause-btn"><div class="expansion-item-icon">' +
+                  '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><rect x="9" y="9" width="6" height="6" fill="currentColor"/></svg>' +
+                  '</div><span class="expansion-item-name" id="safe-pause-label">暂停</span></div>' +
+                  '<div class="expansion-item" id="safe-vote-btn"><div class="expansion-item-icon">' +
+                  '<svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M5 22q-.825 0-1.412-.587T3 20v-4.55l2.75-3.125l1.425 1.425l-2 2.25h13.65l-1.95-2.2l1.425-1.425L21 15.45V20q0 .825-.587 1.413T19 22zm5.6-7.6l-3.475-3.525Q6.55 10.3 6.55 9.45t.575-1.425l4.9-4.9q.575-.575 1.425-.575t1.425.575L18.4 6.6q.575.575.588 1.412t-.563 1.413l-5 5q-.575.575-1.412.563T10.6 14.4"/></svg>' +
+                  '</div><span class="expansion-item-name">投票</span></div>' +
+                  '<div class="expansion-item" id="safe-qn-btn"><div class="expansion-item-icon">' +
+                  '<svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M5 21q-.825 0-1.412-.587T3 19V5q0-.825.588-1.412T5 3h6.525q.5 0 .75.313t.25.687t-.262.688T11.5 5H5v14h14v-6.525q0-.5.313-.75t.687-.25t.688.25t.312.75V19q0 .825-.587 1.413T19 21zm4-7v-2.425q0-.4.15-.763t.425-.637l8.6-8.6q.3-.3.675-.45t.75-.15q.4 0 .763.15t.662.45L22.425 3q.275.3.425.663T23 4.4t-.137.738t-.438.662l-8.6 8.6q-.275.275-.637.438t-.763.162H10q-.425 0-.712-.288T9 14"/></svg>' +
+                  '</div><span class="expansion-item-name">问卷</span></div>';
+                grid.insertAdjacentHTML('beforeend', extraHtml);
+
+                document.getElementById('safe-pause-btn').addEventListener('click', function() {
+                  if (typeof currentChatType === 'undefined' || currentChatType !== 'private') return showToast && showToast('暂停仅支持私聊');
+                  var chat = db.characters.find(function(c) { return c.id === currentChatId; });
+                  if (!chat) return;
+                  chat.isChatPaused = !chat.isChatPaused;
+                  if (chat.autoReply) {
+                    if (chat.isChatPaused) {
+                      chat._savedAutoReply = !!chat.autoReply.enabled;
+                      chat.autoReply.enabled = false;
+                    } else if (chat._savedAutoReply !== undefined) {
+                      chat.autoReply.enabled = chat._savedAutoReply;
+                    }
+                  }
+                  var lbl = document.getElementById('safe-pause-label');
+                  if (lbl) lbl.textContent = chat.isChatPaused ? '已暂停' : '暂停';
+                  if (typeof saveData === 'function') saveData();
+                  if (typeof showToast === 'function') showToast(chat.isChatPaused ? '已暂停当前对话与主动消息' : '已恢复对话');
+                  if (typeof showPanel === 'function') showPanel('none');
+                });
+
+                document.getElementById('safe-vote-btn').addEventListener('click', function() {
+                  if (typeof currentChatType === 'undefined' || currentChatType !== 'private') return showToast && showToast('投票仅支持私聊');
+                  var title = prompt('发起投票标题（例如：今晚吃什么？）');
+                  if (!title || !title.trim()) return;
+                  var optsStr = prompt('输入投票选项，用斜杠 / 隔开（例如：火锅/烧烤/日料）');
+                  if (!optsStr || !optsStr.trim()) return;
+                  var opts = optsStr.split(/[\/／、,，]/).map(function(s) { return s.trim(); }).filter(Boolean);
+                  if (opts.length < 2) return showToast && showToast('至少需要两个选项');
+                  var chat = db.characters.find(function(c) { return c.id === currentChatId; });
+                  if (!chat) return;
+                  var myName = chat.myName || '我';
+                  var content = '[' + myName + '发起了投票：' + title.trim() + '|' + opts.join('|') + ']';
+                  var msg = { id: 'msg_' + Date.now(), role: 'user', content: content, parts: [{ type: 'text', text: content }], timestamp: Date.now() };
+                  chat.history.push(msg);
+                  if (typeof addMessageBubble === 'function') addMessageBubble(msg, currentChatId, currentChatType);
+                  if (typeof saveData === 'function') saveData();
+                  if (typeof showPanel === 'function') showPanel('none');
+                });
+
+                document.getElementById('safe-qn-btn').addEventListener('click', function() {
+                  if (typeof currentChatType === 'undefined' || currentChatType !== 'private') return showToast && showToast('问卷仅支持私聊');
+                  var title = prompt('发起问卷标题（例如：情侣默契小问卷）');
+                  if (!title || !title.trim()) return;
+                  var qsStr = prompt('输入问卷问题，多道题用 | 隔开（例如：最喜欢我的哪一点？|最想去哪里旅行？）');
+                  if (!qsStr || !qsStr.trim()) return;
+                  var qs = qsStr.split(/[|｜]/).map(function(s) { return s.trim(); }).filter(Boolean);
+                  if (!qs.length) return;
+                  var chat = db.characters.find(function(c) { return c.id === currentChatId; });
+                  if (!chat) return;
+                  var myName = chat.myName || '我';
+                  var content = '[' + myName + '发起了双向问卷：' + title.trim() + '|' + qs.join('|') + ']';
+                  var msg = { id: 'msg_' + Date.now(), role: 'user', content: content, parts: [{ type: 'text', text: content }], timestamp: Date.now() };
+                  chat.history.push(msg);
+                  if (typeof addMessageBubble === 'function') addMessageBubble(msg, currentChatId, currentChatType);
+                  if (typeof saveData === 'function') saveData();
+                  if (typeof showPanel === 'function') showPanel('none');
+                });
               }
 
               function injectSettingsUi() {
@@ -342,7 +422,12 @@ jobs:
                   }
                 });
 
-                // 3. 表情包匹配 + 拍一拍 + 置顶消息
+                // 3. 日历与健康
+                safeRun(function() { if (typeof window.setupCalendarFeature === 'function') window.setupCalendarFeature(); });
+                safeRun(function() { if (typeof window.setupHealthFeature === 'function') window.setupHealthFeature(); });
+
+                // 4. 暂停、投票、问卷、表情包匹配、拍一拍、置顶消息
+                safeRun(initExtraPanelBtns);
                 safeRun(injectSettingsUi);
                 safeRun(initSafeStickerMatch);
                 safeRun(initSafePat);
