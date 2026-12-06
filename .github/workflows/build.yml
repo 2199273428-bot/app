@@ -27,7 +27,7 @@ jobs:
       - name: Initialize Capacitor iOS Project
         run: |
           npm init -y
-          npm install @capacitor/core @capacitor/cli @capacitor/ios
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/ios@6
           npx cap init "小手机" "com.custom.miniphone" --web-dir=www
           npx cap add ios
 
