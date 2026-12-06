@@ -42,7 +42,7 @@ jobs:
             img { pointer-events: none !important; }
             img.message-avatar { pointer-events: auto !important; }
 
-            /* Oh!匿 独立全屏容器（与底栏 UwU 社区彻底隔离） */
+            /* Oh!匿 独立全屏容器（与底栏社区完全隔离） */
             #ohni-standalone-screen {
               position: fixed !important; inset: 0 !important; width: 100% !important; height: 100% !important;
               z-index: 9500 !important; background: var(--bg-color, #f8f9fa) !important;
@@ -137,7 +137,25 @@ jobs:
             .ext-sheet-done { border: none; background: #f1f3f4; color: #333; padding: 5px 14px; border-radius: 14px; font-size: 12px; font-weight: 600; cursor: pointer; }
             .ext-sheet-body { flex: 1; overflow-y: auto; padding: 12px 14px 28px; }
 
-            /* ---------- 独立真投票卡片样式 ---------- */
+            /* 亲属卡卡片样式（聊天气泡内渲染） */
+            .fc-bubble-card {
+              width: 215px; border-radius: 14px; overflow: hidden; text-align: left;
+              background: linear-gradient(135deg, #f3a683 0%, #f7d794 100%);
+              color: #2f261d; box-shadow: 0 4px 14px rgba(243, 166, 131, 0.28);
+            }
+            .fc-bubble-top { padding: 12px 14px 10px; display: flex; align-items: center; gap: 10px; }
+            .fc-bubble-ico {
+              width: 34px; height: 34px; border-radius: 50%; background: rgba(255,255,255,0.45);
+              display: flex; align-items: center; justify-content: center; flex: none;
+            }
+            .fc-bubble-title { font-size: 14px; font-weight: 700; line-height: 1.25; }
+            .fc-bubble-amt { font-size: 12px; opacity: 0.85; margin-top: 2px; }
+            .fc-bubble-foot {
+              padding: 5px 14px; background: rgba(255,255,255,0.35);
+              font-size: 10px; display: flex; justify-content: space-between; align-items: center;
+            }
+
+            /* 独立真投票卡片样式 */
             .vote-poll {
               width: 185px; padding: 11px 11px 9px; border: 0; border-radius: 16px;
               background: linear-gradient(160deg, color-mix(in srgb, var(--primary-color, #cee4f1) 34%, #fff) 0%, #fff 64%);
@@ -174,7 +192,7 @@ jobs:
             .vote-poll .vote-add-input { flex: 1; min-width: 0; border: 0; background: #f1f3f4; border-radius: 10px; padding: 5px 8px; font-size: 12px; color: #222; }
             .vote-poll .vote-add-confirm { border: 0; border-radius: 10px; background: #2a3032; color: #fff; padding: 5px 9px; font-size: 11px; cursor: pointer; }
 
-            /* ---------- 独立真问卷卡片样式 ---------- */
+            /* 独立真问卷卡片样式 */
             .qn-modepill { display: inline-block; font-size: 10px; padding: 2px 7px; border-radius: 9px; background: rgba(0, 0, 0, .06); color: #6d777a; }
             .qn-card {
               width: 188px; padding: 11px 12px 10px; border: 0; border-radius: 16px; overflow: hidden; position: relative;
@@ -254,7 +272,6 @@ jobs:
             (function() {
               function safeRun(fn) { try { fn(); } catch (e) { console.warn('[SafePatch]', e); } }
 
-              // 辅助：往当前聊天写入一条 AI 可见但聊天界面隐藏的系统上下文
               function pushHiddenContext(chat, text) {
                 if (!chat || !Array.isArray(chat.history)) return;
                 var now = Date.now();
@@ -268,75 +285,66 @@ jobs:
                 });
               }
 
-              // 完整教给 AI 如何使用拍一拍、置顶、日历、健康、钱包/亲属卡、投票、问卷的指令说明书
+              // 给 AI 的指令：全部采用双方括号 [[ACT:...]]（不会被旧版主程序当成 HTML 标签过滤掉！）
               function buildRealtimeAwarenessNote() {
                 if (typeof currentChatType === 'undefined' || currentChatType !== 'private' || typeof db === 'undefined') return '';
                 var chat = (db.characters || []).find(function(c) { return c.id === currentChatId; });
                 if (!chat) return '';
-                var charName = chat.realName || chat.name || '我';
                 var myName = chat.myName || '你';
                 var notes = [];
 
-                // 1. 置顶消息感知与主动置顶指令
-                if (Array.isArray(chat.pinnedMessages) && chat.pinnedMessages.length > 0) {
-                  var pinTexts = chat.pinnedMessages.map(function(p) {
-                    var pid = p && (p.id || p);
-                    var m = (chat.history || []).find(function(x) { return x.id === pid; });
-                    return (p && p.text) || (m && m.content) || '';
-                  }).filter(Boolean);
+                // 1. 置顶消息（优先调用 pinPromptText，兜底读取 pinnedMessages）
+                if (typeof window.pinPromptText === 'function') {
+                  var pt = window.pinPromptText(chat);
+                  if (pt) notes.push(pt);
+                } else if (Array.isArray(chat.pinnedMessages) && chat.pinnedMessages.length > 0) {
+                  var pinTexts = chat.pinnedMessages.map(function(p) { return (p && p.text) || ''; }).filter(Boolean);
                   if (pinTexts.length) notes.push('【当前聊天置顶消息】：' + pinTexts.join('；'));
                 }
-                if (chat.pinEnabled) {
-                  notes.push('【置顶功能】：你可以随时把重要的话或约定置顶，格式为单独一条消息：[' + charName + '置顶了消息：要置顶的内容]');
-                }
+                notes.push('【置顶指令】：若要置顶重要约定或消息，请单独发一条消息，内容严格为：[[ACT:PIN|要置顶的文字内容]]');
 
-                // 2. 拍一拍主动触发指令
+                // 2. 拍一拍（统一渲染成灰色小字系统提示）
                 if (chat.patEnabled) {
-                  notes.push('【拍一拍功能】：你可以随时拍一拍对方，格式为单独一条消息：[' + charName + '拍了拍' + myName + ']');
+                  notes.push('【拍一拍指令】：若要拍一拍对方，请单独发一条消息，内容严格为：[[ACT:PAT|' + myName + ']]');
                 }
 
-                // 3. 健康数据感知与关心指令
-                var hd = chat.healthData || db.healthData || {};
-                var hParts = [];
-                if (hd.steps) hParts.push('今日步数 ' + hd.steps + ' 步');
-                if (hd.sleep) hParts.push('睡眠 ' + hd.sleep);
-                if (hd.heartRate) hParts.push('心率 ' + hd.heartRate);
-                if (hd.mood || hd.status) hParts.push('身体状态：' + (hd.mood || hd.status));
-                if (hParts.length) {
-                  notes.push('【对方健康记录】：' + hParts.join('，') + '（可自然关心对方的作息或运动）');
+                // 3. 健康模块（直接调用 health.js 原生生成的经期与吃药摘要）
+                if (typeof window.healthPromptText === 'function') {
+                  var ht = window.healthPromptText(chat);
+                  if (ht) {
+                    notes.push(ht);
+                    notes.push('【健康记录指令】：若对方说经期开始/结束或已吃药，可单独发一条消息帮忙记录：[[ACT:HEALTH|经期开始|YYYY-MM-DD]] 或 [[ACT:HEALTH|经期结束|YYYY-MM-DD]] 或 [[ACT:HEALTH|吃药|药名]]');
+                  }
                 }
 
-                // 4. 共享日历感知与主动添加日程指令
-                var evs = chat.calendarEvents || db.calendarEvents;
-                if (Array.isArray(evs) && evs.length > 0) {
-                  var recentEvs = evs.slice(-5).map(function(ev) {
-                    return (ev.date || '') + ' ' + (ev.title || ev.text || '');
-                  }).filter(Boolean);
-                  if (recentEvs.length) notes.push('【共享日历日程】：' + recentEvs.join('；'));
+                // 4. 共享日历（调用 calendar.js 原生摘要 + 方括号指令）
+                if (typeof window.calendarPromptText === 'function') {
+                  var ct = window.calendarPromptText(chat);
+                  if (ct) notes.push(ct);
                 }
-                notes.push('【共享日历功能】：约定日期或纪念日时，你可以主动添加日历日程，格式为单独一条消息：[' + charName + '添加日历：YYYY-MM-DD|日程内容]');
+                notes.push('【日历指令】：若要添加共享日历日程，请单独发一条消息，内容严格为：[[ACT:CAL|YYYY-MM-DD|日程标题]]');
 
-                // 5. 钱包与亲属卡感知及主动开通指令
-                var fc = chat.familyCard || (db.familyCards && db.familyCards[chat.id]);
-                if (fc && fc.enabled) {
-                  notes.push('【亲属卡状态】：已绑定亲属卡，当前可用额度 ' + (fc.limit || fc.amount || 0) + ' 元。');
+                // 5. 亲属卡（同步写入 db.wallet.cards）
+                var famCards = (db.wallet && Array.isArray(db.wallet.cards)) ? db.wallet.cards.filter(function(c) { return c.type === 'family' && c.charId === chat.id && !c.frozen; }) : [];
+                if (famCards.length > 0) {
+                  notes.push('【亲属卡状态】：你已给对方开通亲属卡，每月额度 ' + (famCards[0].monthlyLimit || 0) + ' 元。');
                 }
-                notes.push('【钱包与亲属卡功能】：你可以给对方转账，格式：[' + charName + '给你转账：金额元；备注：说明]；也可以给对方开通或调整亲属卡，格式：[' + charName + '开通亲属卡：额度元]');
+                notes.push('【亲属卡指令】：若要给对方开通亲属卡，请单独发一条消息，内容严格为：[[ACT:FC|额度数字]]');
 
                 // 6. 投票与问卷互动指令
                 var hasOpenVote = (chat.history || []).some(function(m) { return m && m.vote; });
                 var hasOpenQn = (chat.history || []).some(function(m) { return m && m.qn && !m.qn.revealed; });
                 if (hasOpenVote) {
-                  notes.push('【投票互动】：如需参与投票，请单独发一条消息：[' + charName + '在投票中选择了：选项名]；新增选项：[' + charName + '在投票中添加了选项：新选项名]');
+                  notes.push('【投票指令】：参与投票请单独发一条消息：[[ACT:VOTE_CHOOSE|选项名]]；新增选项请发：[[ACT:VOTE_ADD|新选项名]]');
                 }
                 if (hasOpenQn) {
-                  notes.push('【问卷互动】：请单独发一条消息一次性回答对方发起的问卷：[' + charName + '回答了问卷：第1题答案|第2题答案|...]');
+                  notes.push('【问卷指令】：回答对方问卷请单独发一条消息：[[ACT:QN_ANS|第1题答案|第2题答案|...]]');
                 }
 
                 return notes.join('\n');
               }
 
-              // 全局 fetch 拦截器：中断请求 + 自动注入全功能 AI 指令
+              // 全局 fetch 拦截器
               window.__activeAiControllers = window.__activeAiControllers || [];
               if (!window.__fetchIntercepted) {
                 var origFetch = window.fetch;
@@ -413,7 +421,7 @@ jobs:
               }
               new MutationObserver(applyAutoDayNightThemes).observe(document.documentElement, { attributes: true, attributeFilter: ['data-ui', 'class'] });
 
-              // 拍一拍
+              // 拍一拍（用户与 AI 共用同一套灰色系统居中提示样式）
               function sendSafePat(avatarEl, selfPat) {
                 if (typeof currentChatType === 'undefined' || currentChatType !== 'private') return;
                 var chat = (typeof db !== 'undefined' && db.characters) ? db.characters.find(function(c) { return c.id === currentChatId; }) : null;
@@ -430,7 +438,7 @@ jobs:
                 var mySuffix = chat.patMySuffix || '';
                 var now = Date.now();
                 var visualMsg = { id: 'msg_visual_' + now, role: 'system', content: selfPat ? '[system-display:我拍了拍 自己' + mySuffix + ']' : '[system-display:我拍了拍 ' + charName + charSuffix + ']', parts: [], timestamp: now };
-                var ctxText = selfPat ? '[system: ' + myName + '拍了拍自己' + mySuffix + '。]' : '[system: ' + myName + '拍了拍你' + charSuffix + '。这是微信式的“拍一拍”小互动，可以回应。]';
+                var ctxText = selfPat ? '[system: ' + myName + '拍了拍自己' + mySuffix + '。]' : '[system: ' + myName + '拍了拍你' + charSuffix + '。]';
                 var ctxMsg = { id: 'msg_context_' + now, role: 'user', content: ctxText, parts: [{ type: 'text', text: ctxText }], timestamp: now };
                 chat.history.push(visualMsg, ctxMsg);
                 if (typeof addMessageBubble === 'function') addMessageBubble(visualMsg, currentChatId, currentChatType);
@@ -519,9 +527,19 @@ jobs:
                 });
               }
 
-              // 独立真投票 & 真问卷卡片系统
+              // 独立真投票 & 真问卷 & 亲属卡卡片构建
               function escHtml(t) {
                 return String(t == null ? '' : t).replace(/[&<>"']/g, function(c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; });
+              }
+
+              function buildFamilyCardHtml(amount, fromName) {
+                return '<div class="fc-bubble-card">' +
+                  '<div class="fc-bubble-top">' +
+                    '<div class="fc-bubble-ico"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#2f261d" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="3"/><line x1="2" y1="10" x2="22" y2="10"/></svg></div>' +
+                    '<div><div class="fc-bubble-title">亲属卡</div><div class="fc-bubble-amt">每月额度 ¥' + escHtml(amount) + '</div></div>' +
+                  '</div>' +
+                  '<div class="fc-bubble-foot"><span>赠送人：' + escHtml(fromName) + '</span><span>已存入钱包</span></div>' +
+                '</div>';
               }
 
               function buildVoteCardHtml(msg, chat) {
@@ -568,17 +586,115 @@ jobs:
                 '</div>';
               }
 
-              // 自动解析 AI 回复中的各种互动指令（投票、问卷、置顶、日历、亲属卡）
+              // 统一解析 AI 回复中的 [[ACT:...]] 动作指令以及剥壳残留文本
               function processAiInteractiveReplies(chat) {
                 if (!chat || !Array.isArray(chat.history)) return;
                 var changed = false;
+                var charName = chat.remarkName || chat.realName || chat.name || 'TA';
+                var myName = chat.myName || '我';
+                var mySuffix = chat.patMySuffix || '';
 
                 chat.history.forEach(function(msg) {
                   if (!msg || msg.role !== 'assistant' || msg.__parsedInteractive || typeof msg.content !== 'string') return;
-                  var c = msg.content.trim();
+                  var raw = msg.content.trim();
+                  // 剥掉老原版包裹的 [1的消息：...] 外壳提取内部指令
+                  var inner = raw.replace(/^\[[^\[\]：:]+?的消息[：:]\s*([\s\S]+?)\]$/, '$1').trim();
 
-                  // 1. AI 投票选择
-                  var vmChoose = c.match(/^\[[^\[\]：:]+?(?:在|向|给)?投票[^\]]*?(?:选择了|选了|投了|投给了)[：:]\s*([^\[\]]+?)\]$/);
+                  // 1. 拍一拍（兼容 [[ACT:PAT|...]]、[1拍了拍1]、[1拍了拍我]）：转为和 user 一样的灰色系统提示
+                  var patMatch = inner.match(/^\[\[ACT:PAT\|?([^\]]*)\]\]$/) || inner.match(/^\[([^\[\]]+?)拍了拍([^\[\]]+?)\]$/);
+                  if (patMatch) {
+                    msg.__parsedInteractive = true;
+                    msg.role = 'system';
+                    msg.content = '[system-display:' + charName + '拍了拍我' + mySuffix + ']';
+                    msg.parts = [];
+                    changed = true;
+                    return;
+                  }
+
+                  // 2. 置顶消息：[[ACT:PIN|内容]] -> 写入 pin_message.js 标准结构并立即调用 window.pinRender()
+                  var pinMatch = inner.match(/^\[\[ACT:PIN\|([^\]]+)\]\]$/);
+                  if (pinMatch) {
+                    msg.__parsedInteractive = true;
+                    var pinText = pinMatch[1].trim();
+                    msg.role = 'system';
+                    msg.content = '[system-display:' + charName + '置顶了一条消息]';
+                    msg.parts = [];
+                    chat.pinEnabled = true;
+                    if (!Array.isArray(chat.pinnedMessages)) chat.pinnedMessages = [];
+                    if (chat.pinnedMessages.length >= 5) chat.pinnedMessages.shift();
+                    chat.pinnedMessages.push({
+                      id: 'pin_' + Date.now().toString(36),
+                      msgId: '',
+                      sender: 'assistant',
+                      name: charName,
+                      text: pinText,
+                      at: Date.now()
+                    });
+                    if (typeof window.pinRender === 'function') {
+                      try { window.pinRender(); } catch (e) {}
+                    }
+                    changed = true;
+                    return;
+                  }
+
+                  // 3. 共享日历：[[ACT:CAL|YYYY-MM-DD|日程标题]] 或 2026-12-06|标题
+                  var calMatch = inner.match(/^\[\[ACT:CAL\|([^|\]]+)\|([^\]]+)\]\]$/) || inner.match(/^(\d{4}-\d{2}-\d{2})\|(.+)$/);
+                  if (calMatch) {
+                    msg.__parsedInteractive = true;
+                    var evDate = calMatch[1].trim();
+                    var evTitle = calMatch[2].trim();
+                    msg.role = 'system';
+                    msg.content = '[system-display:' + charName + '添加了日程：' + evDate + ' ' + evTitle + ']';
+                    msg.parts = [];
+                    if (!Array.isArray(chat.calendarEvents)) chat.calendarEvents = [];
+                    chat.calendarEvents.push({ id: 'cal_' + Date.now(), date: evDate, title: evTitle, note: '', color: '#7aa7e6', yearly: false, by: 'char' });
+                    changed = true;
+                    return;
+                  }
+
+                  // 4. 健康记录：[[ACT:HEALTH|类型|参数]] -> 直接转交给 health.js 原生命令解析器
+                  var hlMatch = inner.match(/^\[\[ACT:HEALTH\|([^\]]+)\]\]$/);
+                  if (hlMatch && typeof window.healthApplyAiCommands === 'function') {
+                    msg.__parsedInteractive = true;
+                    window.healthApplyAiCommands(chat, '[健康记录：' + hlMatch[1].trim() + ']');
+                    msg.role = 'system';
+                    msg.content = '[system-display:' + charName + '更新了健康记录]';
+                    msg.parts = [];
+                    changed = true;
+                    return;
+                  }
+
+                  // 5. 亲属卡：[[ACT:FC|额度]] -> 渲染亲属卡卡片并同步写入 db.wallet.cards（让钱包界面直接看到）
+                  var fcMatch = inner.match(/^\[\[ACT:FC\|(\d+(?:\.\d+)?)\]\]$/);
+                  if (fcMatch) {
+                    msg.__parsedInteractive = true;
+                    var limitVal = parseFloat(fcMatch[1]) || 1000;
+                    msg.familyCardAmount = limitVal;
+                    if (window.UmuWallet && typeof window.UmuWallet._W === 'function') {
+                      var w = window.UmuWallet._W();
+                      var existingCard = w.cards.find(function(c) { return c.type === 'family' && c.charId === chat.id; });
+                      if (existingCard) {
+                        existingCard.monthlyLimit = limitVal;
+                        existingCard.frozen = false;
+                      } else {
+                        w.cards.push({
+                          id: 'fm_' + Date.now().toString(36),
+                          type: 'family',
+                          name: charName + '的亲属卡',
+                          charId: chat.id,
+                          monthlyLimit: limitVal,
+                          perLimit: 0,
+                          color: (w.cards.length + 1) % 6,
+                          createdAt: Date.now()
+                        });
+                      }
+                    }
+                    changed = true;
+                    return;
+                  }
+
+                  // 6. 投票选择：[[ACT:VOTE_CHOOSE|选项名]]
+                  var vmChoose = inner.match(/^\[\[ACT:VOTE_CHOOSE\|([^\]]+)\]\]$/);
                   if (vmChoose) {
                     msg.__parsedInteractive = true;
                     var choiceText = vmChoose[1].trim();
@@ -588,29 +704,37 @@ jobs:
                       if (hitOpt) {
                         latestVoteMsg.vote.options.forEach(function(o) { o.voters = (o.voters || []).filter(function(v) { return v !== 'char'; }); });
                         hitOpt.voters.push('char');
+                        msg.role = 'system';
+                        msg.content = '[system-display:' + charName + '在投票中选择了「' + hitOpt.text + '」]';
+                        msg.parts = [];
                         changed = true;
                         var vWrap = document.querySelector('#message-area .message-wrapper[data-id="' + latestVoteMsg.id + '"] .message-bubble, #message-area .message-wrapper[data-id="' + latestVoteMsg.id + '"] .bubble');
                         if (vWrap) vWrap.innerHTML = buildVoteCardHtml(latestVoteMsg, chat);
                       }
                     }
+                    return;
                   }
 
-                  // 2. AI 新增投票选项
-                  var vmAdd = c.match(/^\[[^\[\]：:]+?(?:在|向|给)?投票[^\]]*?(?:添加了|新增了|增加了|加了)(?:一个|个)?选项[：:]\s*([^\[\]]+?)\]$/);
+                  // 7. 投票新增选项：[[ACT:VOTE_ADD|新选项名]]
+                  var vmAdd = inner.match(/^\[\[ACT:VOTE_ADD\|([^\]]+)\]\]$/);
                   if (vmAdd) {
                     msg.__parsedInteractive = true;
                     var newOptText = vmAdd[1].trim();
                     var latestVoteMsg2 = chat.history.slice().reverse().find(function(m) { return m && m.vote; });
                     if (latestVoteMsg2 && newOptText && !latestVoteMsg2.vote.options.some(function(o) { return o.text === newOptText; })) {
                       latestVoteMsg2.vote.options.push({ id: 'opt_' + Date.now(), text: newOptText, voters: [] });
+                      msg.role = 'system';
+                      msg.content = '[system-display:' + charName + '添加了投票选项「' + newOptText + '」]';
+                      msg.parts = [];
                       changed = true;
                       var vWrap2 = document.querySelector('#message-area .message-wrapper[data-id="' + latestVoteMsg2.id + '"] .message-bubble, #message-area .message-wrapper[data-id="' + latestVoteMsg2.id + '"] .bubble');
                       if (vWrap2) vWrap2.innerHTML = buildVoteCardHtml(latestVoteMsg2, chat);
                     }
+                    return;
                   }
 
-                  // 3. AI 回答问卷
-                  var qmAns = c.match(/^\[[^\[\]：:]+?(?:回答了?|填写了?|作答了?|完成了)问卷[^\]]*?[：:]\s*([^\[\]]+?)\]$/);
+                  // 8. 回答问卷：[[ACT:QN_ANS|答案1|答案2]]
+                  var qmAns = inner.match(/^\[\[ACT:QN_ANS\|([^\]]+)\]\]$/);
                   if (qmAns) {
                     msg.__parsedInteractive = true;
                     var ansList = qmAns[1].split(/[|｜]/).map(function(s) { return s.trim(); });
@@ -620,48 +744,24 @@ jobs:
                       openQnMsg.qn.submitted.char = true;
                       var needsUser = (openQnMsg.qn.mode === 'one') ? (openQnMsg.qn.creator !== 'user') : true;
                       if (!needsUser || openQnMsg.qn.submitted.user) openQnMsg.qn.revealed = true;
+                      msg.role = 'system';
+                      msg.content = '[system-display:' + charName + '回答了问卷「' + openQnMsg.qn.title + '」]';
+                      msg.parts = [];
                       changed = true;
                       var qWrap = document.querySelector('#message-area .message-wrapper[data-id="' + openQnMsg.id + '"] .message-bubble, #message-area .message-wrapper[data-id="' + openQnMsg.id + '"] .bubble');
                       if (qWrap) qWrap.innerHTML = buildQnCardHtml(openQnMsg);
                     }
                   }
-
-                  // 4. AI 主动置顶消息：[角色名置顶了消息：内容]
-                  var pinMatch = c.match(/^\[[^\[\]：:]+?置顶了消息[：:]\s*([^\[\]]+?)\]$/);
-                  if (pinMatch) {
-                    msg.__parsedInteractive = true;
-                    if (!Array.isArray(chat.pinnedMessages)) chat.pinnedMessages = [];
-                    chat.pinnedMessages.push({ id: msg.id, text: pinMatch[1].trim() });
-                    if (typeof window.renderPinBar === 'function') window.renderPinBar(chat);
-                    changed = true;
-                  }
-
-                  // 5. AI 主动添加日历：[角色名添加日历：日期|内容]
-                  var calMatch = c.match(/^\[[^\[\]：:]+?添加日历[：:]\s*([^|\[\]]+)\|([^\[\]]+)\]$/);
-                  if (calMatch) {
-                    msg.__parsedInteractive = true;
-                    if (!Array.isArray(chat.calendarEvents)) chat.calendarEvents = [];
-                    chat.calendarEvents.push({ id: 'ev_' + Date.now(), date: calMatch[1].trim(), title: calMatch[2].trim() });
-                    if (typeof showToast === 'function') showToast('TA 添加了日历日程：' + calMatch[2].trim());
-                    changed = true;
-                  }
-
-                  // 6. AI 主动开通亲属卡：[角色名开通亲属卡：额度元]
-                  var fcMatch = c.match(/^\[[^\[\]：:]+?开通亲属卡[：:]\s*(\d+(?:\.\d+)?)/);
-                  if (fcMatch) {
-                    msg.__parsedInteractive = true;
-                    var limitVal = parseFloat(fcMatch[1]) || 520;
-                    chat.familyCard = { enabled: true, limit: limitVal, balance: limitVal, from: chat.realName || 'TA' };
-                    if (typeof db !== 'undefined') {
-                      db.familyCards = db.familyCards || {};
-                      db.familyCards[chat.id] = chat.familyCard;
-                    }
-                    if (typeof showToast === 'function') showToast((chat.remarkName || chat.realName || 'TA') + ' 为你开通了 ' + limitVal + ' 元亲属卡');
-                    changed = true;
-                  }
                 });
 
-                if (changed && typeof saveData === 'function') saveData();
+                if (changed) {
+                  if (typeof saveData === 'function') saveData();
+                  if (typeof renderMessages === 'function') renderMessages(false, true);
+                  setTimeout(function() {
+                    if (typeof window.pinRender === 'function') window.pinRender();
+                    patchPinBarLabels();
+                  }, 50);
+                }
               }
 
               function upgradeVoteAndQnBubbles() {
@@ -710,7 +810,12 @@ jobs:
                   var bubble = wrapper.querySelector('.message-bubble, .bubble, .message-content');
                   if (!bubble) return;
 
-                  if (msg.vote && !wrapper.querySelector('.vote-poll')) {
+                  if (msg.familyCardAmount && !wrapper.querySelector('.fc-bubble-card')) {
+                    bubble.style.background = 'transparent';
+                    bubble.style.padding = '0';
+                    bubble.style.boxShadow = 'none';
+                    bubble.innerHTML = buildFamilyCardHtml(msg.familyCardAmount, chat.remarkName || chat.realName || 'TA');
+                  } else if (msg.vote && !wrapper.querySelector('.vote-poll')) {
                     bubble.style.background = 'transparent';
                     bubble.style.padding = '0';
                     bubble.style.boxShadow = 'none';
@@ -741,23 +846,16 @@ jobs:
                 if (typeof currentChatType === 'undefined' || currentChatType !== 'private' || typeof db === 'undefined') return;
                 var chat = (db.characters || []).find(function(c) { return c.id === currentChatId; });
                 if (!chat || !Array.isArray(chat.pinnedMessages)) return;
+                var list = chat.pinnedMessages.slice().reverse();
                 var pinEls = document.querySelectorAll('.pin-bar .pin-card, .pin-bar .pin-item');
                 pinEls.forEach(function(el, idx) {
-                  var pinId = el.dataset.id || el.dataset.msgId || (chat.pinnedMessages[idx] && (chat.pinnedMessages[idx].id || chat.pinnedMessages[idx]));
-                  var msg = (chat.history || []).find(function(m) { return m.id === pinId; });
+                  var pinObj = list[idx];
+                  if (!pinObj) return;
+                  var msg = pinObj.msgId ? (chat.history || []).find(function(m) { return m.id === pinObj.msgId; }) : null;
                   var customLbl = formatPinPreviewLabel(msg);
                   if (customLbl) {
-                    var line = el.querySelector('.pin-line');
-                    if (line) {
-                      var nameEl = line.querySelector('.pin-name');
-                      var colonEl = line.querySelector('.pin-colon');
-                      if (nameEl && colonEl) {
-                        while (colonEl.nextSibling) colonEl.nextSibling.remove();
-                        colonEl.parentNode.appendChild(document.createTextNode(customLbl));
-                      } else {
-                        line.textContent = customLbl;
-                      }
-                    }
+                    var txtEl = el.querySelector('.pin-text');
+                    if (txtEl) txtEl.textContent = customLbl;
                   }
                 });
               }
@@ -1066,7 +1164,7 @@ jobs:
                 if (onMount) onMount(ov, close);
               }
 
-              // 展开面板改造：交换「存档」和「日历」，并将「暂停」直接放在「存档」正后方
+              // 展开面板改造：确保「健康」「日历」「存档」「暂停」「投票」「问卷」全部正常显示
               function initExtraPanelBtns() {
                 initCardInteractions();
                 var grid = document.querySelector('#chat-expansion-panel .expansion-grid');
@@ -1084,6 +1182,14 @@ jobs:
                   window.__promptIntercepted = true;
                 }
 
+                // 确保健康按钮可见（强制补全 SVG 尺寸防止老版样式将其折叠为 0）
+                var healthBtn = document.getElementById('health-btn');
+                if (healthBtn) {
+                  healthBtn.style.display = 'flex';
+                  var hSvg = healthBtn.querySelector('svg');
+                  if (hSvg) { hSvg.style.width = '24px'; hSvg.style.height = '24px'; }
+                }
+
                 // 暂停按钮
                 var pauseBtn = document.getElementById('pause-ai-btn');
                 if (!pauseBtn) {
@@ -1092,7 +1198,7 @@ jobs:
                   pauseBtn.id = 'pause-ai-btn';
                   pauseBtn.innerHTML =
                     '<div class="expansion-item-icon">' +
-                      '<svg viewBox="0 0 24 24" fill="none"><path d="M12 21C10.22 21 8.48 20.47 7 19.48C5.52 18.49 4.37 17.09 3.69 15.44C3 13.8 2.83 11.99 3.17 10.24C3.52 8.5 4.38 6.89 5.64 5.64C6.89 4.38 8.5 3.52 10.24 3.17C11.99 2.83 13.8 3 15.44 3.69C17.09 4.37 18.49 5.52 19.48 7C20.47 8.48 21 10.22 21 12C21 14.39 20.05 16.68 18.36 18.36C16.68 20.05 14.39 21 12 21ZM12 4.5C10.52 4.5 9.07 4.94 7.83 5.76C6.6 6.59 5.64 7.76 5.07 9.13C4.5 10.5 4.35 12.01 4.64 13.46C4.93 14.92 5.65 16.25 6.7 17.3C7.75 18.35 9.08 19.07 10.54 19.36C11.99 19.65 13.5 19.5 14.87 18.93C16.24 18.36 17.41 17.4 18.24 16.17C19.06 14.93 19.5 13.48 19.5 12C19.5 10.01 18.71 8.1 17.3 6.7C15.9 5.29 13.99 4.5 12 4.5Z" fill="currentColor"/><path d="M14.5 8H9.5C8.67 8 8 8.67 8 9.5V14.5C8 15.33 8.67 16 9.5 16H14.5C15.33 16 16 15.33 16 14.5V9.5C16 8.67 15.33 8 14.5 8Z" fill="currentColor"/></svg>' +
+                      '<svg viewBox="0 0 24 24" width="24" height="24" fill="none"><path d="M12 21C10.22 21 8.48 20.47 7 19.48C5.52 18.49 4.37 17.09 3.69 15.44C3 13.8 2.83 11.99 3.17 10.24C3.52 8.5 4.38 6.89 5.64 5.64C6.89 4.38 8.5 3.52 10.24 3.17C11.99 2.83 13.8 3 15.44 3.69C17.09 4.37 18.49 5.52 19.48 7C20.47 8.48 21 10.22 21 12C21 14.39 20.05 16.68 18.36 18.36C16.68 20.05 14.39 21 12 21ZM12 4.5C10.52 4.5 9.07 4.94 7.83 5.76C6.6 6.59 5.64 7.76 5.07 9.13C4.5 10.5 4.35 12.01 4.64 13.46C4.93 14.92 5.65 16.25 6.7 17.3C7.75 18.35 9.08 19.07 10.54 19.36C11.99 19.65 13.5 19.5 14.87 18.93C16.24 18.36 17.41 17.4 18.24 16.17C19.06 14.93 19.5 13.48 19.5 12C19.5 10.01 18.71 8.1 17.3 6.7C15.9 5.29 13.99 4.5 12 4.5Z" fill="currentColor"/><path d="M14.5 8H9.5C8.67 8 8 8.67 8 9.5V14.5C8 15.33 8.67 16 9.5 16H14.5C15.33 16 16 15.33 16 14.5V9.5C16 8.67 15.33 8 14.5 8Z" fill="currentColor"/></svg>' +
                     '</div>' +
                     '<span class="expansion-item-name">暂停</span>';
                   pauseBtn.addEventListener('click', function(e) {
@@ -1108,7 +1214,7 @@ jobs:
                   voteBtn = document.createElement('div');
                   voteBtn.className = 'expansion-item';
                   voteBtn.id = 'vote-btn';
-                  voteBtn.innerHTML = '<div class="expansion-item-icon"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M5 22q-.825 0-1.412-.587T3 20v-4.55l2.75-3.125l1.425 1.425l-2 2.25h13.65l-1.95-2.2l1.425-1.425L21 15.45V20q0 .825-.587 1.413T19 22zm5.6-7.6l-3.475-3.525Q6.55 10.3 6.55 9.45t.575-1.425l4.9-4.9q.575-.575 1.425-.575t1.425.575L18.4 6.6q.575.575.588 1.412t-.563 1.413l-5 5q-.575.575-1.412.563T10.6 14.4"/></svg></div><span class="expansion-item-name">投票</span>';
+                  voteBtn.innerHTML = '<div class="expansion-item-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M5 22q-.825 0-1.412-.587T3 20v-4.55l2.75-3.125l1.425 1.425l-2 2.25h13.65l-1.95-2.2l1.425-1.425L21 15.45V20q0 .825-.587 1.413T19 22zm5.6-7.6l-3.475-3.525Q6.55 10.3 6.55 9.45t.575-1.425l4.9-4.9q.575-.575 1.425-.575t1.425.575L18.4 6.6q.575.575.588 1.412t-.563 1.413l-5 5q-.575.575-1.412.563T10.6 14.4"/></svg></div><span class="expansion-item-name">投票</span>';
                 }
                 if (!voteBtn.dataset.boundTrueVote) {
                   voteBtn.dataset.boundTrueVote = '1';
@@ -1124,7 +1230,7 @@ jobs:
                   qnBtn = document.createElement('div');
                   qnBtn.className = 'expansion-item';
                   qnBtn.id = 'qn-btn';
-                  qnBtn.innerHTML = '<div class="expansion-item-icon"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M5 21q-.825 0-1.412-.587T3 19V5q0-.825.588-1.412T5 3h6.525q.5 0 .75.313t.25.687t-.262.688T11.5 5H5v14h14v-6.525q0-.5.313-.75t.687-.25t.688.25t.312.75V19q0 .825-.587 1.413T19 21zm4-7v-2.425q0-.4.15-.763t.425-.637l8.6-8.6q.3-.3.675-.45t.75-.15q.4 0 .763.15t.662.45L22.425 3q.275.3.425.663T23 4.4t-.137.738t-.438.662l-8.6 8.6q-.275.275-.637.438t-.763.162H10q-.425 0-.712-.288T9 14"/></svg></div><span class="expansion-item-name">问卷</span>';
+                  qnBtn.innerHTML = '<div class="expansion-item-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M5 21q-.825 0-1.412-.587T3 19V5q0-.825.588-1.412T5 3h6.525q.5 0 .75.313t.25.687t-.262.688T11.5 5H5v14h14v-6.525q0-.5.313-.75t.687-.25t.688.25t.312.75V19q0 .825-.587 1.413T19 21zm4-7v-2.425q0-.4.15-.763t.425-.637l8.6-8.6q.3-.3.675-.45t.75-.15q.4 0 .763.15t.662.45L22.425 3q.275.3.425.663T23 4.4t-.137.738t-.438.662l-8.6 8.6q-.275.275-.637.438t-.763.162H10q-.425 0-.712-.288T9 14"/></svg></div><span class="expansion-item-name">问卷</span>';
                 }
                 if (!qnBtn.dataset.boundTrueQn) {
                   qnBtn.dataset.boundTrueQn = '1';
@@ -1134,7 +1240,6 @@ jobs:
                   }, true);
                 }
 
-                // 交换「存档」和「日历」位置，并将「暂停」直接插在「存档」的正后方
                 var allItems = Array.from(grid.querySelectorAll('.expansion-item'));
                 var calBtn = allItems.find(function(el) { return (el.textContent || '').trim() === '日历'; });
                 var arcBtn = allItems.find(function(el) { return (el.textContent || '').trim() === '存档'; });
@@ -1159,7 +1264,6 @@ jobs:
                   grid.appendChild(pauseBtn);
                 }
 
-                // 投票和问卷放在面板末尾
                 grid.appendChild(voteBtn);
                 grid.appendChild(qnBtn);
               }
@@ -1404,7 +1508,7 @@ jobs:
               }
 
               function bootSafeFeatures() {
-                // 1. 匿名信 Oh!匿（独立隔离，不干扰底栏第三个 UwU 社区，返回时只关浮层不跳主页）
+                // 1. 匿名信 Oh!匿（彻底隔离底栏社区，拦截退出跳转防止误回主屏）
                 safeRun(function() {
                   if (typeof window.setupOhniModule !== 'function') return;
                   var PIXEL_MAIL_SVG = "data:image/svg+xml;utf8," + encodeURIComponent(
@@ -1418,28 +1522,42 @@ jobs:
                     '<rect x="18" y="7" width="2" height="2" fill="#000"/></svg>'
                   );
 
-                  // 移除原版 #phone-screen 里的旧 ohni-root，转移到独立全屏容器
-                  var oldRoot = document.querySelector('#phone-screen #ohni-root');
-                  if (oldRoot) oldRoot.remove();
+                  // 备份原版社区 #phone-screen 的原始内容，防止被 ohni.js 覆盖
+                  var origPhoneScr = document.getElementById('phone-screen');
+                  var origPhoneHtml = origPhoneScr ? origPhoneScr.innerHTML : '';
 
                   var scr = document.getElementById('ohni-standalone-screen');
                   if (!scr) {
                     scr = document.createElement('div');
                     scr.id = 'ohni-standalone-screen';
-                    scr.innerHTML = '<div id="ohni-root" class="ohni-root"></div>';
                     document.body.appendChild(scr);
                   }
+                  scr.innerHTML = '<div id="ohni-root" class="ohni-root"></div>';
+
                   window.setupOhniModule();
 
-                  // 点击底栏第三个 UwU 社区图标时，确保匿名信浮层关闭，不产生开屏干扰
-                  var navCommBtn = document.querySelector('.bottom-nav [data-nav-id="2"], .bottom-nav [data-target="phone-screen"]');
-                  if (navCommBtn && !navCommBtn.dataset.commCleanBound) {
-                    navCommBtn.dataset.commCleanBound = '1';
-                    navCommBtn.addEventListener('click', function() {
+                  // 立即还原原版社区 #phone-screen 的 HTML，确保底栏点击“社区”永远是原版 Community
+                  if (origPhoneScr && origPhoneHtml && origPhoneHtml.indexOf('ohni-root') < 0) {
+                    origPhoneScr.innerHTML = origPhoneHtml;
+                  }
+
+                  // 拦截 ohni.js 内部的退出按钮，只关闭独立全屏浮层，绝不触发 switchScreen
+                  document.addEventListener('click', function(e) {
+                    var exitBtn = e.target.closest && e.target.closest('#ohni-standalone-screen [data-act="exit"], #ohni-standalone-screen .back-btn');
+                    if (exitBtn) {
+                      e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+                      scr.classList.remove('active');
+                      document.body.classList.remove('ohni-full');
+                    }
+                  }, true);
+
+                  // 保护底栏第三个按钮（社区）：切换时自动收起匿名信浮层
+                  document.querySelectorAll('.bottom-nav .nav-item').forEach(function(navBtn) {
+                    navBtn.addEventListener('click', function() {
                       scr.classList.remove('active');
                       document.body.classList.remove('ohni-full');
                     }, true);
-                  }
+                  });
 
                   function openOhniApp(e) {
                     if (e) { e.preventDefault(); e.stopPropagation(); }
@@ -1452,99 +1570,24 @@ jobs:
                     }
                   }
 
-                  function bindFreeDrag(item) {
-                    if (!item || item.dataset.ohniDragBound) return;
-                    item.dataset.ohniDragBound = '1';
-                    var startX = 0, startY = 0, dragging = false, pressTimer = null;
-
-                    item.addEventListener('touchstart', function(e) {
-                      if (e.touches.length !== 1) return;
-                      var t = e.touches[0];
-                      startX = t.clientX; startY = t.clientY;
-                      pressTimer = setTimeout(function() {
-                        dragging = true;
-                        window.__ohniDragging = true;
-                        item.style.opacity = '0.75';
-                        item.style.transform = 'scale(1.08)';
-                        item.style.zIndex = '999';
-                      }, 320);
-                    }, { passive: true });
-
-                    item.addEventListener('touchmove', function(e) {
-                      if (!dragging) {
-                        var t0 = e.touches[0];
-                        if (Math.hypot(t0.clientX - startX, t0.clientY - startY) > 12) clearTimeout(pressTimer);
-                        return;
-                      }
-                      e.preventDefault();
-                      var t = e.touches[0];
-                      item.style.transform = 'translate(' + (t.clientX - startX) + 'px,' + (t.clientY - startY) + 'px) scale(1.08)';
-                    }, { passive: false });
-
-                    item.addEventListener('touchend', function(e) {
-                      clearTimeout(pressTimer);
-                      if (!dragging) return;
-                      dragging = false;
-                      item.style.opacity = '';
-                      item.style.transform = '';
-                      item.style.zIndex = '';
-                      setTimeout(function() { window.__ohniDragging = false; }, 120);
-
-                      var t = e.changedTouches[0];
-                      item.style.pointerEvents = 'none';
-                      var dropTarget = document.elementFromPoint(t.clientX, t.clientY);
-                      item.style.pointerEvents = '';
-
-                      var targetCell = dropTarget && dropTarget.closest ? dropTarget.closest('.grid-item-1x1, .home-grid-item, .grid-slot, [data-id]') : null;
-                      var targetGrid = dropTarget && dropTarget.closest ? dropTarget.closest('.home-grid-layout, [id^="home-grid-layout"]') : item.parentElement;
-
-                      if (targetCell && targetCell !== item && targetCell.parentElement) {
-                        var p = targetCell.parentElement;
-                        var rect = targetCell.getBoundingClientRect();
-                        if (t.clientX > rect.left + rect.width / 2) {
-                          p.insertBefore(item, targetCell.nextSibling);
-                        } else {
-                          p.insertBefore(item, targetCell);
-                        }
-                      } else if (targetGrid && targetGrid !== item.parentElement) {
-                        targetGrid.appendChild(item);
-                      }
-
-                      try {
-                        var parentId = item.parentElement ? item.parentElement.id : '';
-                        var index = item.parentElement ? Array.from(item.parentElement.children).indexOf(item) : -1;
-                        localStorage.setItem('uwu_ohni_pos', JSON.stringify({ parentId: parentId, index: index }));
-                      } catch (err) {}
-                    });
-                  }
-
                   function ensureOhniIcon() {
                     var existingEl = document.getElementById('app-ohni-item') || document.querySelector('[data-id="app-ohni"]');
                     if (!existingEl) {
-                      var savedPos = null;
-                      try { savedPos = JSON.parse(localStorage.getItem('uwu_ohni_pos') || 'null'); } catch (e) {}
-                      var targetGrid = (savedPos && savedPos.parentId && document.getElementById(savedPos.parentId)) || document.getElementById('home-grid-layout-1') || document.querySelector('.home-grid-layout');
+                      var targetGrid = document.getElementById('home-grid-layout-1') || document.querySelector('.home-grid-layout');
                       if (targetGrid) {
                         existingEl = document.createElement('div');
                         existingEl.id = 'app-ohni-item';
                         existingEl.className = 'grid-item-1x1';
                         existingEl.setAttribute('data-id', 'app-ohni');
                         existingEl.innerHTML = '<a href="#" class="app-icon"><img src="' + PIXEL_MAIL_SVG + '" alt="匿名信" class="icon-img"><span class="app-name">匿名信</span></a>';
-                        if (savedPos && typeof savedPos.index === 'number' && savedPos.index >= 0 && savedPos.index < targetGrid.children.length) {
-                          targetGrid.insertBefore(existingEl, targetGrid.children[savedPos.index]);
-                        } else {
-                          targetGrid.appendChild(existingEl);
-                        }
+                        targetGrid.appendChild(existingEl);
                       }
                     }
-                    if (existingEl) {
-                      if (!existingEl.dataset.ohniBound) {
-                        existingEl.dataset.ohniBound = '1';
-                        var imgEl = existingEl.querySelector('img');
-                        if (imgEl && (!imgEl.getAttribute('src') || imgEl.getAttribute('src') === 'index.html')) imgEl.src = PIXEL_MAIL_SVG;
-                        existingEl.addEventListener('click', openOhniApp);
-                      }
-                      bindFreeDrag(existingEl);
+                    if (existingEl && !existingEl.dataset.ohniBound) {
+                      existingEl.dataset.ohniBound = '1';
+                      var imgEl = existingEl.querySelector('img');
+                      if (imgEl && (!imgEl.getAttribute('src') || imgEl.getAttribute('src') === 'index.html')) imgEl.src = PIXEL_MAIL_SVG;
+                      existingEl.addEventListener('click', openOhniApp);
                     }
                   }
 
@@ -1556,42 +1599,11 @@ jobs:
                       if (!document.querySelector('[data-id="app-ohni"]')) setTimeout(ensureOhniIcon, 30);
                     }).observe(homeScreen, { childList: true, subtree: true });
                   }
-                  document.addEventListener('click', function(e) {
-                    var exitBtn = e.target.closest && e.target.closest('#ohni-root [data-act="exit"], #ohni-root .back-btn');
-                    if (exitBtn) {
-                      e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
-                      scr.classList.remove('active');
-                      document.body.classList.remove('ohni-full');
-                    }
-                  }, true);
                 });
 
-                // 2. 钱包与亲属卡修复（确保亲属卡数据结构完整且可正常开通/使用）
+                // 2. 钱包与亲属卡
                 safeRun(function() {
-                  if (typeof db !== 'undefined') {
-                    db.familyCards = db.familyCards || {};
-                    db.wallet = db.wallet || { balance: 1000, transactions: [] };
-                  }
-                  if (window.UmuWallet) {
-                    if (typeof window.UmuWallet._init === 'function') window.UmuWallet._init();
-                    // 兼容修复：若亲属卡方法缺失或报错，提供可用兜底逻辑
-                    if (typeof window.UmuWallet.openFamilyCard !== 'function') {
-                      window.UmuWallet.openFamilyCard = function(charId) {
-                        var c = (db.characters || []).find(function(x) { return x.id === (charId || currentChatId); });
-                        if (!c) return;
-                        var cur = c.familyCard || db.familyCards[c.id] || { enabled: false, limit: 500 };
-                        var inputVal = prompt('设置亲属卡每月额度（元）：', cur.limit || 500);
-                        if (inputVal === null) return;
-                        var num = parseFloat(inputVal);
-                        if (isNaN(num) || num <= 0) return showToast && showToast('请输入有效金额');
-                        c.familyCard = { enabled: true, limit: num, balance: num, to: c.realName || c.name };
-                        db.familyCards[c.id] = c.familyCard;
-                        pushHiddenContext(c, (c.myName || '我') + '给' + (c.realName || '你') + '开通了亲属卡，额度 ' + num + ' 元');
-                        if (typeof saveData === 'function') saveData();
-                        if (typeof showToast === 'function') showToast('已开通 ' + num + ' 元亲属卡');
-                      };
-                    }
-                  }
+                  if (window.UmuWallet && typeof window.UmuWallet._init === 'function') window.UmuWallet._init();
 
                   var menuGrid = document.querySelector('#more-screen .menu-grid, .menu-grid');
                   if (menuGrid && !document.getElementById('menu-wallet-item')) {
@@ -1618,7 +1630,7 @@ jobs:
                 safeRun(function() { if (typeof window.setupCalendarFeature === 'function') window.setupCalendarFeature(); });
                 safeRun(function() { if (typeof window.setupHealthFeature === 'function') window.setupHealthFeature(); });
 
-                // 4. 展开面板（存档->暂停）、设置页、表情包匹配、拍一拍、任意消息置顶
+                // 4. 展开面板、设置页、表情包匹配、拍一拍、任意消息置顶
                 safeRun(initExtraPanelBtns);
                 safeRun(injectFullSettingsUi);
                 safeRun(initSafeStickerMatch);
@@ -1638,16 +1650,24 @@ jobs:
                             var pinItems = (typeof window.pinMenuItems === 'function') ? window.pinMenuItems(c, msg) : [];
                             if (!pinItems || !pinItems.length) {
                               if (!Array.isArray(c.pinnedMessages)) c.pinnedMessages = [];
-                              var isPinned = c.pinnedMessages.some(function(p) { return (p && (p.id || p)) === msg.id; });
+                              var isPinned = c.pinnedMessages.some(function(p) { return p && p.msgId === msg.id; });
                               pinItems = [{
                                 label: isPinned ? '移除置顶' : '置顶',
                                 action: function() {
                                   if (isPinned) {
-                                    c.pinnedMessages = c.pinnedMessages.filter(function(p) { return (p && (p.id || p)) !== msg.id; });
+                                    c.pinnedMessages = c.pinnedMessages.filter(function(p) { return p && p.msgId !== msg.id; });
                                   } else {
-                                    c.pinnedMessages.push({ id: msg.id, text: formatPinPreviewLabel(msg) || msg.content });
+                                    c.pinEnabled = true;
+                                    c.pinnedMessages.push({
+                                      id: 'pin_' + Date.now().toString(36),
+                                      msgId: msg.id,
+                                      sender: msg.role === 'user' ? 'user' : 'assistant',
+                                      name: msg.role === 'user' ? (c.myName || '我') : (c.remarkName || c.realName || 'TA'),
+                                      text: formatPinPreviewLabel(msg) || msg.content,
+                                      at: Date.now()
+                                    });
                                   }
-                                  if (typeof window.renderPinBar === 'function') window.renderPinBar(c);
+                                  if (typeof window.pinRender === 'function') window.pinRender();
                                   if (typeof saveData === 'function') saveData();
                                   setTimeout(patchPinBarLabels, 30);
                                 }
