@@ -1619,7 +1619,7 @@ jobs:
                     '<div class="kkt-item">' +
                       '<div><div class="kkt-item-label">置顶消息</div><div style="font-size:11px;color:#999;margin-top:2px;">长按气泡置顶（所有消息均可置顶）</div></div>' +
                       '<div class="kkt-item-control" style="gap:10px;">' +
-                        '<button type="button" id="pin-gear-btn" class="fc-gear-btn" title="置顶消息设置"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l-.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h0a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>' +
+                        '<button type="button" id="pin-gear-btn" class="fc-gear-btn" title="置顶消息设置"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l-.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l-.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h0a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>' +
                         '<label class="kkt-switch"><input type="checkbox" id="setting-pin-enabled"><span class="kkt-slider"></span></label>' +
                       '</div>' +
                     '</div>' +
@@ -2070,6 +2070,62 @@ jobs:
                     window.createContextMenu.__patched = true;
                   }
                 });
+
+                // 5. 修复 iOS 键盘弹出时遮挡底部消息的问题
+                safeRun(function() {
+                  function adjustMessageAreaForKeyboard() {
+                    var area = document.getElementById('message-area');
+                    if (!area) return;
+
+                    var inputEl = document.getElementById('message-input');
+                    var inputBar = inputEl ? (inputEl.closest('.chat-input-wrapper, .chat-input-bar, .input-area') || inputEl.parentElement) : null;
+                    
+                    var kbHeight = 0;
+                    if (window.visualViewport) {
+                      kbHeight = Math.max(0, window.innerHeight - window.visualViewport.height - window.visualViewport.offsetTop);
+                    }
+
+                    if (!area.dataset.origPadBottom) {
+                      var computedPad = parseFloat(window.getComputedStyle(area).paddingBottom) || 12;
+                      area.dataset.origPadBottom = computedPad;
+                    }
+                    var basePad = parseFloat(area.dataset.origPadBottom) || 12;
+
+                    if (kbHeight > 50) {
+                      var barH = inputBar ? inputBar.getBoundingClientRect().height : 52;
+                      var barBottomGap = 0;
+                      if (inputBar) {
+                        var rect = inputBar.getBoundingClientRect();
+                        barBottomGap = Math.max(0, window.innerHeight - rect.bottom);
+                      }
+                      var targetPad = basePad + Math.max(kbHeight, barBottomGap) + (barBottomGap > 20 ? 0 : barH);
+                      area.style.paddingBottom = targetPad + 'px';
+
+                      requestAnimationFrame(function() {
+                        area.scrollTop = area.scrollHeight;
+                      });
+                    } else {
+                      area.style.paddingBottom = basePad + 'px';
+                    }
+                  }
+
+                  if (window.visualViewport) {
+                    window.visualViewport.addEventListener('resize', adjustMessageAreaForKeyboard);
+                    window.visualViewport.addEventListener('scroll', adjustMessageAreaForKeyboard);
+                  }
+                  window.addEventListener('resize', adjustMessageAreaForKeyboard);
+
+                  var msgInput = document.getElementById('message-input');
+                  if (msgInput) {
+                    msgInput.addEventListener('focus', function() {
+                      setTimeout(adjustMessageAreaForKeyboard, 120);
+                      setTimeout(adjustMessageAreaForKeyboard, 350);
+                    });
+                    msgInput.addEventListener('blur', function() {
+                      setTimeout(adjustMessageAreaForKeyboard, 120);
+                    });
+                  }
+                });
               }
 
               if (document.readyState === 'loading') {
@@ -2105,6 +2161,7 @@ jobs:
                 "enabled": true
               },
               "Keyboard": {
+                "resize": "none",
                 "hideFormAccessoryBar": true
               },
               "SplashScreen": {
