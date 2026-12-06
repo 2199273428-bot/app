@@ -2071,58 +2071,22 @@ jobs:
                   }
                 });
 
-                // 5. 修复 iOS 键盘弹出时遮挡底部消息的问题
+                // 5. 键盘弹出时保持原生上推并自动滚动消息列表到底部
                 safeRun(function() {
-                  function adjustMessageAreaForKeyboard() {
+                  function scrollToBottomOnKeyboard() {
                     var area = document.getElementById('message-area');
                     if (!area) return;
-
-                    var inputEl = document.getElementById('message-input');
-                    var inputBar = inputEl ? (inputEl.closest('.chat-input-wrapper, .chat-input-bar, .input-area') || inputEl.parentElement) : null;
-                    
-                    var kbHeight = 0;
-                    if (window.visualViewport) {
-                      kbHeight = Math.max(0, window.innerHeight - window.visualViewport.height - window.visualViewport.offsetTop);
-                    }
-
-                    if (!area.dataset.origPadBottom) {
-                      var computedPad = parseFloat(window.getComputedStyle(area).paddingBottom) || 12;
-                      area.dataset.origPadBottom = computedPad;
-                    }
-                    var basePad = parseFloat(area.dataset.origPadBottom) || 12;
-
-                    if (kbHeight > 50) {
-                      var barH = inputBar ? inputBar.getBoundingClientRect().height : 52;
-                      var barBottomGap = 0;
-                      if (inputBar) {
-                        var rect = inputBar.getBoundingClientRect();
-                        barBottomGap = Math.max(0, window.innerHeight - rect.bottom);
-                      }
-                      var targetPad = basePad + Math.max(kbHeight, barBottomGap) + (barBottomGap > 20 ? 0 : barH);
-                      area.style.paddingBottom = targetPad + 'px';
-
-                      requestAnimationFrame(function() {
-                        area.scrollTop = area.scrollHeight;
-                      });
-                    } else {
-                      area.style.paddingBottom = basePad + 'px';
-                    }
+                    area.scrollTop = area.scrollHeight;
                   }
-
                   if (window.visualViewport) {
-                    window.visualViewport.addEventListener('resize', adjustMessageAreaForKeyboard);
-                    window.visualViewport.addEventListener('scroll', adjustMessageAreaForKeyboard);
+                    window.visualViewport.addEventListener('resize', scrollToBottomOnKeyboard);
                   }
-                  window.addEventListener('resize', adjustMessageAreaForKeyboard);
-
+                  window.addEventListener('resize', scrollToBottomOnKeyboard);
                   var msgInput = document.getElementById('message-input');
                   if (msgInput) {
                     msgInput.addEventListener('focus', function() {
-                      setTimeout(adjustMessageAreaForKeyboard, 120);
-                      setTimeout(adjustMessageAreaForKeyboard, 350);
-                    });
-                    msgInput.addEventListener('blur', function() {
-                      setTimeout(adjustMessageAreaForKeyboard, 120);
+                      setTimeout(scrollToBottomOnKeyboard, 120);
+                      setTimeout(scrollToBottomOnKeyboard, 350);
                     });
                   }
                 });
@@ -2161,7 +2125,6 @@ jobs:
                 "enabled": true
               },
               "Keyboard": {
-                "resize": "none",
                 "hideFormAccessoryBar": true
               },
               "SplashScreen": {
