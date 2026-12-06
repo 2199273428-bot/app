@@ -42,8 +42,9 @@ jobs:
             img { pointer-events: none !important; }
             img.message-avatar { pointer-events: auto !important; }
 
-            /* 锁定聊天顶栏层级，防止消息区域随键盘上移时覆盖顶栏 */
+            /* 锁定聊天顶栏层级，确保顶栏固定在最上方 */
             #chat-screen .chat-header,
+            #chat-room-screen .chat-header,
             #chat-screen .header,
             .chat-screen .chat-header {
               position: relative !important;
@@ -2079,21 +2080,45 @@ jobs:
                   }
                 });
 
-                                // 5. 顶栏固定不动，仅让聊天区域与底栏（输入栏）随键盘同步上下联动
+                // 5. 顶栏固定不动，仅让聊天区域与底栏（输入栏）随键盘同步上下联动
                 safeRun(function() {
-                  function applyChatShift(shiftPx) {
+                  var currentKbH = 0;
+
+                  function setKeyboardOffset(nextH) {
+                    nextH = Math.max(0, Math.round(nextH || 0));
+                    var delta = nextH - currentKbH;
+                    if (Math.abs(delta) < 2) return;
+                    currentKbH = nextH;
+
                     var area = document.getElementById('message-area');
                     var inputEl = document.getElementById('message-input');
-                    var inputBar = inputEl ? (inputEl.closest('.chat-input-wrapper, .chat-input-bar, .input-area') || inputEl.parentElement) : null;
+                    var inputBar = inputEl ? (inputEl.closest('.chat-input-container, .chat-input-wrapper, .chat-input-bar, .input-area') || inputEl.parentElement) : null;
                     var panel = document.getElementById('chat-expansion-panel');
 
-                    var val = shiftPx > 0 ? 'translateY(-' + shiftPx + 'px)' : '';
-                    if (area) area.style.transform = val;
-                    if (inputBar) inputBar.style.transform = val;
-                    if (panel) panel.style.transform = val;
+                    var val = nextH > 0 ? 'translateY(-' + nextH + 'px)' : '';
+                    if (inputBar) {
+                      inputBar.style.transition = 'transform 0.22s cubic-bezier(0.2, 0.9, 0.3, 1)';
+                      inputBar.style.transform = val;
+                    }
+                    if (panel) {
+                      panel.style.transform = val;
+                    }
+
+                    if (area) {
+                      if (!area.dataset.origPadBottom) {
+                        area.dataset.origPadBottom = parseFloat(window.getComputedStyle(area).paddingBottom) || 12;
+                      }
+                      var basePad = parseFloat(area.dataset.origPadBottom) || 12;
+                      area.style.paddingBottom = (nextH > 0 ? (basePad + nextH) : basePad) + 'px';
+                      area.scrollTop = Math.max(0, area.scrollTop + delta);
+                    }
+
+                    if (typeof window.refreshStickerMatchPopup === 'function') {
+                      setTimeout(window.refreshStickerMatchPopup, 40);
+                    }
                   }
 
-                  // 锁死 iOS WebView 系统级上推滚动，保证顶栏绝对静止
+                  // 锁死 iOS WebView 系统级上推滚动，确保顶栏绝对静止
                   window.addEventListener('scroll', function() {
                     if (window.scrollY !== 0) window.scrollTo(0, 0);
                   }, { passive: true });
@@ -2108,25 +2133,32 @@ jobs:
                     kbPlugin.addListener('keyboardWillShow', function(info) {
                       window.scrollTo(0, 0);
                       var h = (info && info.keyboardHeight) ? info.keyboardHeight : 0;
-                      if (h > 0) applyChatShift(h);
+                      if (h > 0) setKeyboardOffset(h);
                     });
                     kbPlugin.addListener('keyboardWillHide', function() {
                       window.scrollTo(0, 0);
-                      applyChatShift(0);
+                      setKeyboardOffset(0);
                     });
-                  } else {
-                    // 兜底：若原生插件未就绪，直接取视口差值平移（不再扣除 barBottomFromWinBottom）
-                    function fallbackShift() {
-                      window.scrollTo(0, 0);
-                      if (!window.visualViewport) return;
-                      var kbH = Math.max(0, window.innerHeight - window.visualViewport.height);
-                      applyChatShift(kbH > 50 ? kbH : 0);
-                    }
-                    if (window.visualViewport) {
-                      window.visualViewport.addEventListener('resize', fallbackShift);
-                    }
                   }
-                });();
+
+                  function syncFromViewport() {
+                    window.scrollTo(0, 0);
+                    if (!window.visualViewport) return;
+                    var kbH = Math.max(0, window.innerHeight - window.visualViewport.height);
+                    setKeyboardOffset(kbH > 50 ? kbH : 0);
+                  }
+                  if (window.visualViewport) {
+                    window.visualViewport.addEventListener('resize', syncFromViewport);
+                  }
+                });
+              }
+
+              if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', function() { setTimeout(bootSafeFeatures, 350); });
+              } else {
+                setTimeout(bootSafeFeatures, 350);
+              }
+            })();
           </script>
           EOF
 
@@ -2154,6 +2186,7 @@ jobs:
                 "enabled": true
               },
               "Keyboard": {
+                "resize": "none",
                 "hideFormAccessoryBar": true
               },
               "SplashScreen": {
