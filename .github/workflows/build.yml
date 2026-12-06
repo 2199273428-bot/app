@@ -42,7 +42,7 @@ jobs:
             img { pointer-events: none !important; }
             img.message-avatar { pointer-events: auto !important; }
 
-            /* Oh!匿 独立全屏容器（不占用底栏 UwU 社区） */
+            /* Oh!匿 独立全屏容器（与底栏 UwU 社区彻底隔离） */
             #ohni-standalone-screen {
               position: fixed !important; inset: 0 !important; width: 100% !important; height: 100% !important;
               z-index: 9500 !important; background: var(--bg-color, #f8f9fa) !important;
@@ -268,14 +268,16 @@ jobs:
                 });
               }
 
-              // 构建当前角色的实时感知上下文（日历、健康、置顶消息、投票/问卷格式规范）
+              // 完整教给 AI 如何使用拍一拍、置顶、日历、健康、钱包/亲属卡、投票、问卷的指令说明书
               function buildRealtimeAwarenessNote() {
                 if (typeof currentChatType === 'undefined' || currentChatType !== 'private' || typeof db === 'undefined') return '';
                 var chat = (db.characters || []).find(function(c) { return c.id === currentChatId; });
                 if (!chat) return '';
+                var charName = chat.realName || chat.name || '我';
+                var myName = chat.myName || '你';
                 var notes = [];
 
-                // 1. 置顶消息感知
+                // 1. 置顶消息感知与主动置顶指令
                 if (Array.isArray(chat.pinnedMessages) && chat.pinnedMessages.length > 0) {
                   var pinTexts = chat.pinnedMessages.map(function(p) {
                     var pid = p && (p.id || p);
@@ -284,43 +286,57 @@ jobs:
                   }).filter(Boolean);
                   if (pinTexts.length) notes.push('【当前聊天置顶消息】：' + pinTexts.join('；'));
                 }
-
-                // 2. 健康数据感知（若开启健康共享或存在健康记录）
-                if (chat.healthShare || chat.healthData || (db.healthData)) {
-                  var hd = chat.healthData || db.healthData || {};
-                  var hParts = [];
-                  if (hd.steps) hParts.push('今日步数 ' + hd.steps + ' 步');
-                  if (hd.sleep) hParts.push('睡眠 ' + hd.sleep);
-                  if (hd.heartRate) hParts.push('心率 ' + hd.heartRate);
-                  if (hd.mood || hd.status) hParts.push('身体状态：' + (hd.mood || hd.status));
-                  if (hParts.length) notes.push('【对方的健康同步数据】：' + hParts.join('，'));
+                if (chat.pinEnabled) {
+                  notes.push('【置顶功能】：你可以随时把重要的话或约定置顶，格式为单独一条消息：[' + charName + '置顶了消息：要置顶的内容]');
                 }
 
-                // 3. 共享日历感知
+                // 2. 拍一拍主动触发指令
+                if (chat.patEnabled) {
+                  notes.push('【拍一拍功能】：你可以随时拍一拍对方，格式为单独一条消息：[' + charName + '拍了拍' + myName + ']');
+                }
+
+                // 3. 健康数据感知与关心指令
+                var hd = chat.healthData || db.healthData || {};
+                var hParts = [];
+                if (hd.steps) hParts.push('今日步数 ' + hd.steps + ' 步');
+                if (hd.sleep) hParts.push('睡眠 ' + hd.sleep);
+                if (hd.heartRate) hParts.push('心率 ' + hd.heartRate);
+                if (hd.mood || hd.status) hParts.push('身体状态：' + (hd.mood || hd.status));
+                if (hParts.length) {
+                  notes.push('【对方健康记录】：' + hParts.join('，') + '（可自然关心对方的作息或运动）');
+                }
+
+                // 4. 共享日历感知与主动添加日程指令
                 var evs = chat.calendarEvents || db.calendarEvents;
                 if (Array.isArray(evs) && evs.length > 0) {
                   var recentEvs = evs.slice(-5).map(function(ev) {
                     return (ev.date || '') + ' ' + (ev.title || ev.text || '');
                   }).filter(Boolean);
-                  if (recentEvs.length) notes.push('【共享日历近期日程】：' + recentEvs.join('；'));
+                  if (recentEvs.length) notes.push('【共享日历日程】：' + recentEvs.join('；'));
                 }
+                notes.push('【共享日历功能】：约定日期或纪念日时，你可以主动添加日历日程，格式为单独一条消息：[' + charName + '添加日历：YYYY-MM-DD|日程内容]');
 
-                // 4. 投票与问卷互动指令（让 AI 知道如何回答与投票）
+                // 5. 钱包与亲属卡感知及主动开通指令
+                var fc = chat.familyCard || (db.familyCards && db.familyCards[chat.id]);
+                if (fc && fc.enabled) {
+                  notes.push('【亲属卡状态】：已绑定亲属卡，当前可用额度 ' + (fc.limit || fc.amount || 0) + ' 元。');
+                }
+                notes.push('【钱包与亲属卡功能】：你可以给对方转账，格式：[' + charName + '给你转账：金额元；备注：说明]；也可以给对方开通或调整亲属卡，格式：[' + charName + '开通亲属卡：额度元]');
+
+                // 6. 投票与问卷互动指令
                 var hasOpenVote = (chat.history || []).some(function(m) { return m && m.vote; });
                 var hasOpenQn = (chat.history || []).some(function(m) { return m && m.qn && !m.qn.revealed; });
                 if (hasOpenVote) {
-                  notes.push('【投票互动规则】：如需参与投票，请单独发送一条消息，格式为：[' + (chat.realName || '我') + '在投票中选择了：选项名]；如需新增选项，格式为：[' + (chat.realName || '我') + '在投票中添加了选项：新选项名]');
+                  notes.push('【投票互动】：如需参与投票，请单独发一条消息：[' + charName + '在投票中选择了：选项名]；新增选项：[' + charName + '在投票中添加了选项：新选项名]');
                 }
                 if (hasOpenQn) {
-                  notes.push('【问卷互动规则】：如对方发起了问卷且你尚未回答，请单独发送一条消息一次性回答所有题目，格式为：[' + (chat.realName || '我') + '回答了问卷：第1题答案|第2题答案|...]（按题号用竖线 | 分隔）。');
+                  notes.push('【问卷互动】：请单独发一条消息一次性回答对方发起的问卷：[' + charName + '回答了问卷：第1题答案|第2题答案|...]');
                 }
 
                 return notes.join('\n');
               }
 
-              // 全局 fetch 拦截器：
-              // 1) 支持点击「暂停」中断请求
-              // 2) 自动将日历、健康、置顶消息、投票/问卷规则注入发给 AI 的请求中，让 AI 100% 看见
+              // 全局 fetch 拦截器：中断请求 + 自动注入全功能 AI 指令
               window.__activeAiControllers = window.__activeAiControllers || [];
               if (!window.__fetchIntercepted) {
                 var origFetch = window.fetch;
@@ -503,7 +519,7 @@ jobs:
                 });
               }
 
-              // 独立真投票 & 真问卷卡片系统（支持自动解析 AI 回复并更新卡片）
+              // 独立真投票 & 真问卷卡片系统
               function escHtml(t) {
                 return String(t == null ? '' : t).replace(/[&<>"']/g, function(c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; });
               }
@@ -552,7 +568,7 @@ jobs:
                 '</div>';
               }
 
-              // 自动解析 AI 回复中的投票选择、新增选项、问卷作答，并同步刷新卡片
+              // 自动解析 AI 回复中的各种互动指令（投票、问卷、置顶、日历、亲属卡）
               function processAiInteractiveReplies(chat) {
                 if (!chat || !Array.isArray(chat.history)) return;
                 var changed = false;
@@ -561,7 +577,7 @@ jobs:
                   if (!msg || msg.role !== 'assistant' || msg.__parsedInteractive || typeof msg.content !== 'string') return;
                   var c = msg.content.trim();
 
-                  // 1. AI 投票选择：[角色名在投票中选择了：选项名]
+                  // 1. AI 投票选择
                   var vmChoose = c.match(/^\[[^\[\]：:]+?(?:在|向|给)?投票[^\]]*?(?:选择了|选了|投了|投给了)[：:]\s*([^\[\]]+?)\]$/);
                   if (vmChoose) {
                     msg.__parsedInteractive = true;
@@ -579,7 +595,7 @@ jobs:
                     }
                   }
 
-                  // 2. AI 新增投票选项：[角色名在投票中添加了选项：新选项名]
+                  // 2. AI 新增投票选项
                   var vmAdd = c.match(/^\[[^\[\]：:]+?(?:在|向|给)?投票[^\]]*?(?:添加了|新增了|增加了|加了)(?:一个|个)?选项[：:]\s*([^\[\]]+?)\]$/);
                   if (vmAdd) {
                     msg.__parsedInteractive = true;
@@ -593,7 +609,7 @@ jobs:
                     }
                   }
 
-                  // 3. AI 回答问卷：[角色名回答了问卷：答案1|答案2]
+                  // 3. AI 回答问卷
                   var qmAns = c.match(/^\[[^\[\]：:]+?(?:回答了?|填写了?|作答了?|完成了)问卷[^\]]*?[：:]\s*([^\[\]]+?)\]$/);
                   if (qmAns) {
                     msg.__parsedInteractive = true;
@@ -603,13 +619,45 @@ jobs:
                       openQnMsg.qn.questions.forEach(function(q, idx) { q.char = ansList[idx] || '（未回答）'; });
                       openQnMsg.qn.submitted.char = true;
                       var needsUser = (openQnMsg.qn.mode === 'one') ? (openQnMsg.qn.creator !== 'user') : true;
-                      if (!needsUser || openQnMsg.qn.submitted.user) {
-                        openQnMsg.qn.revealed = true;
-                      }
+                      if (!needsUser || openQnMsg.qn.submitted.user) openQnMsg.qn.revealed = true;
                       changed = true;
                       var qWrap = document.querySelector('#message-area .message-wrapper[data-id="' + openQnMsg.id + '"] .message-bubble, #message-area .message-wrapper[data-id="' + openQnMsg.id + '"] .bubble');
                       if (qWrap) qWrap.innerHTML = buildQnCardHtml(openQnMsg);
                     }
+                  }
+
+                  // 4. AI 主动置顶消息：[角色名置顶了消息：内容]
+                  var pinMatch = c.match(/^\[[^\[\]：:]+?置顶了消息[：:]\s*([^\[\]]+?)\]$/);
+                  if (pinMatch) {
+                    msg.__parsedInteractive = true;
+                    if (!Array.isArray(chat.pinnedMessages)) chat.pinnedMessages = [];
+                    chat.pinnedMessages.push({ id: msg.id, text: pinMatch[1].trim() });
+                    if (typeof window.renderPinBar === 'function') window.renderPinBar(chat);
+                    changed = true;
+                  }
+
+                  // 5. AI 主动添加日历：[角色名添加日历：日期|内容]
+                  var calMatch = c.match(/^\[[^\[\]：:]+?添加日历[：:]\s*([^|\[\]]+)\|([^\[\]]+)\]$/);
+                  if (calMatch) {
+                    msg.__parsedInteractive = true;
+                    if (!Array.isArray(chat.calendarEvents)) chat.calendarEvents = [];
+                    chat.calendarEvents.push({ id: 'ev_' + Date.now(), date: calMatch[1].trim(), title: calMatch[2].trim() });
+                    if (typeof showToast === 'function') showToast('TA 添加了日历日程：' + calMatch[2].trim());
+                    changed = true;
+                  }
+
+                  // 6. AI 主动开通亲属卡：[角色名开通亲属卡：额度元]
+                  var fcMatch = c.match(/^\[[^\[\]：:]+?开通亲属卡[：:]\s*(\d+(?:\.\d+)?)/);
+                  if (fcMatch) {
+                    msg.__parsedInteractive = true;
+                    var limitVal = parseFloat(fcMatch[1]) || 520;
+                    chat.familyCard = { enabled: true, limit: limitVal, balance: limitVal, from: chat.realName || 'TA' };
+                    if (typeof db !== 'undefined') {
+                      db.familyCards = db.familyCards || {};
+                      db.familyCards[chat.id] = chat.familyCard;
+                    }
+                    if (typeof showToast === 'function') showToast((chat.remarkName || chat.realName || 'TA') + ' 为你开通了 ' + limitVal + ' 元亲属卡');
+                    changed = true;
                   }
                 });
 
@@ -884,7 +932,7 @@ jobs:
                 });
               }
 
-              // 绑定消息区域交互（投票选择、添加选项、问卷提交与揭晓，同时写入 AI 上下文）
+              // 绑定消息区域交互
               function initCardInteractions() {
                 var area = document.getElementById('message-area');
                 if (!area || area.dataset.trueCardBound) return;
@@ -1018,7 +1066,7 @@ jobs:
                 if (onMount) onMount(ov, close);
               }
 
-              // 展开面板改造：保留「健康」，交换「存档」和「日历」，按「存档 <-> 日历 -> 健康 -> 暂停 -> 投票 -> 问卷」排列
+              // 展开面板改造：交换「存档」和「日历」，并将「暂停」直接放在「存档」正后方
               function initExtraPanelBtns() {
                 initCardInteractions();
                 var grid = document.querySelector('#chat-expansion-panel .expansion-grid');
@@ -1086,11 +1134,10 @@ jobs:
                   }, true);
                 }
 
-                // 交换「存档」和「日历」的位置，并将「健康 -> 暂停 -> 投票 -> 问卷」接在后面
+                // 交换「存档」和「日历」位置，并将「暂停」直接插在「存档」的正后方
                 var allItems = Array.from(grid.querySelectorAll('.expansion-item'));
                 var calBtn = allItems.find(function(el) { return (el.textContent || '').trim() === '日历'; });
                 var arcBtn = allItems.find(function(el) { return (el.textContent || '').trim() === '存档'; });
-                var healthBtn = allItems.find(function(el) { return (el.textContent || '').trim() === '健康'; });
 
                 if (calBtn && arcBtn && calBtn.parentElement === grid && arcBtn.parentElement === grid && !grid.dataset.swappedCalArc) {
                   grid.dataset.swappedCalArc = '1';
@@ -1106,21 +1153,15 @@ jobs:
                   }
                 }
 
-                // 锚点：有「健康」放健康后面，没有则放日历/存档后面
-                var postItems = Array.from(grid.querySelectorAll('.expansion-item'));
-                var calIdx = postItems.indexOf(calBtn);
-                var arcIdx = postItems.indexOf(arcBtn);
-                var anchorBtn = healthBtn || ((calIdx >= 0 && arcIdx >= 0) ? (calIdx > arcIdx ? calBtn : arcBtn) : (calBtn || arcBtn));
-
-                if (anchorBtn && anchorBtn.parentElement === grid) {
-                  anchorBtn.insertAdjacentElement('afterend', pauseBtn);
-                  pauseBtn.insertAdjacentElement('afterend', voteBtn);
-                  voteBtn.insertAdjacentElement('afterend', qnBtn);
+                if (arcBtn && arcBtn.parentElement === grid) {
+                  arcBtn.insertAdjacentElement('afterend', pauseBtn);
                 } else {
                   grid.appendChild(pauseBtn);
-                  grid.appendChild(voteBtn);
-                  grid.appendChild(qnBtn);
                 }
+
+                // 投票和问卷放在面板末尾
+                grid.appendChild(voteBtn);
+                grid.appendChild(qnBtn);
               }
 
               // 设置页注入
@@ -1363,7 +1404,7 @@ jobs:
               }
 
               function bootSafeFeatures() {
-                // 1. 匿名信 Oh!匿（独立屏幕容器，不占用底栏 UwU 社区；支持桌面自由拖动换位）
+                // 1. 匿名信 Oh!匿（独立隔离，不干扰底栏第三个 UwU 社区，返回时只关浮层不跳主页）
                 safeRun(function() {
                   if (typeof window.setupOhniModule !== 'function') return;
                   var PIXEL_MAIL_SVG = "data:image/svg+xml;utf8," + encodeURIComponent(
@@ -1377,6 +1418,10 @@ jobs:
                     '<rect x="18" y="7" width="2" height="2" fill="#000"/></svg>'
                   );
 
+                  // 移除原版 #phone-screen 里的旧 ohni-root，转移到独立全屏容器
+                  var oldRoot = document.querySelector('#phone-screen #ohni-root');
+                  if (oldRoot) oldRoot.remove();
+
                   var scr = document.getElementById('ohni-standalone-screen');
                   if (!scr) {
                     scr = document.createElement('div');
@@ -1385,6 +1430,16 @@ jobs:
                     document.body.appendChild(scr);
                   }
                   window.setupOhniModule();
+
+                  // 点击底栏第三个 UwU 社区图标时，确保匿名信浮层关闭，不产生开屏干扰
+                  var navCommBtn = document.querySelector('.bottom-nav [data-nav-id="2"], .bottom-nav [data-target="phone-screen"]');
+                  if (navCommBtn && !navCommBtn.dataset.commCleanBound) {
+                    navCommBtn.dataset.commCleanBound = '1';
+                    navCommBtn.addEventListener('click', function() {
+                      scr.classList.remove('active');
+                      document.body.classList.remove('ohni-full');
+                    }, true);
+                  }
 
                   function openOhniApp(e) {
                     if (e) { e.preventDefault(); e.stopPropagation(); }
@@ -1502,18 +1557,42 @@ jobs:
                     }).observe(homeScreen, { childList: true, subtree: true });
                   }
                   document.addEventListener('click', function(e) {
-                    var exitBtn = e.target.closest && e.target.closest('#ohni-root [data-act="exit"]');
+                    var exitBtn = e.target.closest && e.target.closest('#ohni-root [data-act="exit"], #ohni-root .back-btn');
                     if (exitBtn) {
-                      e.preventDefault(); e.stopPropagation();
+                      e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
                       scr.classList.remove('active');
                       document.body.classList.remove('ohni-full');
                     }
                   }, true);
                 });
 
-                // 2. 钱包
+                // 2. 钱包与亲属卡修复（确保亲属卡数据结构完整且可正常开通/使用）
                 safeRun(function() {
-                  if (window.UmuWallet && typeof window.UmuWallet._init === 'function') window.UmuWallet._init();
+                  if (typeof db !== 'undefined') {
+                    db.familyCards = db.familyCards || {};
+                    db.wallet = db.wallet || { balance: 1000, transactions: [] };
+                  }
+                  if (window.UmuWallet) {
+                    if (typeof window.UmuWallet._init === 'function') window.UmuWallet._init();
+                    // 兼容修复：若亲属卡方法缺失或报错，提供可用兜底逻辑
+                    if (typeof window.UmuWallet.openFamilyCard !== 'function') {
+                      window.UmuWallet.openFamilyCard = function(charId) {
+                        var c = (db.characters || []).find(function(x) { return x.id === (charId || currentChatId); });
+                        if (!c) return;
+                        var cur = c.familyCard || db.familyCards[c.id] || { enabled: false, limit: 500 };
+                        var inputVal = prompt('设置亲属卡每月额度（元）：', cur.limit || 500);
+                        if (inputVal === null) return;
+                        var num = parseFloat(inputVal);
+                        if (isNaN(num) || num <= 0) return showToast && showToast('请输入有效金额');
+                        c.familyCard = { enabled: true, limit: num, balance: num, to: c.realName || c.name };
+                        db.familyCards[c.id] = c.familyCard;
+                        pushHiddenContext(c, (c.myName || '我') + '给' + (c.realName || '你') + '开通了亲属卡，额度 ' + num + ' 元');
+                        if (typeof saveData === 'function') saveData();
+                        if (typeof showToast === 'function') showToast('已开通 ' + num + ' 元亲属卡');
+                      };
+                    }
+                  }
+
                   var menuGrid = document.querySelector('#more-screen .menu-grid, .menu-grid');
                   if (menuGrid && !document.getElementById('menu-wallet-item')) {
                     var items = Array.from(menuGrid.querySelectorAll('.menu-item'));
@@ -1535,11 +1614,11 @@ jobs:
                   }
                 });
 
-                // 3. 日历与健康（完整恢复健康功能）
+                // 3. 日历与健康
                 safeRun(function() { if (typeof window.setupCalendarFeature === 'function') window.setupCalendarFeature(); });
                 safeRun(function() { if (typeof window.setupHealthFeature === 'function') window.setupHealthFeature(); });
 
-                // 4. 展开面板、设置页、表情包匹配、拍一拍、任意消息置顶
+                // 4. 展开面板（存档->暂停）、设置页、表情包匹配、拍一拍、任意消息置顶
                 safeRun(initExtraPanelBtns);
                 safeRun(injectFullSettingsUi);
                 safeRun(initSafeStickerMatch);
