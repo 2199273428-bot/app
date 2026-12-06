@@ -10,7 +10,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Extract RAR and apply zero-white-screen patch
+      - name: Extract Archive and force instant offline render
         run: |
           brew install unar
           mkdir -p temp_extract www
@@ -24,6 +24,7 @@ jobs:
           sed -i '' 's|fonts.googleapis.com|fonts.loli.net|g' www/index.html
           sed -i '' 's|cdn.jsdelivr.net|fastly.jsdelivr.net|g' www/index.html
           sed -i '' 's|<script src="http|<script defer src="http|g' www/index.html
+          sed -i '' 's|rel="stylesheet" href="http|rel="preload" as="style" onload="this.rel=\x27stylesheet\x27" href="http|g' www/index.html
           cat << 'EOF' >> www/index.html
           <style>
             html, body {
@@ -41,46 +42,8 @@ jobs:
             img {
               pointer-events: none !important;
             }
-            #native-boot-mask {
-              position: fixed;
-              inset: 0;
-              background: #1a1a1c;
-              z-index: 2147483647;
-              display: flex;
-              align-items: center;
-              justify-content: center;
-              transition: opacity 0.25s ease-out;
-            }
-            #native-boot-mask .dot {
-              width: 10px;
-              height: 10px;
-              border-radius: 50%;
-              background: #ffffff;
-              opacity: 0.75;
-              animation: pulse-boot 1s infinite ease-in-out;
-            }
-            @keyframes pulse-boot {
-              0%, 100% { transform: scale(0.8); opacity: 0.35; }
-              50% { transform: scale(1.25); opacity: 0.9; }
-            }
           </style>
-          <div id="native-boot-mask"><div class="dot"></div></div>
           <script>
-            (function() {
-              function hideMask() {
-                var m = document.getElementById('native-boot-mask');
-                if (m) {
-                  m.style.opacity = '0';
-                  setTimeout(function() { m.remove(); }, 260);
-                }
-              }
-              if (document.readyState === 'complete') {
-                setTimeout(hideMask, 150);
-              } else {
-                window.addEventListener('load', function() { setTimeout(hideMask, 150); });
-                setTimeout(hideMask, 2000);
-              }
-            })();
             document.addEventListener('contextmenu', function(e) {
               if (e.target.tagName !== 'INPUT' && e.target.tagName !== 'TEXTAREA') {
                 e.preventDefault();
@@ -117,8 +80,7 @@ jobs:
               },
               "SplashScreen": {
                 "launchShowDuration": 0,
-                "launchAutoHide": true,
-                "backgroundColor": "#1a1a1c"
+                "launchAutoHide": true
               }
             }
           }
