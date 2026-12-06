@@ -217,6 +217,30 @@ jobs:
             /* 修复 user 送出亲属卡重复渲染两张卡片的问题 */
             .message-bubble-row .wl-invite + .wl-invite { display: none !important; }
 
+            /* 钱包亲属卡暂停/恢复按钮与状态标签样式 */
+            .wl-ext-frozen-badge {
+              display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 6px;
+              background: rgba(0, 0, 0, 0.55); color: #fff; font-size: 10px; font-weight: 600;
+              vertical-align: middle;
+            }
+            .wl-ext-pause-btn {
+              border: 1px solid rgba(0, 0, 0, 0.14); background: rgba(255, 255, 255, 0.88);
+              color: #2a3032; border-radius: 12px; padding: 4px 10px; font-size: 11px;
+              font-weight: 600; cursor: pointer; pointer-events: auto !important;
+              position: relative; z-index: 10; line-height: 1.2;
+            }
+            .wl-ext-pause-btn.is-paused {
+              background: #2a3032; color: #fff; border-color: #2a3032;
+            }
+            .wl-ext-fc-bar {
+              margin: 8px 0 12px; padding: 10px 12px; border-radius: 14px;
+              background: rgba(0, 0, 0, 0.04); display: flex; flex-direction: column; gap: 8px;
+            }
+            .wl-ext-fc-row {
+              display: flex; align-items: center; justify-content: space-between; gap: 8px;
+              font-size: 12px;
+            }
+
             /* 确保日历与健康弹窗在旧版底包上正常显示在最顶层 */
             #cal-modal.visible, #health-modal.visible {
               display: flex !important;
@@ -475,6 +499,176 @@ jobs:
                 });
               }
 
+              function getWalletObj() {
+                if (window.UmuWallet && typeof window.UmuWallet._W === 'function') {
+                  try { return window.UmuWallet._W(); } catch (e) {}
+                }
+                if (typeof db !== 'undefined') {
+                  if (!db.wallet || typeof db.wallet !== 'object') db.wallet = { balance: 0, cards: [], transactions: [] };
+                  if (!Array.isArray(db.wallet.cards)) db.wallet.cards = [];
+                  return db.wallet;
+                }
+                return null;
+              }
+
+              function saveWalletState() {
+                if (window.UmuWallet && typeof window.UmuWallet._save === 'function') {
+                  try { window.UmuWallet._save(); } catch (e) {}
+                }
+                if (typeof saveData === 'function') saveData();
+              }
+
+              function toggleFamilyCardPause(cardId, forceState) {
+                var w = getWalletObj();
+                if (!w || !Array.isArray(w.cards)) return false;
+                var card = w.cards.find(function(c) { return c && c.id === cardId; });
+                if (!card) return false;
+                var nextFrozen = (typeof forceState === 'boolean') ? forceState : !card.frozen;
+                card.frozen = nextFrozen;
+                saveWalletState();
+
+                if (typeof db !== 'undefined' && Array.isArray(db.characters) && card.charId) {
+                  var chat = db.characters.find(function(c) { return c.id === card.charId; });
+                  if (chat) {
+                    var myName = chat.myName || '我';
+                    var limitTxt = card.monthlyLimit ? ('（每月额度 ' + card.monthlyLimit + ' 元）') : '';
+                    if (nextFrozen) {
+                      pushHiddenContext(chat, myName + '已暂停亲属卡' + limitTxt + '的使用，在恢复前无法继续刷卡消费。');
+                    } else {
+                      pushHiddenContext(chat, myName + '已恢复亲属卡' + limitTxt + '的使用。');
+                    }
+                    if (typeof saveData === 'function') saveData();
+                  }
+                }
+                if (typeof showToast === 'function') {
+                  showToast(nextFrozen ? '已暂停使用亲属卡' : '已恢复使用亲属卡');
+                }
+                setTimeout(enhanceWalletFamilyCardsUi, 30);
+                return true;
+              }
+
+              function enhanceWalletFamilyCardsUi() {
+                var w = getWalletObj();
+                if (!w || !Array.isArray(w.cards)) return;
+                var famCards = w.cards.filter(function(c) { return c && c.type === 'family'; });
+                if (!famCards.length) return;
+
+                var modals = Array.from(document.querySelectorAll('#wl-modal, .wl-modal, .wl-overlay, .wl-sheet, #wallet-modal, [id*="wallet"], [class*="wl-"]')).filter(function(el) {
+                  return el && el.offsetParent !== null;
+                });
+                if (!modals.length) return;
+
+                var matchedAny = false;
+
+                famCards.forEach(function(card) {
+                  var charObj = (typeof db !== 'undefined' && Array.isArray(db.characters))
+                    ? db.characters.find(function(ch) { return ch.id === card.charId; })
+                    : null;
+                  var charName = charObj ? (charObj.remarkName || charObj.realName || charObj.name || '') : '';
+                  var expectedName = card.name || (charName ? charName + '的亲属卡' : '亲属卡');
+
+                  var targets = Array.from(document.querySelectorAll(
+                    '[data-id="' + card.id + '"], [data-card-id="' + card.id + '"], [data-cid="' + card.id + '"]'
+                  ));
+
+                  if (!targets.length) {
+                    modals.forEach(function(root) {
+                      Array.from(root.querySelectorAll('[class*="card"], [class*="item"], [class*="detail"], [class*="sheet"]')).forEach(function(el) {
+                        if (el.offsetParent === null) return;
+                        var txt = el.textContent || '';
+                        if (txt.indexOf(expectedName) >= 0 || (charName && txt.indexOf(charName) >= 0 && txt.indexOf('亲属卡') >= 0)) {
+                          if (el.querySelectorAll('[class*="card"]').length === 0) {
+                            targets.push(el);
+                          }
+                        }
+                      });
+                    });
+                  }
+
+                  targets.forEach(function(el) {
+                    matchedAny = true;
+                    el.style.opacity = card.frozen ? '0.78' : '';
+
+                    var titleEl = el.querySelector('[class*="title"], [class*="name"], b, strong') || el;
+                    var badge = el.querySelector('.wl-ext-frozen-badge');
+                    if (card.frozen) {
+                      if (!badge) {
+                        badge = document.createElement('span');
+                        badge.className = 'wl-ext-frozen-badge';
+                        badge.textContent = '已暂停使用';
+                        if (titleEl !== el) titleEl.appendChild(badge);
+                        else el.insertBefore(badge, el.firstChild);
+                      }
+                    } else if (badge) {
+                      badge.remove();
+                    }
+
+                    var btn = el.querySelector('.wl-ext-pause-btn[data-fc-pause-id="' + card.id + '"]');
+                    if (!btn) {
+                      btn = document.createElement('button');
+                      btn.type = 'button';
+                      btn.className = 'wl-ext-pause-btn';
+                      btn.setAttribute('data-fc-pause-id', card.id);
+                      btn.addEventListener('click', function(e) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        e.stopImmediatePropagation();
+                        toggleFamilyCardPause(card.id);
+                      }, true);
+
+                      var actionHost = el.querySelector('[class*="action"], [class*="foot"], [class*="btn-row"], [class*="btns"]');
+                      if (actionHost) {
+                        actionHost.appendChild(btn);
+                      } else {
+                        var wrap = document.createElement('div');
+                        wrap.style.cssText = 'display:flex;justify-content:flex-end;margin-top:6px;';
+                        wrap.appendChild(btn);
+                        el.appendChild(wrap);
+                      }
+                    }
+                    btn.textContent = card.frozen ? '恢复使用' : '暂停使用';
+                    btn.classList.toggle('is-paused', !!card.frozen);
+                  });
+                });
+
+                // 兜底：若底包钱包 DOM 结构未匹配到卡片节点，则在当前可见钱包面板顶部生成快捷开关栏
+                if (!matchedAny) {
+                  var mainModal = modals.find(function(el) {
+                    var t = el.textContent || '';
+                    return t.indexOf('亲属卡') >= 0 || t.indexOf('钱包') >= 0;
+                  });
+                  if (mainModal) {
+                    var bar = mainModal.querySelector('.wl-ext-fc-bar');
+                    if (!bar) {
+                      bar = document.createElement('div');
+                      bar.className = 'wl-ext-fc-bar';
+                      var bodyHost = mainModal.querySelector('[class*="body"], [class*="content"], [class*="list"]') || mainModal;
+                      bodyHost.insertBefore(bar, bodyHost.firstChild);
+                    }
+                    bar.innerHTML = '';
+                    famCards.forEach(function(card) {
+                      var row = document.createElement('div');
+                      row.className = 'wl-ext-fc-row';
+                      var lbl = document.createElement('span');
+                      lbl.innerHTML = '<b>' + escHtml(card.name || '亲属卡') + '</b> · 额度 ¥' + escHtml(card.monthlyLimit || 0) +
+                        (card.frozen ? '<span class="wl-ext-frozen-badge">已暂停使用</span>' : '');
+                      var b = document.createElement('button');
+                      b.type = 'button';
+                      b.className = 'wl-ext-pause-btn' + (card.frozen ? ' is-paused' : '');
+                      b.textContent = card.frozen ? '恢复使用' : '暂停使用';
+                      b.addEventListener('click', function(e) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        toggleFamilyCardPause(card.id);
+                      });
+                      row.appendChild(lbl);
+                      row.appendChild(b);
+                      bar.appendChild(row);
+                    });
+                  }
+                }
+              }
+
               // 直接写入健康数据库（支持自动建药并打卡、记录经期开始/结束）
               function applyHealthRecordDirect(paramStr) {
                 if (typeof db === 'undefined') return;
@@ -561,11 +755,18 @@ jobs:
                 }
                 notes.push('【日历指令】：添加共享日历日程请单独发一条 @@CAL|YYYY-MM-DD|日程标题@@');
 
-                var famCards = (db.wallet && Array.isArray(db.wallet.cards)) ? db.wallet.cards.filter(function(c) { return c.type === 'family' && c.charId === chat.id && !c.frozen; }) : [];
+                var wObj = getWalletObj();
+                var famCards = (wObj && Array.isArray(wObj.cards)) ? wObj.cards.filter(function(c) { return c && c.type === 'family' && c.charId === chat.id; }) : [];
                 if (famCards.length > 0) {
-                  notes.push('【亲属卡状态】：你已给对方开通亲属卡，每月额度 ' + (famCards[0].monthlyLimit || 0) + ' 元。');
+                  var fcDesc = famCards.map(function(fc) {
+                    var isFromUser = (fc.by === 'user' || fc.from === 'user' || fc.dir === 'out' || fc.direction === 'out' || fc.side === 'given');
+                    var dirTxt = isFromUser ? '对方给你开通的亲属卡' : '你给对方开通的亲属卡';
+                    var stTxt = fc.frozen ? '已暂停使用（冻结中）' : '正常使用中';
+                    return dirTxt + '（每月额度 ' + (fc.monthlyLimit || 0) + ' 元，状态：' + stTxt + '）';
+                  }).join('；');
+                  notes.push('【亲属卡状态】：' + fcDesc);
                 }
-                notes.push('【亲属卡指令】：给对方开通亲属卡请单独发一条 @@FC|额度数字@@');
+                notes.push('【亲属卡指令】：给对方开通亲属卡或修改额度请单独发一条 @@FC|额度数字@@；暂停使用亲属卡请单独发一条 @@FC_PAUSE@@；恢复使用亲属卡请单独发一条 @@FC_RESUME@@；解除/收回亲属卡请单独发一条 @@FC_REMOVE@@');
 
                 notes.push('【发起新投票/新问卷指令】：你可以主动发起新投票，单独发一条 @@VOTE_NEW|投票标题|选项1|选项2|选项3@@；也可以主动发起新问卷，单独发一条 @@QN_NEW|双向或单向|问卷标题|第1题|第2题@@（每条卡片请单独发一条消息，不要合并）');
                 var hasOpenVote = (chat.history || []).some(function(m) { return m && m.vote; });
@@ -968,26 +1169,87 @@ jobs:
                     applyHealthRecordDirect(p);
                     var hDisp = p.replace(/\|/g, ' ');
                     notices.push(charName + '记录了健康信息（' + hDisp + '）');
-                  } else if (type === 'FC' && p) {
-                    var limitVal = parseFloat(p) || 1000;
-                    cards.push({ familyCardAmount: limitVal });
-                    if (window.UmuWallet && typeof window.UmuWallet._W === 'function') {
-                      var w = window.UmuWallet._W();
-                      var existingCard = w.cards.find(function(c) { return c.type === 'family' && c.charId === chat.id; });
-                      if (existingCard) {
-                        existingCard.monthlyLimit = limitVal;
-                        existingCard.frozen = false;
-                      } else {
-                        w.cards.push({
-                          id: 'fm_' + Date.now().toString(36),
-                          type: 'family',
-                          name: charName + '的亲属卡',
-                          charId: chat.id,
-                          monthlyLimit: limitVal,
-                          perLimit: 0,
-                          color: (w.cards.length + 1) % 6,
-                          createdAt: Date.now()
-                        });
+                  } else if (type === 'FC') {
+                    var w = getWalletObj();
+                    if (/^(暂停|冻结|PAUSE|FREEZE)$/i.test(p)) {
+                      if (w && Array.isArray(w.cards)) {
+                        var tPause = w.cards.filter(function(c) { return c && c.type === 'family' && c.charId === chat.id; });
+                        if (tPause.length > 0) {
+                          tPause.forEach(function(c) { c.frozen = true; });
+                          saveWalletState();
+                          notices.push(charName + '暂停了亲属卡的使用');
+                        }
+                      }
+                    } else if (/^(恢复|解冻|RESUME|UNFREEZE)$/i.test(p)) {
+                      if (w && Array.isArray(w.cards)) {
+                        var tResume = w.cards.filter(function(c) { return c && c.type === 'family' && c.charId === chat.id; });
+                        if (tResume.length > 0) {
+                          tResume.forEach(function(c) { c.frozen = false; });
+                          saveWalletState();
+                          notices.push(charName + '恢复了亲属卡的使用');
+                        }
+                      }
+                    } else if (/^(解除|取消|解绑|收回|删除|REMOVE|CANCEL|UNBIND|DEL|DELETE)$/i.test(p)) {
+                      if (w && Array.isArray(w.cards)) {
+                        var oldLen = w.cards.length;
+                        w.cards = w.cards.filter(function(c) { return !(c && c.type === 'family' && c.charId === chat.id); });
+                        if (w.cards.length < oldLen) {
+                          saveWalletState();
+                          notices.push(charName + '解除了亲属卡');
+                        }
+                      }
+                    } else if (p) {
+                      var limitVal = parseFloat(p) || 1000;
+                      cards.push({ familyCardAmount: limitVal });
+                      if (w && Array.isArray(w.cards)) {
+                        var existingCard = w.cards.find(function(c) { return c.type === 'family' && c.charId === chat.id; });
+                        if (existingCard) {
+                          existingCard.monthlyLimit = limitVal;
+                          existingCard.frozen = false;
+                        } else {
+                          w.cards.push({
+                            id: 'fm_' + Date.now().toString(36),
+                            type: 'family',
+                            name: charName + '的亲属卡',
+                            charId: chat.id,
+                            monthlyLimit: limitVal,
+                            perLimit: 0,
+                            color: (w.cards.length + 1) % 6,
+                            createdAt: Date.now(),
+                            frozen: false
+                          });
+                        }
+                        saveWalletState();
+                      }
+                    }
+                  } else if (type === 'FC_PAUSE' || type === 'FC_FREEZE') {
+                    var wP = getWalletObj();
+                    if (wP && Array.isArray(wP.cards)) {
+                      var pList = wP.cards.filter(function(c) { return c && c.type === 'family' && c.charId === chat.id; });
+                      if (pList.length > 0) {
+                        pList.forEach(function(c) { c.frozen = true; });
+                        saveWalletState();
+                        notices.push(charName + '暂停了亲属卡的使用');
+                      }
+                    }
+                  } else if (type === 'FC_RESUME' || type === 'FC_UNFREEZE') {
+                    var wR = getWalletObj();
+                    if (wR && Array.isArray(wR.cards)) {
+                      var rList = wR.cards.filter(function(c) { return c && c.type === 'family' && c.charId === chat.id; });
+                      if (rList.length > 0) {
+                        rList.forEach(function(c) { c.frozen = false; });
+                        saveWalletState();
+                        notices.push(charName + '恢复了亲属卡的使用');
+                      }
+                    }
+                  } else if (type === 'FC_REMOVE' || type === 'FC_CANCEL' || type === 'FC_UNBIND' || type === 'FC_DEL') {
+                    var wD = getWalletObj();
+                    if (wD && Array.isArray(wD.cards)) {
+                      var bLen = wD.cards.length;
+                      wD.cards = wD.cards.filter(function(c) { return !(c && c.type === 'family' && c.charId === chat.id); });
+                      if (wD.cards.length < bLen) {
+                        saveWalletState();
+                        notices.push(charName + '解除了亲属卡');
                       }
                     }
                   } else if (type === 'VOTE_NEW' && p) {
@@ -1811,7 +2073,7 @@ jobs:
                         '<div style="display:flex;justify-content:space-between;align-items:center;cursor:pointer;" id="sm-css-toggle"><div class="kkt-item-label">自定义弹窗样式 (CSS)</div><span style="font-size:12px;color:#999;">展开 ›</span></div>' +
                         '<div class="sc-box" id="sm-css-box" style="display:none;">' +
                           '<textarea id="setting-sticker-css" class="pin-css-textarea" spellcheck="false"></textarea>' +
-                                                    '<div class="sc-actions"><span>改完保存后生效</span><button type="button" id="setting-sticker-css-reset" class="btn" style="padding:3px 10px;border-radius:7px;font-size:11px;background:#f1f3f4;border:none;">恢复默认</button></div>' +
+                          '<div class="sc-actions"><span>改完保存后生效</span><button type="button" id="setting-sticker-css-reset" class="btn" style="padding:3px 10px;border-radius:7px;font-size:11px;background:#f1f3f4;border:none;">恢复默认</button></div>' +
                         '</div>' +
                       '</div>' +
                     '</div>' +
@@ -2191,9 +2453,38 @@ jobs:
                   }
                 });
 
-                // 2. 钱包与亲属卡
+                // 2. 钱包与亲属卡（含 user 暂停/恢复使用亲属卡 UI 与支付拦截）
                 safeRun(function() {
                   if (window.UmuWallet && typeof window.UmuWallet._init === 'function') window.UmuWallet._init();
+
+                  var wlObsTimer = null;
+                  new MutationObserver(function() {
+                    clearTimeout(wlObsTimer);
+                    wlObsTimer = setTimeout(enhanceWalletFamilyCardsUi, 35);
+                  }).observe(document.body, { childList: true, subtree: true });
+
+                  // 拦截付款界面点击已暂停的亲属卡
+                  document.addEventListener('click', function(e) {
+                    var w = getWalletObj();
+                    if (!w || !Array.isArray(w.cards)) return;
+                    var frozenCards = w.cards.filter(function(c) { return c && c.type === 'family' && c.frozen; });
+                    if (!frozenCards.length) return;
+                    var row = e.target && e.target.closest ? e.target.closest('[data-id], [data-card-id], [class*="pay"], [class*="method"], [class*="card"]') : null;
+                    if (!row || e.target.closest('.wl-ext-pause-btn')) return;
+                    var isInWalletManage = row.closest('#wl-modal, .wl-modal, #wallet-modal') && !row.closest('[class*="pay"]');
+                    if (isInWalletManage) return;
+                    var rowId = row.getAttribute('data-id') || row.getAttribute('data-card-id') || '';
+                    var rowTxt = row.textContent || '';
+                    var hit = frozenCards.find(function(fc) {
+                      return (rowId && fc.id === rowId) || (fc.name && rowTxt.indexOf(fc.name) >= 0 && (rowTxt.indexOf('支付') >= 0 || rowTxt.indexOf('付款') >= 0 || rowTxt.indexOf('选择') >= 0));
+                    });
+                    if (hit) {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      e.stopImmediatePropagation();
+                      if (typeof showToast === 'function') showToast('该亲属卡已暂停使用，请先在钱包中恢复');
+                    }
+                  }, true);
 
                   var menuGrid = document.querySelector('#more-screen .menu-grid, .menu-grid');
                   if (menuGrid && !document.getElementById('menu-wallet-item')) {
@@ -2203,7 +2494,7 @@ jobs:
                     wItem.id = 'menu-wallet-item';
                     wItem.className = 'menu-item';
                     wItem.setAttribute('data-action', 'wallet');
-                    wItem.removeAttribute('data-target');
+                                        wItem.removeAttribute('data-target');
                     var lbl = wItem.querySelector('.menu-item-label, span:last-child, div:last-child');
                     if (lbl) lbl.textContent = '钱包';
                     var svg = wItem.querySelector('svg');
@@ -2212,6 +2503,7 @@ jobs:
                     wItem.addEventListener('click', function(e) {
                       e.preventDefault(); e.stopPropagation();
                       if (window.UmuWallet && typeof window.UmuWallet.openMyWallet === 'function') window.UmuWallet.openMyWallet();
+                      setTimeout(enhanceWalletFamilyCardsUi, 60);
                     });
                   }
                 });
