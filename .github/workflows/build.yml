@@ -285,7 +285,7 @@ jobs:
                 });
               }
 
-              // 给 AI 的指令：全部采用双方括号 [[ACT:...]]（不会被旧版主程序当成 HTML 标签过滤掉）
+              // 实时感知提示词生成器（置顶、拍一拍、健康、日历、亲属卡、投票、问卷）
               function buildRealtimeAwarenessNote() {
                 if (typeof currentChatType === 'undefined' || currentChatType !== 'private' || typeof db === 'undefined') return '';
                 var chat = (db.characters || []).find(function(c) { return c.id === currentChatId; });
@@ -301,19 +301,19 @@ jobs:
                   var pinTexts = chat.pinnedMessages.map(function(p) { return (p && p.text) || ''; }).filter(Boolean);
                   if (pinTexts.length) notes.push('【当前聊天置顶消息】：' + pinTexts.join('；'));
                 }
-                notes.push('【置顶指令】：若要置顶重要约定或消息，请单独发一条消息，内容严格为：[[ACT:PIN|要置顶的文字内容]]');
+                notes.push('【置顶指令】：若要置顶重要约定或消息，必须单独发一条消息，内容严格为：[[ACT:PIN|要置顶的文字内容]]');
 
                 // 2. 拍一拍
                 if (chat.patEnabled) {
-                  notes.push('【拍一拍指令】：若要拍一拍对方，请单独发一条消息，内容严格为：[[ACT:PAT|' + myName + ']]');
+                  notes.push('【拍一拍指令】：若要拍一拍对方，必须单独发一条消息，内容严格为：[[ACT:PAT|' + myName + ']]（不要用旧的 [拍了拍] 格式）');
                 }
 
-                // 3. 健康模块（直接调用 health.js 原生生成的经期与吃药摘要）
+                // 3. 健康模块
                 if (typeof window.healthPromptText === 'function') {
                   var ht = window.healthPromptText(chat);
                   if (ht) {
                     notes.push(ht);
-                    notes.push('【健康记录指令】：若对方说经期开始/结束或已吃药，可单独发一条消息帮忙记录：[[ACT:HEALTH|经期开始|YYYY-MM-DD]] 或 [[ACT:HEALTH|经期结束|YYYY-MM-DD]] 或 [[ACT:HEALTH|吃药|药名]]');
+                    notes.push('【健康记录指令】：若对方说经期开始/结束或已吃药，单独发一条消息记录：[[ACT:HEALTH|经期开始|YYYY-MM-DD]] 或 [[ACT:HEALTH|经期结束|YYYY-MM-DD]] 或 [[ACT:HEALTH|吃药|药名]]');
                   }
                 }
 
@@ -322,14 +322,14 @@ jobs:
                   var ct = window.calendarPromptText(chat);
                   if (ct) notes.push(ct);
                 }
-                notes.push('【日历指令】：若要添加共享日历日程，请单独发一条消息，内容严格为：[[ACT:CAL|YYYY-MM-DD|日程标题]]');
+                notes.push('【日历指令】：若要添加共享日历日程，必须单独发一条消息，内容严格为：[[ACT:CAL|YYYY-MM-DD|日程标题]]');
 
-                // 5. 亲属卡（同步写入 db.wallet.cards）
+                // 5. 亲属卡
                 var famCards = (db.wallet && Array.isArray(db.wallet.cards)) ? db.wallet.cards.filter(function(c) { return c.type === 'family' && c.charId === chat.id && !c.frozen; }) : [];
                 if (famCards.length > 0) {
                   notes.push('【亲属卡状态】：你已给对方开通亲属卡，每月额度 ' + (famCards[0].monthlyLimit || 0) + ' 元。');
                 }
-                notes.push('【亲属卡指令】：若要给对方开通亲属卡，请单独发一条消息，内容严格为：[[ACT:FC|额度数字]]');
+                notes.push('【亲属卡指令】：若要给对方开通亲属卡，必须单独发一条消息，内容严格为：[[ACT:FC|额度数字]]');
 
                 // 6. 投票与问卷互动指令
                 var hasOpenVote = (chat.history || []).some(function(m) { return m && m.vote; });
@@ -344,7 +344,26 @@ jobs:
                 return notes.join('\n');
               }
 
-              // 全局 fetch 拦截器
+              // 1) 挂接原生 Prompt 构造器（双重保险，确保即便不走 fetch 也能写入提示词）
+              function hookPromptBuilders() {
+                ['generatePrivateSystemPrompt', 'buildPrivateSystemPrompt', 'getPrivateSystemPrompt'].forEach(function(fnName) {
+                  if (typeof window[fnName] === 'function' && !window[fnName].__actHooked) {
+                    var orig = window[fnName];
+                    var wrapped = function() {
+                      var res = orig.apply(this, arguments);
+                      var extra = buildRealtimeAwarenessNote();
+                      if (extra && typeof res === 'string' && res.indexOf('[[ACT:PIN') < 0) {
+                        return res + '\n\n' + extra;
+                      }
+                      return res;
+                    };
+                    wrapped.__actHooked = true;
+                    window[fnName] = wrapped;
+                  }
+                });
+              }
+
+              // 2) 全局 fetch 拦截器（CapacitorHttp 关闭后所有请求走此通道）
               window.__activeAiControllers = window.__activeAiControllers || [];
               if (!window.__fetchIntercepted) {
                 var origFetch = window.fetch;
@@ -356,11 +375,14 @@ jobs:
                       if (extraNote) {
                         var payload = JSON.parse(opts.body);
                         if (Array.isArray(payload.messages) && payload.messages.length > 0) {
-                          payload.messages.splice(payload.messages.length - 1, 0, {
-                            role: 'system',
-                            content: extraNote
-                          });
-                          opts.body = JSON.stringify(payload);
+                          var alreadyHas = payload.messages.some(function(m) { return m && typeof m.content === 'string' && m.content.indexOf('[[ACT:PIN') >= 0; });
+                          if (!alreadyHas) {
+                            payload.messages.splice(payload.messages.length - 1, 0, {
+                              role: 'system',
+                              content: extraNote
+                            });
+                            opts.body = JSON.stringify(payload);
+                          }
                         }
                       }
                     }
@@ -586,181 +608,229 @@ jobs:
                 '</div>';
               }
 
-              // 统一解析 AI 回复中的 [[ACT:...]] 动作指令以及剥壳残留文本
+              // 单条消息前置转换器：在渲染前就把 AI 指令变成目标数据与系统小字
+              function transformSingleMessage(msg, chat) {
+                if (!msg || !chat || typeof msg.content !== 'string') return false;
+                if (msg.role !== 'assistant' || msg.__actConverted) return false;
+                var raw = msg.content.trim();
+                var inner = raw.replace(/^\[[^\[\]：:]+?的消息[：:]\s*([\s\S]+?)\]$/, '$1').trim();
+                var charName = chat.remarkName || chat.realName || chat.name || 'TA';
+                var mySuffix = chat.patMySuffix || '';
+
+                // 1. 拍一拍（兼容 [[ACT:PAT|...]]、[1拍了拍1]、[1拍了拍我]）
+                var patMatch = inner.match(/^\[\[ACT:PAT\|?([^\]]*)\]\]$/) || inner.match(/^\[([^\[\]]+?)拍了拍([^\[\]]+?)\]$/);
+                if (patMatch) {
+                  msg.__actConverted = true;
+                  msg.role = 'system';
+                  msg.content = '[system-display:' + charName + '拍了拍我' + mySuffix + ']';
+                  msg.parts = [];
+                  return true;
+                }
+
+                // 2. 置顶消息：[[ACT:PIN|内容]]
+                var pinMatch = inner.match(/^\[\[ACT:PIN\|([^\]]+)\]\]$/);
+                if (pinMatch) {
+                  msg.__actConverted = true;
+                  var pinText = pinMatch[1].trim();
+                  msg.role = 'system';
+                  msg.content = '[system-display:' + charName + '置顶了一条消息]';
+                  msg.parts = [];
+                  chat.pinEnabled = true;
+                  if (!Array.isArray(chat.pinnedMessages)) chat.pinnedMessages = [];
+                  if (chat.pinnedMessages.length >= 5) chat.pinnedMessages.shift();
+                  chat.pinnedMessages.push({
+                    id: 'pin_' + Date.now().toString(36),
+                    msgId: '',
+                    sender: 'assistant',
+                    name: charName,
+                    text: pinText,
+                    at: Date.now()
+                  });
+                  setTimeout(function() { if (typeof window.pinRender === 'function') window.pinRender(); }, 20);
+                  return true;
+                }
+
+                // 3. 共享日历：[[ACT:CAL|YYYY-MM-DD|日程标题]] 或 2026-12-06|标题
+                var calMatch = inner.match(/^\[\[ACT:CAL\|([^|\]]+)\|([^\]]+)\]\]$/) || inner.match(/^(\d{4}-\d{2}-\d{2})\|(.+)$/);
+                if (calMatch) {
+                  msg.__actConverted = true;
+                  var evDate = calMatch[1].trim();
+                  var evTitle = calMatch[2].trim();
+                  msg.role = 'system';
+                  msg.content = '[system-display:' + charName + '添加了日程：' + evDate + ' ' + evTitle + ']';
+                  msg.parts = [];
+                  if (!Array.isArray(chat.calendarEvents)) chat.calendarEvents = [];
+                  chat.calendarEvents.push({ id: 'cal_' + Date.now(), date: evDate, title: evTitle, note: '', color: '#7aa7e6', yearly: false, by: 'char' });
+                  return true;
+                }
+
+                // 4. 健康记录：[[ACT:HEALTH|类型|参数]]
+                var hlMatch = inner.match(/^\[\[ACT:HEALTH\|([^\]]+)\]\]$/);
+                if (hlMatch) {
+                  msg.__actConverted = true;
+                  if (typeof window.healthApplyAiCommands === 'function') {
+                    window.healthApplyAiCommands(chat, '[健康记录：' + hlMatch[1].trim() + ']');
+                  }
+                  msg.role = 'system';
+                  msg.content = '[system-display:' + charName + '更新了健康记录]';
+                  msg.parts = [];
+                  return true;
+                }
+
+                // 5. 亲属卡：[[ACT:FC|额度]]
+                var fcMatch = inner.match(/^\[\[ACT:FC\|(\d+(?:\.\d+)?)\]\]$/);
+                if (fcMatch) {
+                  msg.__actConverted = true;
+                  var limitVal = parseFloat(fcMatch[1]) || 1000;
+                  msg.familyCardAmount = limitVal;
+                  if (window.UmuWallet && typeof window.UmuWallet._W === 'function') {
+                    var w = window.UmuWallet._W();
+                    var existingCard = w.cards.find(function(c) { return c.type === 'family' && c.charId === chat.id; });
+                    if (existingCard) {
+                      existingCard.monthlyLimit = limitVal;
+                      existingCard.frozen = false;
+                    } else {
+                      w.cards.push({
+                        id: 'fm_' + Date.now().toString(36),
+                        type: 'family',
+                        name: charName + '的亲属卡',
+                        charId: chat.id,
+                        monthlyLimit: limitVal,
+                        perLimit: 0,
+                        color: (w.cards.length + 1) % 6,
+                        createdAt: Date.now()
+                      });
+                    }
+                  }
+                  return true;
+                }
+
+                // 6. 投票选择：[[ACT:VOTE_CHOOSE|选项名]]
+                var vmChoose = inner.match(/^\[\[ACT:VOTE_CHOOSE\|([^\]]+)\]\]$/);
+                if (vmChoose) {
+                  msg.__actConverted = true;
+                  var choiceText = vmChoose[1].trim();
+                  var latestVoteMsg = chat.history.slice().reverse().find(function(m) { return m && m.vote; });
+                  if (latestVoteMsg) {
+                    var hitOpt = latestVoteMsg.vote.options.find(function(o) { return o.text === choiceText || o.text.indexOf(choiceText) >= 0 || choiceText.indexOf(o.text) >= 0; });
+                    if (hitOpt) {
+                      latestVoteMsg.vote.options.forEach(function(o) { o.voters = (o.voters || []).filter(function(v) { return v !== 'char'; }); });
+                      hitOpt.voters.push('char');
+                      msg.role = 'system';
+                      msg.content = '[system-display:' + charName + '在投票中选择了「' + hitOpt.text + '」]';
+                      msg.parts = [];
+                      return true;
+                    }
+                  }
+                }
+
+                // 7. 投票新增选项：[[ACT:VOTE_ADD|新选项名]]
+                var vmAdd = inner.match(/^\[\[ACT:VOTE_ADD\|([^\]]+)\]\]$/);
+                if (vmAdd) {
+                  msg.__actConverted = true;
+                  var newOptText = vmAdd[1].trim();
+                  var latestVoteMsg2 = chat.history.slice().reverse().find(function(m) { return m && m.vote; });
+                  if (latestVoteMsg2 && newOptText && !latestVoteMsg2.vote.options.some(function(o) { return o.text === newOptText; })) {
+                    latestVoteMsg2.vote.options.push({ id: 'opt_' + Date.now(), text: newOptText, voters: [] });
+                    msg.role = 'system';
+                    msg.content = '[system-display:' + charName + '添加了投票选项「' + newOptText + '」]';
+                    msg.parts = [];
+                    return true;
+                  }
+                }
+
+                // 8. 回答问卷：[[ACT:QN_ANS|答案1|答案2]]
+                var qmAns = inner.match(/^\[\[ACT:QN_ANS\|([^\]]+)\]\]$/);
+                if (qmAns) {
+                  msg.__actConverted = true;
+                  var ansList = qmAns[1].split(/[|｜]/).map(function(s) { return s.trim(); });
+                  var openQnMsg = chat.history.slice().reverse().find(function(m) { return m && m.qn && !m.qn.submitted.char; });
+                  if (openQnMsg) {
+                    openQnMsg.qn.questions.forEach(function(q, idx) { q.char = ansList[idx] || '（未回答）'; });
+                    openQnMsg.qn.submitted.char = true;
+                    var needsUser = (openQnMsg.qn.mode === 'one') ? (openQnMsg.qn.creator !== 'user') : true;
+                    if (!needsUser || openQnMsg.qn.submitted.user) openQnMsg.qn.revealed = true;
+                    msg.role = 'system';
+                    msg.content = '[system-display:' + charName + '回答了问卷「' + openQnMsg.qn.title + '」]';
+                    msg.parts = [];
+                    return true;
+                  }
+                }
+
+                return false;
+              }
+
+              // 前置拦截 addMessageBubble 和 createMessageBubbleElement，消息上屏前直接变形
+              function hookMessageRendering() {
+                if (typeof window.addMessageBubble === 'function' && !window.addMessageBubble.__actHooked) {
+                  var origAdd = window.addMessageBubble;
+                  var wrappedAdd = function(message, chatId, chatType) {
+                    try {
+                      if (chatType === 'private' && typeof db !== 'undefined') {
+                        var chat = (db.characters || []).find(function(c) { return c.id === chatId; });
+                        if (chat && transformSingleMessage(message, chat)) {
+                          if (typeof saveData === 'function') saveData();
+                        }
+                      }
+                    } catch (e) {}
+                    var res = origAdd.apply(this, arguments);
+                    setTimeout(upgradeVoteAndQnBubbles, 10);
+                    return res;
+                  };
+                  wrappedAdd.__actHooked = true;
+                  window.addMessageBubble = wrappedAdd;
+                }
+
+                if (typeof window.createMessageBubbleElement === 'function' && !window.createMessageBubbleElement.__actHooked) {
+                  var origCreate = window.createMessageBubbleElement;
+                  var wrappedCreate = function(message) {
+                    try {
+                      if (typeof currentChatType !== 'undefined' && currentChatType === 'private' && typeof db !== 'undefined') {
+                        var chat = (db.characters || []).find(function(c) { return c.id === currentChatId; });
+                        if (chat && transformSingleMessage(message, chat)) {
+                          if (typeof saveData === 'function') saveData();
+                        }
+                      }
+                    } catch (e) {}
+                    var el = origCreate.apply(this, arguments);
+                    try {
+                      if (el && message) {
+                        var bubble = el.querySelector('.message-bubble, .bubble, .message-content');
+                        var chat2 = (typeof db !== 'undefined' && db.characters) ? db.characters.find(function(c) { return c.id === currentChatId; }) : null;
+                        if (bubble && chat2) {
+                          if (message.familyCardAmount) {
+                            bubble.style.background = 'transparent'; bubble.style.padding = '0'; bubble.style.boxShadow = 'none';
+                            bubble.innerHTML = buildFamilyCardHtml(message.familyCardAmount, chat2.remarkName || chat2.realName || 'TA');
+                          } else if (message.vote) {
+                            bubble.style.background = 'transparent'; bubble.style.padding = '0'; bubble.style.boxShadow = 'none';
+                            bubble.innerHTML = buildVoteCardHtml(message, chat2);
+                          } else if (message.qn) {
+                            bubble.style.background = 'transparent'; bubble.style.padding = '0'; bubble.style.boxShadow = 'none';
+                            bubble.innerHTML = buildQnCardHtml(message);
+                          }
+                        }
+                      }
+                    } catch (e) {}
+                    return el;
+                  };
+                  wrappedCreate.__actHooked = true;
+                  window.createMessageBubbleElement = wrappedCreate;
+                }
+              }
+
               function processAiInteractiveReplies(chat) {
                 if (!chat || !Array.isArray(chat.history)) return;
                 var changed = false;
-                var charName = chat.remarkName || chat.realName || chat.name || 'TA';
-                var myName = chat.myName || '我';
-                var mySuffix = chat.patMySuffix || '';
-
-                chat.history.forEach(function(msg) {
-                  if (!msg || msg.role !== 'assistant' || msg.__parsedInteractive || typeof msg.content !== 'string') return;
-                  var raw = msg.content.trim();
-                  // 剥掉老原版包裹的 [1的消息：...] 外壳提取内部指令
-                  var inner = raw.replace(/^\[[^\[\]：:]+?的消息[：:]\s*([\s\S]+?)\]$/, '$1').trim();
-
-                  // 1. 拍一拍（兼容 [[ACT:PAT|...]]、[1拍了拍1]、[1拍了拍我]）：转为和 user 一样的灰色系统提示
-                  var patMatch = inner.match(/^\[\[ACT:PAT\|?([^\]]*)\]\]$/) || inner.match(/^\[([^\[\]]+?)拍了拍([^\[\]]+?)\]$/);
-                  if (patMatch) {
-                    msg.__parsedInteractive = true;
-                    msg.role = 'system';
-                    msg.content = '[system-display:' + charName + '拍了拍我' + mySuffix + ']';
-                    msg.parts = [];
-                    changed = true;
-                    return;
-                  }
-
-                  // 2. 置顶消息：[[ACT:PIN|内容]] -> 写入 pin_message.js 标准结构并立即调用 window.pinRender()
-                  var pinMatch = inner.match(/^\[\[ACT:PIN\|([^\]]+)\]\]$/);
-                  if (pinMatch) {
-                    msg.__parsedInteractive = true;
-                    var pinText = pinMatch[1].trim();
-                    msg.role = 'system';
-                    msg.content = '[system-display:' + charName + '置顶了一条消息]';
-                    msg.parts = [];
-                    chat.pinEnabled = true;
-                    if (!Array.isArray(chat.pinnedMessages)) chat.pinnedMessages = [];
-                    if (chat.pinnedMessages.length >= 5) chat.pinnedMessages.shift();
-                    chat.pinnedMessages.push({
-                      id: 'pin_' + Date.now().toString(36),
-                      msgId: '',
-                      sender: 'assistant',
-                      name: charName,
-                      text: pinText,
-                      at: Date.now()
-                    });
-                    if (typeof window.pinRender === 'function') {
-                      try { window.pinRender(); } catch (e) {}
-                    }
-                    changed = true;
-                    return;
-                  }
-
-                  // 3. 共享日历：[[ACT:CAL|YYYY-MM-DD|日程标题]] 或 2026-12-06|标题
-                  var calMatch = inner.match(/^\[\[ACT:CAL\|([^|\]]+)\|([^\]]+)\]\]$/) || inner.match(/^(\d{4}-\d{2}-\d{2})\|(.+)$/);
-                  if (calMatch) {
-                    msg.__parsedInteractive = true;
-                    var evDate = calMatch[1].trim();
-                    var evTitle = calMatch[2].trim();
-                    msg.role = 'system';
-                    msg.content = '[system-display:' + charName + '添加了日程：' + evDate + ' ' + evTitle + ']';
-                    msg.parts = [];
-                    if (!Array.isArray(chat.calendarEvents)) chat.calendarEvents = [];
-                    chat.calendarEvents.push({ id: 'cal_' + Date.now(), date: evDate, title: evTitle, note: '', color: '#7aa7e6', yearly: false, by: 'char' });
-                    changed = true;
-                    return;
-                  }
-
-                  // 4. 健康记录：[[ACT:HEALTH|类型|参数]] -> 直接转交给 health.js 原生命令解析器
-                  var hlMatch = inner.match(/^\[\[ACT:HEALTH\|([^\]]+)\]\]$/);
-                  if (hlMatch && typeof window.healthApplyAiCommands === 'function') {
-                    msg.__parsedInteractive = true;
-                    window.healthApplyAiCommands(chat, '[健康记录：' + hlMatch[1].trim() + ']');
-                    msg.role = 'system';
-                    msg.content = '[system-display:' + charName + '更新了健康记录]';
-                    msg.parts = [];
-                    changed = true;
-                    return;
-                  }
-
-                  // 5. 亲属卡：[[ACT:FC|额度]] -> 渲染亲属卡卡片并同步写入 db.wallet.cards（让钱包界面直接看到）
-                  var fcMatch = inner.match(/^\[\[ACT:FC\|(\d+(?:\.\d+)?)\]\]$/);
-                  if (fcMatch) {
-                    msg.__parsedInteractive = true;
-                    var limitVal = parseFloat(fcMatch[1]) || 1000;
-                    msg.familyCardAmount = limitVal;
-                    if (window.UmuWallet && typeof window.UmuWallet._W === 'function') {
-                      var w = window.UmuWallet._W();
-                      var existingCard = w.cards.find(function(c) { return c.type === 'family' && c.charId === chat.id; });
-                      if (existingCard) {
-                        existingCard.monthlyLimit = limitVal;
-                        existingCard.frozen = false;
-                      } else {
-                        w.cards.push({
-                          id: 'fm_' + Date.now().toString(36),
-                          type: 'family',
-                          name: charName + '的亲属卡',
-                          charId: chat.id,
-                          monthlyLimit: limitVal,
-                          perLimit: 0,
-                          color: (w.cards.length + 1) % 6,
-                          createdAt: Date.now()
-                        });
-                      }
-                    }
-                    changed = true;
-                    return;
-                  }
-
-                  // 6. 投票选择：[[ACT:VOTE_CHOOSE|选项名]]
-                  var vmChoose = inner.match(/^\[\[ACT:VOTE_CHOOSE\|([^\]]+)\]\]$/);
-                  if (vmChoose) {
-                    msg.__parsedInteractive = true;
-                    var choiceText = vmChoose[1].trim();
-                    var latestVoteMsg = chat.history.slice().reverse().find(function(m) { return m && m.vote; });
-                    if (latestVoteMsg) {
-                      var hitOpt = latestVoteMsg.vote.options.find(function(o) { return o.text === choiceText || o.text.indexOf(choiceText) >= 0 || choiceText.indexOf(o.text) >= 0; });
-                      if (hitOpt) {
-                        latestVoteMsg.vote.options.forEach(function(o) { o.voters = (o.voters || []).filter(function(v) { return v !== 'char'; }); });
-                        hitOpt.voters.push('char');
-                        msg.role = 'system';
-                        msg.content = '[system-display:' + charName + '在投票中选择了「' + hitOpt.text + '」]';
-                        msg.parts = [];
-                        changed = true;
-                        var vWrap = document.querySelector('#message-area .message-wrapper[data-id="' + latestVoteMsg.id + '"] .message-bubble, #message-area .message-wrapper[data-id="' + latestVoteMsg.id + '"] .bubble');
-                        if (vWrap) vWrap.innerHTML = buildVoteCardHtml(latestVoteMsg, chat);
-                      }
-                    }
-                    return;
-                  }
-
-                  // 7. 投票新增选项：[[ACT:VOTE_ADD|新选项名]]
-                  var vmAdd = inner.match(/^\[\[ACT:VOTE_ADD\|([^\]]+)\]\]$/);
-                  if (vmAdd) {
-                    msg.__parsedInteractive = true;
-                    var newOptText = vmAdd[1].trim();
-                    var latestVoteMsg2 = chat.history.slice().reverse().find(function(m) { return m && m.vote; });
-                    if (latestVoteMsg2 && newOptText && !latestVoteMsg2.vote.options.some(function(o) { return o.text === newOptText; })) {
-                      latestVoteMsg2.vote.options.push({ id: 'opt_' + Date.now(), text: newOptText, voters: [] });
-                      msg.role = 'system';
-                      msg.content = '[system-display:' + charName + '添加了投票选项「' + newOptText + '」]';
-                      msg.parts = [];
-                      changed = true;
-                      var vWrap2 = document.querySelector('#message-area .message-wrapper[data-id="' + latestVoteMsg2.id + '"] .message-bubble, #message-area .message-wrapper[data-id="' + latestVoteMsg2.id + '"] .bubble');
-                      if (vWrap2) vWrap2.innerHTML = buildVoteCardHtml(latestVoteMsg2, chat);
-                    }
-                    return;
-                  }
-
-                  // 8. 回答问卷：[[ACT:QN_ANS|答案1|答案2]]
-                  var qmAns = inner.match(/^\[\[ACT:QN_ANS\|([^\]]+)\]\]$/);
-                  if (qmAns) {
-                    msg.__parsedInteractive = true;
-                    var ansList = qmAns[1].split(/[|｜]/).map(function(s) { return s.trim(); });
-                    var openQnMsg = chat.history.slice().reverse().find(function(m) { return m && m.qn && !m.qn.submitted.char; });
-                    if (openQnMsg) {
-                      openQnMsg.qn.questions.forEach(function(q, idx) { q.char = ansList[idx] || '（未回答）'; });
-                      openQnMsg.qn.submitted.char = true;
-                      var needsUser = (openQnMsg.qn.mode === 'one') ? (openQnMsg.qn.creator !== 'user') : true;
-                      if (!needsUser || openQnMsg.qn.submitted.user) openQnMsg.qn.revealed = true;
-                      msg.role = 'system';
-                      msg.content = '[system-display:' + charName + '回答了问卷「' + openQnMsg.qn.title + '」]';
-                      msg.parts = [];
-                      changed = true;
-                      var qWrap = document.querySelector('#message-area .message-wrapper[data-id="' + openQnMsg.id + '"] .message-bubble, #message-area .message-wrapper[data-id="' + openQnMsg.id + '"] .bubble');
-                      if (qWrap) qWrap.innerHTML = buildQnCardHtml(openQnMsg);
-                    }
-                  }
+                chat.history.slice(-20).forEach(function(msg) {
+                  if (transformSingleMessage(msg, chat)) changed = true;
                 });
-
                 if (changed) {
                   if (typeof saveData === 'function') saveData();
                   if (typeof renderMessages === 'function') renderMessages(false, true);
                   setTimeout(function() {
                     if (typeof window.pinRender === 'function') window.pinRender();
                     patchPinBarLabels();
-                  }, 50);
+                  }, 40);
                 }
               }
 
@@ -1164,7 +1234,7 @@ jobs:
                 if (onMount) onMount(ov, close);
               }
 
-              // 展开面板改造：确保「健康」「日历」「存档」「暂停」「投票」「问卷」全部正常显示
+              // 展开面板改造
               function initExtraPanelBtns() {
                 initCardInteractions();
                 var grid = document.querySelector('#chat-expansion-panel .expansion-grid');
@@ -1182,7 +1252,6 @@ jobs:
                   window.__promptIntercepted = true;
                 }
 
-                // 确保健康按钮可见（强制补全 SVG 尺寸防止老版样式将其折叠为 0）
                 var healthBtn = document.getElementById('health-btn');
                 if (healthBtn) {
                   healthBtn.style.display = 'flex';
@@ -1190,7 +1259,6 @@ jobs:
                   if (hSvg) { hSvg.style.width = '24px'; hSvg.style.height = '24px'; }
                 }
 
-                // 暂停按钮
                 var pauseBtn = document.getElementById('pause-ai-btn');
                 if (!pauseBtn) {
                   pauseBtn = document.createElement('div');
@@ -1198,7 +1266,7 @@ jobs:
                   pauseBtn.id = 'pause-ai-btn';
                   pauseBtn.innerHTML =
                     '<div class="expansion-item-icon">' +
-                      '<svg viewBox="0 0 24 24" fill="none"><path d="M12 21C10.22 21 8.48 20.47 7 19.48C5.52 18.49 4.37 17.09 3.69 15.44C3 13.8 2.83 11.99 3.17 10.24C3.52 8.5 4.38 6.89 5.64 5.64C6.89 4.38 8.5 3.52 10.24 3.17C11.99 2.83 13.8 3 15.44 3.69C17.09 4.37 18.49 5.52 19.48 7C20.47 8.48 21 10.22 21 12C21 14.39 20.05 16.68 18.36 18.36C16.68 20.05 14.39 21 12 21ZM12 4.5C10.52 4.5 9.07 4.94 7.83 5.76C6.6 6.59 5.64 7.76 5.07 9.13C4.5 10.5 4.35 12.01 4.64 13.46C4.93 14.92 5.65 16.25 6.7 17.3C7.75 18.35 9.08 19.07 10.54 19.36C11.99 19.65 13.5 19.5 14.87 18.93C16.24 18.36 17.41 17.4 18.24 16.17C19.06 14.93 19.5 13.48 19.5 12C19.5 10.01 18.71 8.1 17.3 6.7C15.9 5.29 13.99 4.5 12 4.5Z" fill="currentColor"/><path d="M14.5 8H9.5C8.67 8 8 8.67 8 9.5V14.5C8 15.33 8.67 16 9.5 16H14.5C15.33 16 16 15.33 16 14.5V9.5C16 8.67 15.33 8 14.5 8Z" fill="currentColor"/></svg>' +
+                      '<svg viewBox="0 0 24 24" width="24" height="24" fill="none"><path d="M12 21C10.22 21 8.48 20.47 7 19.48C5.52 18.49 4.37 17.09 3.69 15.44C3 13.8 2.83 11.99 3.17 10.24C3.52 8.5 4.38 6.89 5.64 5.64C6.89 4.38 8.5 3.52 10.24 3.17C11.99 2.83 13.8 3 15.44 3.69C17.09 4.37 18.49 5.52 19.48 7C20.47 8.48 21 10.22 21 12C21 14.39 20.05 16.68 18.36 18.36C16.68 20.05 14.39 21 12 21ZM12 4.5C10.52 4.5 9.07 4.94 7.83 5.76C6.6 6.59 5.64 7.76 5.07 9.13C4.5 10.5 4.35 12.01 4.64 13.46C4.93 14.92 5.65 16.25 6.7 17.3C7.75 18.35 9.08 19.07 10.54 19.36C11.99 19.65 13.5 19.5 14.87 18.93C16.24 18.36 17.41 17.4 18.24 16.17C19.06 14.93 19.5 13.48 19.5 12C19.5 10.01 18.71 8.1 17.3 6.7C15.9 5.29 13.99 4.5 12 4.5Z" fill="currentColor"/><path d="M14.5 8H9.5C8.67 8 8 8.67 8 9.5V14.5C8 15.33 8.67 16 9.5 16H14.5C15.33 16 16 15.33 16 14.5V9.5C16 8.67 15.33 8 14.5 8Z" fill="currentColor"/></svg>' +
                     '</div>' +
                     '<span class="expansion-item-name">暂停</span>';
                   pauseBtn.addEventListener('click', function(e) {
@@ -1208,13 +1276,12 @@ jobs:
                   });
                 }
 
-                // 投票按钮
                 var voteBtn = Array.from(grid.querySelectorAll('.expansion-item')).find(function(el) { return (el.textContent || '').trim() === '投票'; });
                 if (!voteBtn) {
                   voteBtn = document.createElement('div');
                   voteBtn.className = 'expansion-item';
                   voteBtn.id = 'vote-btn';
-                  voteBtn.innerHTML = '<div class="expansion-item-icon"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M5 22q-.825 0-1.412-.587T3 20v-4.55l2.75-3.125l1.425 1.425l-2 2.25h13.65l-1.95-2.2l1.425-1.425L21 15.45V20q0 .825-.587 1.413T19 22zm5.6-7.6l-3.475-3.525Q6.55 10.3 6.55 9.45t.575-1.425l4.9-4.9q.575-.575 1.425-.575t1.425.575L18.4 6.6q.575.575.588 1.412t-.563 1.413l-5 5q-.575.575-1.412.563T10.6 14.4"/></svg></div><span class="expansion-item-name">投票</span>';
+                  voteBtn.innerHTML = '<div class="expansion-item-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M5 22q-.825 0-1.412-.587T3 20v-4.55l2.75-3.125l1.425 1.425l-2 2.25h13.65l-1.95-2.2l1.425-1.425L21 15.45V20q0 .825-.587 1.413T19 22zm5.6-7.6l-3.475-3.525Q6.55 10.3 6.55 9.45t.575-1.425l4.9-4.9q.575-.575 1.425-.575t1.425.575L18.4 6.6q.575.575.588 1.412t-.563 1.413l-5 5q-.575.575-1.412.563T10.6 14.4"/></svg></div><span class="expansion-item-name">投票</span>';
                 }
                 if (!voteBtn.dataset.boundTrueVote) {
                   voteBtn.dataset.boundTrueVote = '1';
@@ -1224,13 +1291,12 @@ jobs:
                   }, true);
                 }
 
-                // 问卷按钮
                 var qnBtn = Array.from(grid.querySelectorAll('.expansion-item')).find(function(el) { return (el.textContent || '').trim() === '问卷'; });
                 if (!qnBtn) {
                   qnBtn = document.createElement('div');
                   qnBtn.className = 'expansion-item';
                   qnBtn.id = 'qn-btn';
-                  qnBtn.innerHTML = '<div class="expansion-item-icon"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M5 21q-.825 0-1.412-.587T3 19V5q0-.825.588-1.412T5 3h6.525q.5 0 .75.313t.25.687t-.262.688T11.5 5H5v14h14v-6.525q0-.5.313-.75t.687-.25t.688.25t.312.75V19q0 .825-.587 1.413T19 21zm4-7v-2.425q0-.4.15-.763t.425-.637l8.6-8.6q.3-.3.675-.45t.75-.15q.4 0 .763.15t.662.45L22.425 3q.275.3.425.663T23 4.4t-.137.738t-.438.662l-8.6 8.6q-.275.275-.637.438t-.763.162H10q-.425 0-.712-.288T9 14"/></svg></div><span class="expansion-item-name">问卷</span>';
+                  qnBtn.innerHTML = '<div class="expansion-item-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M5 21q-.825 0-1.412-.587T3 19V5q0-.825.588-1.412T5 3h6.525q.5 0 .75.313t.25.687t-.262.688T11.5 5H5v14h14v-6.525q0-.5.313-.75t.687-.25t.688.25t.312.75V19q0 .825-.587 1.413T19 21zm4-7v-2.425q0-.4.15-.763t.425-.637l8.6-8.6q.3-.3.675-.45t.75-.15q.4 0 .763.15t.662.45L22.425 3q.275.3.425.663T23 4.4t-.137.738t-.438.662l-8.6 8.6q-.275.275-.637.438t-.763.162H10q-.425 0-.712-.288T9 14"/></svg></div><span class="expansion-item-name">问卷</span>';
                 }
                 if (!qnBtn.dataset.boundTrueQn) {
                   qnBtn.dataset.boundTrueQn = '1';
@@ -1508,6 +1574,9 @@ jobs:
               }
 
               function bootSafeFeatures() {
+                safeRun(hookPromptBuilders);
+                safeRun(hookMessageRendering);
+
                 // 1. 匿名信 Oh!匿（彻底隔离底栏社区 + 长按自由拖拽与位置记忆）
                 safeRun(function() {
                   if (typeof window.setupOhniModule !== 'function') return;
@@ -1790,7 +1859,7 @@ jobs:
             },
             "plugins": {
               "CapacitorHttp": {
-                "enabled": true
+                "enabled": false
               },
               "Keyboard": {
                 "hideFormAccessoryBar": true
