@@ -51,6 +51,15 @@ jobs:
               z-index: 9995 !important;
             }
 
+            /* 恢复社区界面底栏显示 */
+            #uwu-community-screen.active ~ .bottom-nav,
+            body.uwu-comm-active .bottom-nav {
+              display: flex !important;
+              visibility: visible !important;
+              opacity: 1 !important;
+              z-index: 9000 !important;
+            }
+
             /* Oh!匿 独立全屏容器（与底栏社区完全隔离） */
             #ohni-standalone-screen {
               position: fixed !important; inset: 0 !important; width: 100% !important; height: 100% !important;
@@ -294,6 +303,60 @@ jobs:
                 });
               }
 
+              // 直接写入健康数据库（支持自动建药并打卡、记录经期开始/结束）
+              function applyHealthRecordDirect(paramStr) {
+                if (typeof db === 'undefined') return;
+                if (!db.healthData || typeof db.healthData !== 'object') db.healthData = {};
+                var h = db.healthData;
+                if (!Array.isArray(h.periods)) h.periods = [];
+                if (!Array.isArray(h.meds)) h.meds = [];
+                if (!h.logs || typeof h.logs !== 'object') h.logs = {};
+
+                var now = new Date();
+                var todayStr = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
+                var timeStr = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+
+                var parts = String(paramStr || '').split('|').map(function(s) { return s.trim(); });
+                var kind = parts[0] || '';
+                var arg1 = parts[1] || '';
+                var arg2 = parts[2] || '';
+
+                if (/吃药|服药|吃藥|服藥/.test(kind)) {
+                  var medName = (arg1 || '常规药物').slice(0, 20);
+                  var med = h.meds.find(function(m) { return m.active !== false && (m.name === medName || m.name.indexOf(medName) >= 0 || medName.indexOf(m.name) >= 0); });
+                  if (!med) {
+                    med = {
+                      id: 'med_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
+                      name: medName,
+                      dose: '',
+                      times: [timeStr],
+                      note: 'TA帮忙记录',
+                      active: true,
+                      schedule: { type: 'daily' }
+                    };
+                    h.meds.push(med);
+                  }
+                  if (!Array.isArray(med.times) || !med.times.length) med.times = [timeStr];
+                  var slot = (arg2 && med.times.indexOf(arg2) >= 0) ? arg2 : med.times[0];
+                  if (!h.logs[todayStr]) h.logs[todayStr] = {};
+                  if (!Array.isArray(h.logs[todayStr][med.id])) h.logs[todayStr][med.id] = [];
+                  if (h.logs[todayStr][med.id].indexOf(slot) < 0) h.logs[todayStr][med.id].push(slot);
+                } else if (/经期|經期|月经|生理期/.test(kind)) {
+                  var isStart = /开始|開始|来了|來了/.test(kind);
+                  var isEnd = /结束|結束|走了|完了/.test(kind);
+                  var m = arg1.match(/(\d{4})\D{1,2}(\d{1,2})\D{1,2}(\d{1,2})/);
+                  var ds = m ? (m[1] + '-' + String(+m[2]).padStart(2, '0') + '-' + String(+m[3]).padStart(2, '0')) : todayStr;
+                  if (isStart) {
+                    if (!h.periods.some(function(p) { return p.start === ds; })) {
+                      h.periods.push({ id: 'per_' + Date.now().toString(36), start: ds, end: '' });
+                    }
+                  } else if (isEnd) {
+                    var open = h.periods.slice().reverse().find(function(p) { return !p.end && p.start <= ds; });
+                    if (open) open.end = ds;
+                  }
+                }
+              }
+
               // 实时感知提示词生成器：全部改用 @@指令|参数@@
               function buildRealtimeAwarenessNote() {
                 if (typeof currentChatType === 'undefined' || currentChatType !== 'private' || typeof db === 'undefined') return '';
@@ -301,6 +364,7 @@ jobs:
                 if (!chat) return '';
                 var notes = [];
 
+                // 1. 置顶与移除置顶
                 if (typeof window.pinPromptText === 'function') {
                   var pt = window.pinPromptText(chat);
                   if (pt) notes.push(pt);
@@ -308,39 +372,43 @@ jobs:
                   var pinTexts = chat.pinnedMessages.map(function(p) { return (p && p.text) || ''; }).filter(Boolean);
                   if (pinTexts.length) notes.push('【当前聊天置顶消息】：' + pinTexts.join('；'));
                 }
-                notes.push('【置顶指令】：若要置顶重要约定或消息，请发送 @@PIN|要置顶的文字内容@@');
+                notes.push('【置顶与移除置顶指令】：置顶消息请单独发一条 @@PIN|要置顶的文字内容@@；移除置顶请单独发一条 @@UNPIN|要移除的关键词或全部@@');
 
+                // 2. 拍一拍
                 if (chat.patEnabled) {
-                  notes.push('【拍一拍指令】：若要拍一拍对方，请发送 @@PAT@@（禁止使用 [拍了拍] 方括号格式）');
+                  notes.push('【拍一拍指令】：若要拍一拍对方，请单独发一条消息 @@PAT@@（禁止使用 [拍了拍] 方括号格式）');
                 }
 
+                // 3. 健康模块
                 if (typeof window.healthPromptText === 'function') {
                   var ht = window.healthPromptText(chat);
-                  if (ht) {
-                    notes.push(ht);
-                    notes.push('【健康记录指令】：若对方说经期开始/结束或已吃药，请发送 @@HEALTH|经期开始|YYYY-MM-DD@@ 或 @@HEALTH|经期结束|YYYY-MM-DD@@ 或 @@HEALTH|吃药|药名@@');
-                  }
+                  if (ht) notes.push(ht);
                 }
+                notes.push('【健康记录指令】：对方说经期开始/结束或已吃药时，请单独发一条记录：@@HEALTH|经期开始|YYYY-MM-DD@@ 或 @@HEALTH|经期结束|YYYY-MM-DD@@ 或 @@HEALTH|吃药|药名@@');
 
+                // 4. 共享日历
                 if (typeof window.calendarPromptText === 'function') {
                   var ct = window.calendarPromptText(chat);
                   if (ct) notes.push(ct);
                 }
-                notes.push('【日历指令】：若要添加共享日历日程，请发送 @@CAL|YYYY-MM-DD|日程标题@@');
+                notes.push('【日历指令】：添加共享日历日程请单独发一条 @@CAL|YYYY-MM-DD|日程标题@@');
 
+                // 5. 亲属卡
                 var famCards = (db.wallet && Array.isArray(db.wallet.cards)) ? db.wallet.cards.filter(function(c) { return c.type === 'family' && c.charId === chat.id && !c.frozen; }) : [];
                 if (famCards.length > 0) {
                   notes.push('【亲属卡状态】：你已给对方开通亲属卡，每月额度 ' + (famCards[0].monthlyLimit || 0) + ' 元。');
                 }
-                notes.push('【亲属卡指令】：若要给对方开通亲属卡，请发送 @@FC|额度数字@@');
+                notes.push('【亲属卡指令】：给对方开通亲属卡请单独发一条 @@FC|额度数字@@');
 
+                // 6. 投票与问卷（支持参与现有 + 主动发起新投票/新问卷）
+                notes.push('【发起新投票/新问卷指令】：你可以主动发起新投票，单独发一条 @@VOTE_NEW|投票标题|选项1|选项2|选项3@@；也可以主动发起新问卷，单独发一条 @@QN_NEW|双向或单向|问卷标题|第1题|第2题@@');
                 var hasOpenVote = (chat.history || []).some(function(m) { return m && m.vote; });
                 var hasOpenQn = (chat.history || []).some(function(m) { return m && m.qn && !m.qn.revealed; });
                 if (hasOpenVote) {
-                  notes.push('【投票指令】：参与投票请发送 @@VOTE_CHOOSE|选项名@@；新增选项请发送 @@VOTE_ADD|新选项名@@');
+                  notes.push('【参与投票指令】：参与当前投票请单独发一条 @@VOTE_CHOOSE|选项名@@；新增选项请发 @@VOTE_ADD|新选项名@@');
                 }
                 if (hasOpenQn) {
-                  notes.push('【问卷指令】：回答对方问卷请发送 @@QN_ANS|第1题答案|第2题答案@@');
+                  notes.push('【回答问卷指令】：回答对方问卷请单独发一条 @@QN_ANS|第1题答案|第2题答案@@');
                 }
 
                 return notes.join('\n');
@@ -580,15 +648,24 @@ jobs:
                 '</div>';
               }
 
-              // 兜底渲染顶部置顶条
+              // 顶部置顶条渲染与刷新（支持移除置顶后同步移除或切换）
               function renderFallbackPinBar(chat) {
                 if (typeof window.pinRender === 'function') {
                   try { window.pinRender(); } catch (e) {}
                 }
                 var area = document.getElementById('message-area');
-                if (!area || !chat) return;
-                if (!chat.pinEnabled || !Array.isArray(chat.pinnedMessages) || !chat.pinnedMessages.length) return;
-                if (area.parentElement && area.parentElement.querySelector('.pin-bar')) return;
+                if (!area || !chat || !area.parentElement) return;
+                var existingBars = area.parentElement.querySelectorAll('.pin-bar');
+                if (!chat.pinEnabled || !Array.isArray(chat.pinnedMessages) || !chat.pinnedMessages.length) {
+                  existingBars.forEach(function(b) { b.remove(); });
+                  return;
+                }
+                if (existingBars.length > 0) {
+                  var latest0 = chat.pinnedMessages[chat.pinnedMessages.length - 1];
+                  var txt0 = existingBars[0].querySelector('.pin-text');
+                  if (txt0) txt0.textContent = latest0.text || '';
+                  return;
+                }
                 var latest = chat.pinnedMessages[chat.pinnedMessages.length - 1];
                 var bar = document.createElement('div');
                 bar.className = 'pin-bar';
@@ -603,27 +680,25 @@ jobs:
                 applyAutoDayNightThemes();
               }
 
-              // 全局解析一条消息内的所有 @@...@@ 指令（支持单条多指令合并）
+              // 全局解析一条消息内的所有 @@...@@ 指令，并且每条动作独立生成一个系统提示气泡
               function transformSingleMessage(msg, chat) {
                 if (!msg || !chat || typeof msg.content !== 'string') return false;
-                if (msg.role !== 'assistant' || msg.__actConvertedV2) return false;
+                if (msg.role !== 'assistant' || msg.__actConvertedV3) return false;
                 var raw = msg.content.trim();
                 var inner = raw.replace(/^\[[^\[\]：:]+?的消息[：:]\s*([\s\S]+?)\]$/, '$1').trim();
                 var charName = chat.remarkName || chat.realName || chat.name || 'TA';
                 var mySuffix = chat.patMySuffix || '';
 
-                // 清理旧残余碎片
                 if (raw === '[unknown的消息：]' || inner === ']') {
-                  msg.__actConvertedV2 = true;
+                  msg.__actConvertedV3 = true;
                   msg.role = 'system';
                   msg.content = '[system: ignored_fragment]';
                   msg.parts = [];
                   return true;
                 }
 
-                // 兼容老式单行拍一拍
                 if (/^\[([^\[\]]+?)拍了拍([^\[\]]+?)\]$/.test(inner)) {
-                  msg.__actConvertedV2 = true;
+                  msg.__actConvertedV3 = true;
                   msg.role = 'system';
                   msg.content = '[system-display:' + charName + '拍了拍我' + mySuffix + ']';
                   msg.parts = [];
@@ -655,6 +730,20 @@ jobs:
                     });
                     notices.push(charName + '置顶了一条消息');
                     setTimeout(function() { renderFallbackPinBar(chat); }, 20);
+                  } else if (type === 'UNPIN') {
+                    if (Array.isArray(chat.pinnedMessages) && chat.pinnedMessages.length > 0) {
+                      if (!p || p === 'ALL' || p === '全部') {
+                        chat.pinnedMessages = [];
+                      } else {
+                        var beforeLen = chat.pinnedMessages.length;
+                        chat.pinnedMessages = chat.pinnedMessages.filter(function(item) {
+                          return !item || String(item.text || '').indexOf(p) < 0;
+                        });
+                        if (chat.pinnedMessages.length === beforeLen) chat.pinnedMessages.pop();
+                      }
+                      notices.push(charName + '移除了置顶消息');
+                      setTimeout(function() { renderFallbackPinBar(chat); }, 20);
+                    }
                   } else if (type === 'CAL' && p) {
                     var parts = p.split('|');
                     var evDate = (parts[0] || '').trim();
@@ -666,10 +755,9 @@ jobs:
                     }
                   } else if (type === 'HEALTH' && p) {
                     chat.healthShare = true;
-                    if (typeof window.healthApplyAiCommands === 'function') {
-                      window.healthApplyAiCommands(chat, '[健康记录：' + p + ']');
-                    }
-                    notices.push(charName + '记录了健康信息（' + p + '）');
+                    applyHealthRecordDirect(p);
+                    var hDisp = p.replace(/\|/g, ' ');
+                    notices.push(charName + '记录了健康信息（' + hDisp + '）');
                   } else if (type === 'FC' && p) {
                     var limitVal = parseFloat(p) || 1000;
                     msg.familyCardAmount = limitVal;
@@ -691,6 +779,28 @@ jobs:
                           createdAt: Date.now()
                         });
                       }
+                    }
+                  } else if (type === 'VOTE_NEW' && p) {
+                    var vParts = p.split('|').map(function(s) { return s.trim(); }).filter(Boolean);
+                    if (vParts.length >= 3) {
+                      msg.vote = {
+                        title: vParts[0],
+                        creator: 'char',
+                        options: vParts.slice(1).map(function(t, i) { return { id: 'opt_' + Date.now() + '_' + i, text: t, voters: [] }; })
+                      };
+                    }
+                  } else if (type === 'QN_NEW' && p) {
+                    var qParts = p.split('|').map(function(s) { return s.trim(); }).filter(Boolean);
+                    if (qParts.length >= 3) {
+                      var isOne = qParts[0].indexOf('单') >= 0;
+                      msg.qn = {
+                        title: qParts[1],
+                        creator: 'char',
+                        mode: isOne ? 'one' : 'two',
+                        questions: qParts.slice(2).map(function(q) { return { text: q, user: '', char: '' }; }),
+                        submitted: { user: false, char: false },
+                        revealed: false
+                      };
                     }
                   } else if (type === 'VOTE_CHOOSE' && p) {
                     var latestVoteMsg = chat.history.slice().reverse().find(function(m) { return m && m.vote; });
@@ -729,29 +839,56 @@ jobs:
                 }).trim();
 
                 if (!hasAction) return false;
-                msg.__actConvertedV2 = true;
+                msg.__actConvertedV3 = true;
 
-                if (msg.familyCardAmount && !cleaned) {
-                  // 纯亲属卡消息：保留为 assistant 气泡渲染橙金色亲属卡，若同时伴随其他动作则追加系统提示
-                  if (notices.length > 0) {
-                    var nMsg = { id: 'msg_sys_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5), role: 'system', content: '[system-display:' + notices.join(' · ') + ']', parts: [], timestamp: (msg.timestamp || Date.now()) - 1 };
-                    var idx = chat.history.indexOf(msg);
-                    if (idx >= 0) chat.history.splice(idx, 0, nMsg);
-                  }
+                // 把每条 notice 拆成独立的小气泡（逐条排列，绝不合并在一个框里）
+                function insertSeparateNotices(beforeMsg, list) {
+                  var idx = chat.history.indexOf(beforeMsg);
+                  if (idx < 0 || !list.length) return;
+                  var baseTs = (beforeMsg.timestamp || Date.now()) - list.length;
+                  var sysMsgs = list.map(function(txt, i) {
+                    return {
+                      id: 'msg_sys_' + Date.now() + '_' + i + '_' + Math.random().toString(36).slice(2, 5),
+                      role: 'system',
+                      content: '[system-display:' + txt + ']',
+                      parts: [],
+                      timestamp: baseTs + i
+                    };
+                  });
+                  Array.prototype.splice.apply(chat.history, [idx, 0].concat(sysMsgs));
+                }
+
+                if ((msg.familyCardAmount || msg.vote || msg.qn) && !cleaned) {
+                  if (notices.length > 0) insertSeparateNotices(msg, notices);
                 } else if (!cleaned) {
-                  // 纯指令气泡（如 5 连发）：直接整条转为居中小字系统提示
-                  msg.role = 'system';
-                  msg.content = '[system-display:' + (notices.join(' · ') || (charName + '触发了互动')) + ']';
-                  msg.parts = [];
+                  if (notices.length > 0) {
+                    msg.role = 'system';
+                    msg.content = '[system-display:' + notices[0] + ']';
+                    msg.parts = [];
+                    if (notices.length > 1) {
+                      var idx0 = chat.history.indexOf(msg);
+                      if (idx0 >= 0) {
+                        var extraMsgs = notices.slice(1).map(function(txt, i) {
+                          return {
+                            id: 'msg_sys_' + Date.now() + '_' + (i + 1) + '_' + Math.random().toString(36).slice(2, 5),
+                            role: 'system',
+                            content: '[system-display:' + txt + ']',
+                            parts: [],
+                            timestamp: (msg.timestamp || Date.now()) + i + 1
+                          };
+                        });
+                        Array.prototype.splice.apply(chat.history, [idx0 + 1, 0].concat(extraMsgs));
+                      }
+                    }
+                  } else {
+                    msg.role = 'system';
+                    msg.content = '[system: empty_action]';
+                    msg.parts = [];
+                  }
                 } else {
-                  // 指令与正常对话混排：保留正常对话文字，并在前方插入一条系统小字提示
                   msg.content = '[' + (chat.realName || charName) + '的消息：' + cleaned + ']';
                   if (msg.parts) msg.parts = [{ type: 'text', text: msg.content }];
-                  if (notices.length > 0) {
-                    var nMsg2 = { id: 'msg_sys_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5), role: 'system', content: '[system-display:' + notices.join(' · ') + ']', parts: [], timestamp: (msg.timestamp || Date.now()) - 1 };
-                    var idx2 = chat.history.indexOf(msg);
-                    if (idx2 >= 0) chat.history.splice(idx2, 0, nMsg2);
-                  }
+                  if (notices.length > 0) insertSeparateNotices(msg, notices);
                 }
                 return true;
               }
@@ -1586,7 +1723,7 @@ jobs:
               function bootSafeFeatures() {
                 safeRun(hookMessageRendering);
 
-                // 1. 匿名信 Oh!匿（把社区迁移到独立容器 uwu-community-screen，与匿名信彻底断绝关系）
+                // 1. 匿名信 Oh!匿（迁移社区到 uwu-community-screen 并保持底栏正常显示）
                 safeRun(function() {
                   if (typeof window.setupOhniModule !== 'function') return;
                   var PIXEL_MAIL_SVG = "data:image/svg+xml;utf8," + encodeURIComponent(
@@ -1600,13 +1737,11 @@ jobs:
                     '<rect x="18" y="7" width="2" height="2" fill="#000"/></svg>'
                   );
 
-                  // 1) 克隆并迁移原版社区界面到 #uwu-community-screen，防止 ohni.js 劫持 #phone-screen
                   var origPhoneScr = document.getElementById('phone-screen');
                   if (origPhoneScr && !document.getElementById('uwu-community-screen')) {
                     var commScr = origPhoneScr.cloneNode(true);
                     commScr.id = 'uwu-community-screen';
                     if (origPhoneScr.parentNode) origPhoneScr.parentNode.appendChild(commScr);
-                    // 隐藏原 #phone-screen，避免底栏误触
                     origPhoneScr.style.display = 'none';
                   }
 
@@ -1620,7 +1755,16 @@ jobs:
 
                   window.setupOhniModule();
 
-                  // 2) 拦截 switchScreen：任何跳转 'phone-screen' 的操作一律改跳到原版社区 'uwu-community-screen'
+                  function updateBottomNavVisibility(targetId) {
+                    var nav = document.querySelector('.bottom-nav');
+                    if (targetId === 'uwu-community-screen' || targetId === 'home-screen' || targetId === 'chat-list-screen' || targetId === 'more-screen') {
+                      document.body.classList.toggle('uwu-comm-active', targetId === 'uwu-community-screen');
+                      if (nav) nav.style.display = 'flex';
+                    } else {
+                      document.body.classList.remove('uwu-comm-active');
+                    }
+                  }
+
                   var blockHomeJumpUntil = 0;
                   if (typeof window.switchScreen === 'function' && !window.switchScreen.__ohniGuarded) {
                     var origSwitch = window.switchScreen;
@@ -1629,14 +1773,17 @@ jobs:
                       if (targetId === 'phone-screen') {
                         scr.classList.remove('active');
                         document.body.classList.remove('ohni-full');
-                        return origSwitch.call(this, 'uwu-community-screen');
+                        var r = origSwitch.call(this, 'uwu-community-screen');
+                        updateBottomNavVisibility('uwu-community-screen');
+                        return r;
                       }
-                      return origSwitch.apply(this, arguments);
+                      var res = origSwitch.apply(this, arguments);
+                      updateBottomNavVisibility(targetId);
+                      return res;
                     };
                     window.switchScreen.__ohniGuarded = true;
                   }
 
-                  // 3) 拦截匿名信内部所有退出/返回触摸与点击事件，只关闭浮层不跳主界面
                   ['pointerdown', 'touchstart', 'touchend', 'click'].forEach(function(evtType) {
                     document.addEventListener(evtType, function(e) {
                       var exitBtn = e.target.closest && e.target.closest('#ohni-standalone-screen [data-act="exit"], #ohni-standalone-screen .back-btn');
@@ -1656,6 +1803,8 @@ jobs:
                     navBtn.addEventListener('click', function() {
                       scr.classList.remove('active');
                       document.body.classList.remove('ohni-full');
+                      var tgt = navBtn.dataset.target || '';
+                      setTimeout(function() { updateBottomNavVisibility(tgt); }, 10);
                     }, true);
                   });
 
