@@ -12,9 +12,9 @@ jobs:
 
       - name: Extract RAR and prepare www folder
         run: |
-          brew install unrar
+          brew install unar
           mkdir -p temp_extract www
-          unrar x -o+ "UwU20260925文件版.rar" temp_extract/
+          unar -f -o temp_extract "UwU20260925文件版.rar"
           INDEX_PATH=$(find temp_extract -name "index.html" | head -n 1)
           WEB_ROOT=$(dirname "$INDEX_PATH")
           cp -r "$WEB_ROOT"/* www/
@@ -22,7 +22,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
 
       - name: Initialize Capacitor iOS Project
         run: |
