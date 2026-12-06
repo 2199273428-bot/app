@@ -344,71 +344,41 @@ jobs:
                 return notes.join('\n');
               }
 
-              // 1) 挂接原生 Prompt 构造器（双重保险，确保即便不走 fetch 也能写入提示词）
-              function hookPromptBuilders() {
-                ['generatePrivateSystemPrompt', 'buildPrivateSystemPrompt', 'getPrivateSystemPrompt'].forEach(function(fnName) {
-                  if (typeof window[fnName] === 'function' && !window[fnName].__actHooked) {
-                    var orig = window[fnName];
-                    var wrapped = function() {
-                      var res = orig.apply(this, arguments);
-                      var extra = buildRealtimeAwarenessNote();
-                      if (extra && typeof res === 'string' && res.indexOf('[[ACT:PIN') < 0) {
-                        return res + '\n\n' + extra;
-                      }
-                      return res;
-                    };
-                    wrapped.__actHooked = true;
-                    window[fnName] = wrapped;
-                  }
-                });
-              }
-
-              // 2) 全局 fetch 拦截器（CapacitorHttp 关闭后所有请求走此通道）
-              window.__activeAiControllers = window.__activeAiControllers || [];
-              if (!window.__fetchIntercepted) {
-                var origFetch = window.fetch;
-                window.fetch = function(url, opts) {
-                  opts = opts || {};
-                  try {
-                    if (opts.method && opts.method.toUpperCase() === 'POST' && typeof opts.body === 'string' && opts.body.indexOf('"messages"') >= 0) {
+              // 终极请求体注入：直接拦截 JSON.stringify（无视 CapacitorHttp 原生层绕过 fetch 的问题）
+              if (!window.__stringifyHooked) {
+                var origStringify = JSON.stringify;
+                var inHook = false;
+                JSON.stringify = function(val) {
+                  if (!inHook && val && typeof val === 'object' && Array.isArray(val.messages) && val.messages.length > 0 && val.model) {
+                    inHook = true;
+                    try {
                       var extraNote = buildRealtimeAwarenessNote();
                       if (extraNote) {
-                        var payload = JSON.parse(opts.body);
-                        if (Array.isArray(payload.messages) && payload.messages.length > 0) {
-                          var alreadyHas = payload.messages.some(function(m) { return m && typeof m.content === 'string' && m.content.indexOf('[[ACT:PIN') >= 0; });
-                          if (!alreadyHas) {
-                            payload.messages.splice(payload.messages.length - 1, 0, {
-                              role: 'system',
-                              content: extraNote
-                            });
-                            opts.body = JSON.stringify(payload);
-                          }
+                        var alreadyHas = val.messages.some(function(m) {
+                          return m && typeof m.content === 'string' && m.content.indexOf('[[ACT:PIN') >= 0;
+                        });
+                        if (!alreadyHas) {
+                          var cloned = Object.assign({}, val, { messages: val.messages.slice() });
+                          cloned.messages.splice(cloned.messages.length - 1, 0, {
+                            role: 'system',
+                            content: extraNote
+                          });
+                          return origStringify.call(this, cloned);
                         }
                       }
+                    } catch (e) {} finally {
+                      inHook = false;
                     }
-                  } catch (e) {}
-
-                  if (!opts.signal && typeof AbortController !== 'undefined') {
-                    var ctrl = new AbortController();
-                    opts.signal = ctrl.signal;
-                    window.__activeAiControllers.push(ctrl);
-                    return origFetch.call(this, url, opts).finally(function() {
-                      var idx = window.__activeAiControllers.indexOf(ctrl);
-                      if (idx >= 0) window.__activeAiControllers.splice(idx, 1);
-                    });
                   }
-                  return origFetch.call(this, url, opts);
+                  return origStringify.apply(this, arguments);
                 };
-                window.__fetchIntercepted = true;
+                window.__stringifyHooked = true;
               }
 
               function triggerTrueStopAi() {
                 if (typeof window.stopAiReply === 'function') {
                   window.stopAiReply();
                   return;
-                }
-                while (window.__activeAiControllers.length) {
-                  try { window.__activeAiControllers.pop().abort(); } catch (e) {}
                 }
                 if (typeof window.isGenerating !== 'undefined') window.isGenerating = false;
                 if (typeof showToast === 'function') showToast('已暂停回复生成');
@@ -608,6 +578,29 @@ jobs:
                 '</div>';
               }
 
+              // 兜底渲染顶部置顶条（即使 pin_message.js 未及时挂载也能立刻在聊天顶部显示）
+              function renderFallbackPinBar(chat) {
+                if (typeof window.pinRender === 'function') {
+                  try { window.pinRender(); } catch (e) {}
+                }
+                var area = document.getElementById('message-area');
+                if (!area || !chat) return;
+                if (!chat.pinEnabled || !Array.isArray(chat.pinnedMessages) || !chat.pinnedMessages.length) return;
+                if (area.parentElement && area.parentElement.querySelector('.pin-bar')) return;
+                var latest = chat.pinnedMessages[chat.pinnedMessages.length - 1];
+                var bar = document.createElement('div');
+                bar.className = 'pin-bar';
+                bar.innerHTML =
+                  '<div class="pin-surface">' +
+                    '<div class="pin-card">' +
+                      '<span class="pin-ico"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M16 12V4h1V2H7v2h1v8l-2 2v2h5.2v6h1.6v-6H18v-2l-2-2z"/></svg></span>' +
+                      '<div class="pin-line"><span class="pin-name">' + escHtml(latest.name || '置顶') + '</span><span class="pin-colon">:</span><span class="pin-text">' + escHtml(latest.text || '') + '</span></div>' +
+                    '</div>' +
+                  '</div>';
+                area.parentElement.insertBefore(bar, area);
+                applyAutoDayNightThemes();
+              }
+
               // 单条消息前置转换器：在渲染前就把 AI 指令变成目标数据与系统小字
               function transformSingleMessage(msg, chat) {
                 if (!msg || !chat || typeof msg.content !== 'string') return false;
@@ -636,6 +629,7 @@ jobs:
                   msg.content = '[system-display:' + charName + '置顶了一条消息]';
                   msg.parts = [];
                   chat.pinEnabled = true;
+                  chat.pinVisible = true;
                   if (!Array.isArray(chat.pinnedMessages)) chat.pinnedMessages = [];
                   if (chat.pinnedMessages.length >= 5) chat.pinnedMessages.shift();
                   chat.pinnedMessages.push({
@@ -646,7 +640,7 @@ jobs:
                     text: pinText,
                     at: Date.now()
                   });
-                  setTimeout(function() { if (typeof window.pinRender === 'function') window.pinRender(); }, 20);
+                  setTimeout(function() { renderFallbackPinBar(chat); }, 20);
                   return true;
                 }
 
@@ -828,7 +822,7 @@ jobs:
                   if (typeof saveData === 'function') saveData();
                   if (typeof renderMessages === 'function') renderMessages(false, true);
                   setTimeout(function() {
-                    if (typeof window.pinRender === 'function') window.pinRender();
+                    renderFallbackPinBar(chat);
                     patchPinBarLabels();
                   }, 40);
                 }
@@ -899,7 +893,7 @@ jobs:
                 });
               }
 
-              // 格式化置顶摘要文字（确保问卷和投票显示 [问卷] / [投票] 标题）
+              // 格式化置顶摘要文字
               function formatPinPreviewLabel(msg) {
                 if (!msg) return '';
                 if (msg.qn && msg.qn.title) return '[问卷] ' + msg.qn.title;
@@ -1574,10 +1568,9 @@ jobs:
               }
 
               function bootSafeFeatures() {
-                safeRun(hookPromptBuilders);
                 safeRun(hookMessageRendering);
 
-                // 1. 匿名信 Oh!匿（彻底隔离底栏社区 + 长按自由拖拽与位置记忆）
+                // 1. 匿名信 Oh!匿（彻底隔离底栏社区 + 阻断主屏滑动手势实现自由拖拽）
                 safeRun(function() {
                   if (typeof window.setupOhniModule !== 'function') return;
                   var PIXEL_MAIL_SVG = "data:image/svg+xml;utf8," + encodeURIComponent(
@@ -1608,10 +1601,22 @@ jobs:
                     origPhoneScr.innerHTML = origPhoneHtml;
                   }
 
+                  // 临时锁定 switchScreen，防止 ohni.js 退出时强行跳回 home-screen
+                  var blockHomeJumpUntil = 0;
+                  if (typeof window.switchScreen === 'function' && !window.switchScreen.__ohniGuarded) {
+                    var origSwitch = window.switchScreen;
+                    window.switchScreen = function(targetId) {
+                      if (targetId === 'home-screen' && Date.now() < blockHomeJumpUntil) return;
+                      return origSwitch.apply(this, arguments);
+                    };
+                    window.switchScreen.__ohniGuarded = true;
+                  }
+
                   document.addEventListener('click', function(e) {
                     var exitBtn = e.target.closest && e.target.closest('#ohni-standalone-screen [data-act="exit"], #ohni-standalone-screen .back-btn');
                     if (exitBtn) {
                       e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+                      blockHomeJumpUntil = Date.now() + 300;
                       scr.classList.remove('active');
                       document.body.classList.remove('ohni-full');
                     }
@@ -1626,7 +1631,7 @@ jobs:
 
                   function openOhniApp(e) {
                     if (e) { e.preventDefault(); e.stopPropagation(); }
-                    if (document.body.classList.contains('home-editing') || document.querySelector('.home-edit-mode') || window.__ohniDragging) return;
+                    if (window.__ohniDragging) return;
                     scr.classList.add('active');
                     document.body.classList.add('ohni-full');
                     if (window.OhNi) {
@@ -1647,11 +1652,11 @@ jobs:
                       pressTimer = setTimeout(function() {
                         dragging = true;
                         window.__ohniDragging = true;
-                        item.style.opacity = '0.78';
-                        item.style.transform = 'scale(1.08)';
+                        item.style.opacity = '0.8';
+                        item.style.transform = 'scale(1.1)';
                         item.style.zIndex = '999';
                         if (navigator.vibrate) try { navigator.vibrate(25); } catch (err) {}
-                      }, 300);
+                      }, 280);
                     }, { passive: true });
 
                     item.addEventListener('touchmove', function(e) {
@@ -1660,19 +1665,23 @@ jobs:
                         if (Math.hypot(t0.clientX - startX, t0.clientY - startY) > 12) clearTimeout(pressTimer);
                         return;
                       }
+                      // 关键：阻断主屏横向翻页轮播拦截触摸事件
                       e.preventDefault();
+                      e.stopPropagation();
+                      e.stopImmediatePropagation();
                       var t = e.touches[0];
-                      item.style.transform = 'translate(' + (t.clientX - startX) + 'px,' + (t.clientY - startY) + 'px) scale(1.08)';
-                    }, { passive: false });
+                      item.style.transform = 'translate(' + (t.clientX - startX) + 'px,' + (t.clientY - startY) + 'px) scale(1.1)';
+                    }, { capture: true, passive: false });
 
                     item.addEventListener('touchend', function(e) {
                       clearTimeout(pressTimer);
                       if (!dragging) return;
+                      e.stopPropagation();
                       dragging = false;
                       item.style.opacity = '';
                       item.style.transform = '';
                       item.style.zIndex = '';
-                      setTimeout(function() { window.__ohniDragging = false; }, 120);
+                      setTimeout(function() { window.__ohniDragging = false; }, 150);
 
                       var t = e.changedTouches[0];
                       item.style.pointerEvents = 'none';
@@ -1699,7 +1708,7 @@ jobs:
                         var index = item.parentElement ? Array.from(item.parentElement.children).indexOf(item) : -1;
                         localStorage.setItem('uwu_ohni_pos', JSON.stringify({ parentId: parentId, index: index }));
                       } catch (err) {}
-                    });
+                    }, true);
                   }
 
                   function ensureOhniIcon() {
@@ -1799,6 +1808,7 @@ jobs:
                                     c.pinnedMessages = c.pinnedMessages.filter(function(p) { return p && p.msgId !== msg.id; });
                                   } else {
                                     c.pinEnabled = true;
+                                    c.pinVisible = true;
                                     c.pinnedMessages.push({
                                       id: 'pin_' + Date.now().toString(36),
                                       msgId: msg.id,
@@ -1808,7 +1818,7 @@ jobs:
                                       at: Date.now()
                                     });
                                   }
-                                  if (typeof window.pinRender === 'function') window.pinRender();
+                                  renderFallbackPinBar(c);
                                   if (typeof saveData === 'function') saveData();
                                   setTimeout(patchPinBarLabels, 30);
                                 }
@@ -1859,7 +1869,7 @@ jobs:
             },
             "plugins": {
               "CapacitorHttp": {
-                "enabled": false
+                "enabled": true
               },
               "Keyboard": {
                 "hideFormAccessoryBar": true
