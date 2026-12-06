@@ -611,13 +611,56 @@ jobs:
                 window.__stringifyHooked = true;
               }
 
+              // 拦截 fetch，为所有 AI 对话请求自动绑定可中断的 AbortController
+              if (!window.__fetchAbortHooked && typeof window.fetch === 'function') {
+                var origFetch = window.fetch;
+                window.__activeAiAborters = new Set();
+
+                window.fetch = function(input, init) {
+                  var opts = init || {};
+                  var bodyStr = typeof opts.body === 'string' ? opts.body : '';
+                  var isAiReq = bodyStr.indexOf('"messages"') >= 0 && bodyStr.indexOf('"model"') >= 0;
+
+                  if (!isAiReq) {
+                    return origFetch.apply(this, arguments);
+                  }
+
+                  var ctrl = new AbortController();
+                  if (opts.signal) {
+                    if (opts.signal.aborted) ctrl.abort();
+                    else opts.signal.addEventListener('abort', function() { ctrl.abort(); });
+                  }
+
+                  window.__activeAiAborters.add(ctrl);
+                  var nextInit = Object.assign({}, opts, { signal: ctrl.signal });
+
+                  return origFetch.call(this, input, nextInit).then(function(res) {
+                    if (ctrl.signal.aborted) {
+                      throw new DOMException('Aborted', 'AbortError');
+                    }
+                    return res;
+                  }).finally(function() {
+                    window.__activeAiAborters.delete(ctrl);
+                  });
+                };
+                window.__fetchAbortHooked = true;
+              }
+
               function triggerTrueStopAi() {
+                var abortedCount = 0;
+                if (window.__activeAiAborters && window.__activeAiAborters.size > 0) {
+                  window.__activeAiAborters.forEach(function(ctrl) {
+                    try { ctrl.abort(); abortedCount++; } catch (e) {}
+                  });
+                  window.__activeAiAborters.clear();
+                }
                 if (typeof window.stopAiReply === 'function') {
-                  window.stopAiReply();
-                  return;
+                  try { window.stopAiReply(); } catch (e) {}
                 }
                 if (typeof window.isGenerating !== 'undefined') window.isGenerating = false;
-                if (typeof showToast === 'function') showToast('已暂停回复生成');
+                if (typeof showToast === 'function') {
+                  showToast(abortedCount > 0 ? '已中断 API 请求' : '当前没有正在进行的回复');
+                }
               }
 
               // 日夜间自动切换判断
@@ -1768,7 +1811,7 @@ jobs:
                         '<div style="display:flex;justify-content:space-between;align-items:center;cursor:pointer;" id="sm-css-toggle"><div class="kkt-item-label">自定义弹窗样式 (CSS)</div><span style="font-size:12px;color:#999;">展开 ›</span></div>' +
                         '<div class="sc-box" id="sm-css-box" style="display:none;">' +
                           '<textarea id="setting-sticker-css" class="pin-css-textarea" spellcheck="false"></textarea>' +
-                          '<div class="sc-actions"><span>改完保存后生效</span><button type="button" id="setting-sticker-css-reset" class="btn" style="padding:3px 10px;border-radius:7px;font-size:11px;background:#f1f3f4;border:none;">恢复默认</button></div>' +
+                                                    '<div class="sc-actions"><span>改完保存后生效</span><button type="button" id="setting-sticker-css-reset" class="btn" style="padding:3px 10px;border-radius:7px;font-size:11px;background:#f1f3f4;border:none;">恢复默认</button></div>' +
                         '</div>' +
                       '</div>' +
                     '</div>' +
