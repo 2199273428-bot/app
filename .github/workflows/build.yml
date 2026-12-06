@@ -10,7 +10,12 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Extract Archive and Inject Full Sub-Panels + 10-in-1 Patch
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Extract Archive, Localize Assets, and Inject Patch
         run: |
           brew install unar
           mkdir -p temp_extract www
@@ -22,8 +27,166 @@ jobs:
           rm -f www/sw.js www/_redirects www/manifest.json
 
           sed -i '' 's/serviceWorker/disabledServiceWorker/g' www/index.html
-          sed -i '' 's|fonts.googleapis.com|fonts.loli.net|g' www/index.html
-          sed -i '' 's|cdn.jsdelivr.net|fastly.jsdelivr.net|g' www/index.html
+
+          # 在打包阶段将外网 CSS / JS / 字体本地化，彻底消除启动黑屏等待
+          node << 'EOF'
+          const fs = require('fs');
+          const path = require('path');
+          const https = require('https');
+          const http = require('http');
+
+          const WWW_DIR = path.resolve('www');
+          const VENDOR_DIR = path.join(WWW_DIR, 'local_vendor');
+          fs.mkdirSync(VENDOR_DIR, { recursive: true });
+
+          const urlToLocal = new Map();
+          let counter = 0;
+
+          function download(url, redirects = 0) {
+            return new Promise((resolve) => {
+              if (redirects > 5) return resolve(null);
+              const client = url.startsWith('https') ? https : http;
+              const req = client.get(url, {
+                headers: {
+                  'User-Agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1',
+                  'Accept': '*/*'
+                },
+                timeout: 15000
+              }, (res) => {
+                if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+                  const nextUrl = new URL(res.headers.location, url).href;
+                  res.resume();
+                  return resolve(download(nextUrl, redirects + 1));
+                }
+                if (res.statusCode !== 200) {
+                  res.resume();
+                  return resolve(null);
+                }
+                const chunks = [];
+                res.on('data', (c) => chunks.push(c));
+                res.on('end', () => resolve({
+                  buf: Buffer.concat(chunks),
+                  contentType: res.headers['content-type'] || ''
+                }));
+              });
+              req.on('error', () => resolve(null));
+              req.on('timeout', () => { req.destroy(); resolve(null); });
+            });
+          }
+
+          function guessExt(url, contentType, fallbackExt) {
+            if (fallbackExt) return fallbackExt;
+            const cleanUrl = url.split('?')[0].split('#')[0];
+            const m = cleanUrl.match(/\.([a-zA-Z0-9]{1,6})$/);
+            if (m) return '.' + m[1].toLowerCase();
+            if (contentType.includes('css')) return '.css';
+            if (contentType.includes('javascript')) return '.js';
+            if (contentType.includes('woff2')) return '.woff2';
+            if (contentType.includes('woff')) return '.woff';
+            if (contentType.includes('ttf')) return '.ttf';
+            return '.bin';
+          }
+
+          async function localizeUrl(rawUrl, fallbackExt = '') {
+            if (!rawUrl || !/^https?:\/\//i.test(rawUrl)) return null;
+            if (urlToLocal.has(rawUrl)) return urlToLocal.get(rawUrl);
+
+            const res = await download(rawUrl);
+            if (!res) return null;
+
+            const ext = guessExt(rawUrl, res.contentType, fallbackExt);
+            const fileName = `asset_${counter++}${ext}`;
+            const filePath = path.join(VENDOR_DIR, fileName);
+
+            if (ext === '.css' || res.contentType.includes('text/css')) {
+              let cssText = res.buf.toString('utf8');
+              const urlMatches = [...cssText.matchAll(/url\(\s*(['"]?)(https?:\/\/[^)'"\s]+)\1\s*\)/gi)];
+              for (const match of urlMatches) {
+                const subUrl = match[2];
+                const subLocal = await localizeUrl(subUrl);
+                if (subLocal) {
+                  cssText = cssText.split(subUrl).join(path.basename(subLocal));
+                }
+              }
+              fs.writeFileSync(filePath, cssText, 'utf8');
+            } else {
+              fs.writeFileSync(filePath, res.buf);
+            }
+
+            const relPath = `local_vendor/${fileName}`;
+            urlToLocal.set(rawUrl, relPath);
+            return relPath;
+          }
+
+          async function processHtml(htmlPath) {
+            if (!fs.existsSync(htmlPath)) return;
+            let html = fs.readFileSync(htmlPath, 'utf8');
+
+            const links = html.match(/<link\b[^>]*>/gi) || [];
+            for (const tag of links) {
+              if (!/rel\s*=\s*["']?stylesheet["']?/i.test(tag)) continue;
+              const hrefMatch = tag.match(/href\s*=\s*(["'])(https?:\/\/[^"']+)\1/i);
+              if (!hrefMatch) continue;
+              const origUrl = hrefMatch[2];
+              const localPath = await localizeUrl(origUrl, '.css');
+              if (localPath) {
+                const newTag = tag
+                  .replace(origUrl, localPath)
+                  .replace(/\s+integrity\s*=\s*(["'])[^"']*\1/gi, '')
+                  .replace(/\s+crossorigin(?:\s*=\s*(["'])[^"']*\1)?/gi, '');
+                html = html.replace(tag, newTag);
+              } else {
+                const nonBlocking = tag.replace(/<link\b/i, '<link media="print" onload="this.media=\'all\'"');
+                html = html.replace(tag, nonBlocking);
+              }
+            }
+
+            const scripts = html.match(/<script\b[^>]*><\/script>|<script\b[^>]*>/gi) || [];
+            for (const tag of scripts) {
+              const srcMatch = tag.match(/src\s*=\s*(["'])(https?:\/\/[^"']+)\1/i);
+              if (!srcMatch) continue;
+              const origUrl = srcMatch[2];
+              const localPath = await localizeUrl(origUrl, '.js');
+              if (localPath) {
+                const newTag = tag
+                  .replace(origUrl, localPath)
+                  .replace(/\s+integrity\s*=\s*(["'])[^"']*\1/gi, '')
+                  .replace(/\s+crossorigin(?:\s*=\s*(["'])[^"']*\1)?/gi, '');
+                html = html.replace(tag, newTag);
+              }
+            }
+
+            html = html.replace(/<link\b[^>]*rel\s*=\s*["']?(?:preconnect|dns-prefetch)["']?[^>]*>/gi, '');
+            fs.writeFileSync(htmlPath, html, 'utf8');
+          }
+
+          async function processCssFiles(dir) {
+            for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+              const full = path.join(dir, entry.name);
+              if (entry.isDirectory()) {
+                if (full !== VENDOR_DIR) await processCssFiles(full);
+              } else if (entry.name.endsWith('.css')) {
+                let css = fs.readFileSync(full, 'utf8');
+                const imports = [...css.matchAll(/@import\s+(?:url\(\s*)?(['"]?)(https?:\/\/[^)'"\s;]+)\1\s*\)?[^;]*;/gi)];
+                for (const m of imports) {
+                  const subLocal = await localizeUrl(m[2], '.css');
+                  if (subLocal) {
+                    const rel = path.relative(path.dirname(full), path.join(WWW_DIR, subLocal)).split(path.sep).join('/');
+                    css = css.replace(m[0], `@import url("${rel}");`);
+                  } else {
+                    css = css.replace(m[0], '');
+                  }
+                }
+                fs.writeFileSync(full, css, 'utf8');
+              }
+            }
+          }
+
+          (async () => {
+            await processHtml(path.join(WWW_DIR, 'index.html'));
+            await processCssFiles(WWW_DIR);
+          })();
+          EOF
 
           OHNI_JS=$(cd www && find . -name "ohni.js" | head -n 1 | sed 's|^\./||')
           OHNI_CSS=$(cd www && find . -name "ohni.css" | head -n 1 | sed 's|^\./||')
@@ -884,7 +1047,6 @@ jobs:
                 }
 
                 if (cards.length > 0 && !cleaned) {
-                  // 第 1 张卡片占当前气泡，其余卡片拆成独立气泡
                   Object.assign(msg, cards[0]);
                   if (cards.length > 1) appendExtraCardsAfter(msg, cards.slice(1));
                   if (notices.length > 0) insertSeparateNotices(msg, notices);
@@ -992,7 +1154,6 @@ jobs:
                 var changed = false;
                 var snapshot = chat.history.slice(-25);
                 snapshot.forEach(function(msg) {
-                  // 修复已存在的双卡片冲突消息（把同一气泡上的第二个卡片拆分成独立消息，消除闪烁）
                   if (msg && msg.vote && msg.qn) {
                     var qnCopy = msg.qn;
                     delete msg.qn;
@@ -1077,7 +1238,6 @@ jobs:
                     var bubble = wrapper.querySelector('.message-bubble, .bubble, .message-content');
                     if (!bubble) return;
 
-                    // 已经渲染过任一互动卡片的气泡绝不重复覆写，彻底杜绝 MutationObserver 闪烁循环
                     if (bubble.querySelector('.fc-bubble-card, .vote-poll, .qn-card')) return;
 
                     if (msg.familyCardAmount) {
@@ -2110,11 +2270,9 @@ jobs:
                       }
                       var basePad = parseFloat(area.dataset.origPadBottom) || 12;
                       if (delta > 0) {
-                        // 键盘弹出：先增加底部留白撑开滚动高度，再向下滚动对应距离
                         area.style.paddingBottom = (basePad + nextH) + 'px';
                         area.scrollTop = Math.max(0, area.scrollTop + delta);
                       } else {
-                        // 键盘收起：先回退 scrollTop，再恢复 paddingBottom（避免浏览器先截断 scrollTop 导致多减一次）
                         area.scrollTop = Math.max(0, area.scrollTop + delta);
                         area.style.paddingBottom = (nextH > 0 ? (basePad + nextH) : basePad) + 'px';
                       }
@@ -2125,7 +2283,6 @@ jobs:
                     }
                   }
 
-                  // 锁死 iOS WebView 系统级上推滚动，确保顶栏绝对静止
                   window.addEventListener('scroll', function() {
                     if (window.scrollY !== 0) window.scrollTo(0, 0);
                   }, { passive: true });
@@ -2168,11 +2325,6 @@ jobs:
             })();
           </script>
           EOF
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '22'
 
       - name: Initialize Capacitor iOS Project
         run: |
