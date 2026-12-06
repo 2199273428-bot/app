@@ -10,7 +10,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Extract Archive and force instant offline render
+      - name: Extract Archive and inject instant-boot blocker
         run: |
           brew install unar
           mkdir -p temp_extract www
@@ -25,6 +25,46 @@ jobs:
           sed -i '' 's|cdn.jsdelivr.net|fastly.jsdelivr.net|g' www/index.html
           sed -i '' 's|<script src="http|<script defer src="http|g' www/index.html
           sed -i '' 's|rel="stylesheet" href="http|rel="preload" as="style" onload="this.rel=\x27stylesheet\x27" href="http|g' www/index.html
+
+          cat << 'EOF' > boot_patch.html
+          <script>
+            (function() {
+              var bootDone = false;
+              setTimeout(function() { bootDone = true; }, 2500);
+              function isExternal(url) {
+                if (!url || typeof url !== 'string') return false;
+                return /^https?:\/\//i.test(url) && !/^https?:\/\/(localhost|127\.0\.0\.1)/i.test(url);
+              }
+              var origFetch = window.fetch;
+              window.fetch = function(input, init) {
+                var url = typeof input === 'string' ? input : (input && input.url);
+                if (!bootDone && isExternal(url)) {
+                  return Promise.reject(new Error('Blocked during boot'));
+                }
+                return origFetch.apply(this, arguments);
+              };
+              var origOpen = XMLHttpRequest.prototype.open;
+              XMLHttpRequest.prototype.open = function(method, url) {
+                if (!bootDone && isExternal(url)) {
+                  this._blockedBoot = true;
+                }
+                return origOpen.apply(this, arguments);
+              };
+              var origSend = XMLHttpRequest.prototype.send;
+              XMLHttpRequest.prototype.send = function() {
+                if (this._blockedBoot) {
+                  this.dispatchEvent(new Event('error'));
+                  return;
+                }
+                return origSend.apply(this, arguments);
+              };
+            })();
+          </script>
+          EOF
+
+          cat boot_patch.html www/index.html > www/index_new.html
+          mv www/index_new.html www/index.html
+
           cat << 'EOF' >> www/index.html
           <style>
             html, body {
