@@ -10,7 +10,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Extract Archive and Inject Safe 10-in-1 Patch
+      - name: Extract Archive and Inject Full Sub-Panels + 10-in-1 Patch
         run: |
           brew install unar
           mkdir -p temp_extract www
@@ -28,6 +28,7 @@ jobs:
           OHNI_JS=$(cd www && find . -name "ohni.js" | head -n 1 | sed 's|^\./||')
           OHNI_CSS=$(cd www && find . -name "ohni.css" | head -n 1 | sed 's|^\./||')
           PIN_JS=$(cd www && find . -name "pin_message.js" | head -n 1 | sed 's|^\./||')
+          STICKER_CSS_JS=$(cd www && find . -name "sticker_css.js" | head -n 1 | sed 's|^\./||')
           WALLET_JS=$(cd www && find . -name "wallet.js" | head -n 1 | sed 's|^\./||')
           WALLET_CSS=$(cd www && find . -name "wallet.css" | head -n 1 | sed 's|^\./||')
           CAL_JS=$(cd www && find . -name "calendar.js" | head -n 1 | sed 's|^\./||')
@@ -55,10 +56,11 @@ jobs:
             /* 表情包匹配浮窗样式 */
             #sticker-match-popup {
               position: absolute; left: 10px; right: 10px; bottom: calc(100% + 4px);
-              background: rgba(255,255,255,0.96); backdrop-filter: blur(10px);
+              background: var(--sm-bg, rgba(255,255,255,0.96)); backdrop-filter: blur(10px);
               border-radius: 14px; padding: 8px; box-shadow: 0 4px 16px rgba(0,0,0,0.12);
               display: none; z-index: 200; overflow-x: auto;
             }
+            #sticker-match-popup.sm-night { --sm-bg: rgba(36,37,38,0.96); color: #e4e6eb; }
             #sticker-match-popup.visible { display: block; }
             #sticker-match-list { display: flex; gap: 8px; }
             .sticker-match-item {
@@ -66,7 +68,7 @@ jobs:
               background: none; border: none; padding: 4px; cursor: pointer; width: 58px;
             }
             .sticker-match-item img { width: 46px; height: 46px; object-fit: contain; border-radius: 6px; pointer-events: auto !important; }
-            .sticker-match-item span { font-size: 10px; color: #666; max-width: 54px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+            .sticker-match-item span { font-size: 10px; color: #888; max-width: 54px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
             /* 拍一拍头像震动动画 */
             @keyframes patShakeAnim {
@@ -78,7 +80,7 @@ jobs:
             }
             img.message-avatar.pat-shake { animation: patShakeAnim 0.55s ease; }
 
-            /* 置顶消息顶部条基础样式 */
+            /* 置顶消息顶部条样式 */
             .pin-bar { position: sticky; top: var(--pin-top, 8px); z-index: 50; margin: 0 12px 8px; font-size: var(--pin-font-size, 13px); }
             .pin-surface { background: var(--pin-panel, #e0e0e0); border-radius: var(--pin-panel-radius, 8px); padding: 4px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
             .pin-card, .pin-item {
@@ -96,9 +98,44 @@ jobs:
             .pin-list { display: flex; flex-direction: column; gap: 4px; }
             .pin-fold { width: 100%; border: none; background: var(--pin-fold-bg, #d2d2d2); color: var(--pin-fold-icon, #111); border-radius: 8px; margin-top: 4px; padding: 2px 0; display: flex; justify-content: center; }
             .pin-fold svg { width: 16px; height: 16px; }
+
+            /* 设置页分段按钮、预设操作与齿轮抽屉样式 */
+            .pin-seg { display: inline-flex; background: #f1f3f4; border-radius: 8px; padding: 2px; gap: 2px; }
+            .pin-seg button { border: none; background: transparent; padding: 4px 12px; border-radius: 6px; font-size: 12px; color: #666; cursor: pointer; }
+            .pin-seg button.active { background: #fff; color: #222; font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+            .pin-preset-select { width: 100%; border: 1px solid #eee; border-radius: 8px; padding: 7px 10px; font-size: 13px; background: #fff; }
+            .pin-preset-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+            .pin-preset-actions .btn { flex: 1; padding: 5px 8px; font-size: 12px; border-radius: 8px; background: #f1f3f4; border: none; color: #333; }
+            .pin-preset-actions .btn:disabled { opacity: 0.4; }
+            .pin-css-textarea { width: 100%; min-height: 110px; border: 1px solid #eee; border-radius: 8px; padding: 8px; font-family: monospace; font-size: 12px; box-sizing: border-box; }
+            .pin-css-actions, .sc-actions { display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: #999; margin-top: 6px; }
+            .pin-fold-inner, .sc-box { display: flex; flex-direction: column; gap: 8px; padding-top: 8px; }
+            .fc-gear-btn { border: none; background: #f1f3f4; color: #555; width: 28px; height: 28px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+            .fc-gear-btn svg { width: 15px; height: 15px; }
+
+            /* 底部抽屉弹层（用于置顶详细设置 / 投票 / 问卷） */
+            .ext-sheet-ov {
+              position: fixed; inset: 0; z-index: 9800; background: rgba(0,0,0,0.4);
+              display: none; align-items: flex-end; justify-content: center;
+            }
+            .ext-sheet-ov.visible { display: flex; }
+            .ext-sheet-box {
+              width: 100%; max-width: 500px; max-height: 82vh; background: #f8f9fa;
+              border-radius: 22px 22px 0 0; display: flex; flex-direction: column; overflow: hidden;
+              box-shadow: 0 -8px 30px rgba(0,0,0,0.18); animation: extSlideUp .22s ease;
+            }
+            @keyframes extSlideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+            .ext-sheet-head {
+              display: flex; align-items: center; justify-content: space-between;
+              padding: 14px 16px; background: #fff; border-bottom: 1px solid #eee; flex: none;
+            }
+            .ext-sheet-head b { font-size: 15px; color: #222; }
+            .ext-sheet-done { border: none; background: #f1f3f4; color: #333; padding: 5px 14px; border-radius: 14px; font-size: 12px; font-weight: 600; cursor: pointer; }
+            .ext-sheet-body { flex: 1; overflow-y: auto; padding: 12px 14px 28px; }
           </style>
           ${OHNI_JS:+<script src="$OHNI_JS"></script>}
           ${PIN_JS:+<script src="$PIN_JS"></script>}
+          ${STICKER_CSS_JS:+<script src="$STICKER_CSS_JS"></script>}
           ${WALLET_JS:+<script src="$WALLET_JS"></script>}
           ${CAL_JS:+<script src="$CAL_JS"></script>}
           ${HEALTH_JS:+<script src="$HEALTH_JS"></script>}
@@ -155,7 +192,7 @@ jobs:
                 });
               }
 
-              // 独立表情包匹配
+              // 独立表情包匹配（支持日间/夜间与位置实时更新）
               function initSafeStickerMatch() {
                 var input = document.getElementById('message-input');
                 if (!input || !input.parentElement || input.dataset.smBound) return;
@@ -195,14 +232,34 @@ jobs:
                   });
                   var pos = parseInt(chat.stickerMatchPosition, 10) || 0;
                   popup.style.bottom = 'calc(100% + ' + pos + 'px)';
+                  popup.classList.toggle('sm-night', !!chat.stickerCssNight);
                   popup.classList.add('visible');
                 }
+                window.refreshStickerMatchPopup = renderMatches;
                 input.addEventListener('input', renderMatches);
                 input.addEventListener('focus', function() { if (input.value.trim()) renderMatches(); });
                 input.addEventListener('blur', function() { setTimeout(hide, 180); });
               }
 
-              // 独立暂停 + 投票 + 问卷入口
+              // 完整版投票 & 问卷抽屉界面（支持多选项增删、类型切换、一键发送）
+              function openExtSheet(title, bodyHtml, onMount) {
+                var old = document.getElementById('ext-sheet-ov');
+                if (old) old.remove();
+                var ov = document.createElement('div');
+                ov.id = 'ext-sheet-ov';
+                ov.className = 'ext-sheet-ov visible';
+                ov.innerHTML =
+                  '<div class="ext-sheet-box">' +
+                    '<div class="ext-sheet-head"><b>' + title + '</b><button type="button" class="ext-sheet-done">完成</button></div>' +
+                    '<div class="ext-sheet-body">' + bodyHtml + '</div>' +
+                  '</div>';
+                document.body.appendChild(ov);
+                var close = function() { ov.classList.remove('visible'); setTimeout(function() { ov.remove(); }, 200); };
+                ov.addEventListener('click', function(e) { if (e.target === ov) close(); });
+                ov.querySelector('.ext-sheet-done').addEventListener('click', close);
+                if (onMount) onMount(ov, close);
+              }
+
               function initExtraPanelBtns() {
                 var grid = document.querySelector('#chat-expansion-panel .expansion-grid');
                 if (!grid || document.getElementById('safe-pause-btn')) return;
@@ -239,82 +296,230 @@ jobs:
                   if (typeof showPanel === 'function') showPanel('none');
                 });
 
+                // 抽屉版发起投票
                 document.getElementById('safe-vote-btn').addEventListener('click', function() {
                   if (typeof currentChatType === 'undefined' || currentChatType !== 'private') return showToast && showToast('投票仅支持私聊');
-                  var title = prompt('发起投票标题（例如：今晚吃什么？）');
-                  if (!title || !title.trim()) return;
-                  var optsStr = prompt('输入投票选项，用斜杠 / 隔开（例如：火锅/烧烤/日料）');
-                  if (!optsStr || !optsStr.trim()) return;
-                  var opts = optsStr.split(/[\/／、,，]/).map(function(s) { return s.trim(); }).filter(Boolean);
-                  if (opts.length < 2) return showToast && showToast('至少需要两个选项');
-                  var chat = db.characters.find(function(c) { return c.id === currentChatId; });
-                  if (!chat) return;
-                  var myName = chat.myName || '我';
-                  var content = '[' + myName + '发起了投票：' + title.trim() + '|' + opts.join('|') + ']';
-                  var msg = { id: 'msg_' + Date.now(), role: 'user', content: content, parts: [{ type: 'text', text: content }], timestamp: Date.now() };
-                  chat.history.push(msg);
-                  if (typeof addMessageBubble === 'function') addMessageBubble(msg, currentChatId, currentChatType);
-                  if (typeof saveData === 'function') saveData();
                   if (typeof showPanel === 'function') showPanel('none');
+                  var html =
+                    '<div class="kkt-group" style="padding:12px;">' +
+                      '<div style="font-size:12px;color:#888;margin-bottom:6px;">投票标题</div>' +
+                      '<input type="text" id="v-title" placeholder="例如：今晚吃什么？" style="width:100%;padding:8px;border:1px solid #eee;border-radius:8px;box-sizing:border-box;margin-bottom:12px;">' +
+                      '<div style="font-size:12px;color:#888;margin-bottom:6px;">投票选项</div>' +
+                      '<div id="v-opts" style="display:flex;flex-direction:column;gap:8px;">' +
+                        '<input type="text" class="v-opt" placeholder="选项 1" style="width:100%;padding:8px;border:1px solid #eee;border-radius:8px;box-sizing:border-box;">' +
+                        '<input type="text" class="v-opt" placeholder="选项 2" style="width:100%;padding:8px;border:1px solid #eee;border-radius:8px;box-sizing:border-box;">' +
+                      '</div>' +
+                      '<button type="button" id="v-add-opt" class="btn" style="margin-top:8px;width:100%;background:#f1f3f4;border:none;padding:8px;border-radius:8px;">＋ 添加选项</button>' +
+                      '<button type="button" id="v-send" class="btn btn-primary" style="margin-top:14px;width:100%;">发起投票</button>' +
+                    '</div>';
+                  openExtSheet('发起投票', html, function(ov, close) {
+                    ov.querySelector('#v-add-opt').addEventListener('click', function() {
+                      var box = ov.querySelector('#v-opts');
+                      var inp = document.createElement('input');
+                      inp.type = 'text'; inp.className = 'v-opt';
+                      inp.placeholder = '选项 ' + (box.children.length + 1);
+                      inp.style.cssText = 'width:100%;padding:8px;border:1px solid #eee;border-radius:8px;box-sizing:border-box;';
+                      box.appendChild(inp);
+                    });
+                    ov.querySelector('#v-send').addEventListener('click', function() {
+                      var title = ov.querySelector('#v-title').value.trim();
+                      var opts = Array.from(ov.querySelectorAll('.v-opt')).map(function(i) { return i.value.trim(); }).filter(Boolean);
+                      if (!title || opts.length < 2) return showToast && showToast('请填写标题和至少 2 个选项');
+                      var chat = db.characters.find(function(c) { return c.id === currentChatId; });
+                      if (!chat) return;
+                      var content = '[' + (chat.myName || '我') + '发起了投票：' + title + '|' + opts.join('|') + ']';
+                      var msg = { id: 'msg_' + Date.now(), role: 'user', content: content, parts: [{ type: 'text', text: content }], timestamp: Date.now() };
+                      chat.history.push(msg);
+                      if (typeof addMessageBubble === 'function') addMessageBubble(msg, currentChatId, currentChatType);
+                      if (typeof saveData === 'function') saveData();
+                      close();
+                    });
+                  });
                 });
 
+                // 抽屉版发起问卷
                 document.getElementById('safe-qn-btn').addEventListener('click', function() {
                   if (typeof currentChatType === 'undefined' || currentChatType !== 'private') return showToast && showToast('问卷仅支持私聊');
-                  var title = prompt('发起问卷标题（例如：情侣默契小问卷）');
-                  if (!title || !title.trim()) return;
-                  var qsStr = prompt('输入问卷问题，多道题用 | 隔开（例如：最喜欢我的哪一点？|最想去哪里旅行？）');
-                  if (!qsStr || !qsStr.trim()) return;
-                  var qs = qsStr.split(/[|｜]/).map(function(s) { return s.trim(); }).filter(Boolean);
-                  if (!qs.length) return;
-                  var chat = db.characters.find(function(c) { return c.id === currentChatId; });
-                  if (!chat) return;
-                  var myName = chat.myName || '我';
-                  var content = '[' + myName + '发起了双向问卷：' + title.trim() + '|' + qs.join('|') + ']';
-                  var msg = { id: 'msg_' + Date.now(), role: 'user', content: content, parts: [{ type: 'text', text: content }], timestamp: Date.now() };
-                  chat.history.push(msg);
-                  if (typeof addMessageBubble === 'function') addMessageBubble(msg, currentChatId, currentChatType);
-                  if (typeof saveData === 'function') saveData();
                   if (typeof showPanel === 'function') showPanel('none');
+                  var html =
+                    '<div class="kkt-group" style="padding:12px;">' +
+                      '<div style="font-size:12px;color:#888;margin-bottom:6px;">问卷标题</div>' +
+                      '<input type="text" id="q-title" placeholder="例如：情侣默契小问卷" style="width:100%;padding:8px;border:1px solid #eee;border-radius:8px;box-sizing:border-box;margin-bottom:10px;">' +
+                      '<div style="display:flex;gap:8px;margin-bottom:12px;">' +
+                        '<label style="flex:1;font-size:12px;"><input type="radio" name="q-mode" value="双向" checked> 双向问卷（双方作答）</label>' +
+                        '<label style="flex:1;font-size:12px;"><input type="radio" name="q-mode" value="单向"> 单向问卷（TA作答）</label>' +
+                      '</div>' +
+                      '<div style="font-size:12px;color:#888;margin-bottom:6px;">问卷问题</div>' +
+                      '<div id="q-list" style="display:flex;flex-direction:column;gap:8px;">' +
+                        '<input type="text" class="q-item" placeholder="第 1 题" style="width:100%;padding:8px;border:1px solid #eee;border-radius:8px;box-sizing:border-box;">' +
+                      '</div>' +
+                      '<button type="button" id="q-add" class="btn" style="margin-top:8px;width:100%;background:#f1f3f4;border:none;padding:8px;border-radius:8px;">＋ 添加问题</button>' +
+                      '<button type="button" id="q-send" class="btn btn-primary" style="margin-top:14px;width:100%;">发送到聊天</button>' +
+                    '</div>';
+                  openExtSheet('新建问卷', html, function(ov, close) {
+                    ov.querySelector('#q-add').addEventListener('click', function() {
+                      var box = ov.querySelector('#q-list');
+                      var inp = document.createElement('input');
+                      inp.type = 'text'; inp.className = 'q-item';
+                      inp.placeholder = '第 ' + (box.children.length + 1) + ' 题';
+                      inp.style.cssText = 'width:100%;padding:8px;border:1px solid #eee;border-radius:8px;box-sizing:border-box;';
+                      box.appendChild(inp);
+                    });
+                    ov.querySelector('#q-send').addEventListener('click', function() {
+                      var title = ov.querySelector('#q-title').value.trim();
+                      var mode = ov.querySelector('input[name="q-mode"]:checked').value;
+                      var qs = Array.from(ov.querySelectorAll('.q-item')).map(function(i) { return i.value.trim(); }).filter(Boolean);
+                      if (!title || !qs.length) return showToast && showToast('请填写标题和至少 1 道题');
+                      var chat = db.characters.find(function(c) { return c.id === currentChatId; });
+                      if (!chat) return;
+                      var content = '[' + (chat.myName || '我') + '发起了' + mode + '问卷：' + title + '|' + qs.join('|') + ']';
+                      var msg = { id: 'msg_' + Date.now(), role: 'user', content: content, parts: [{ type: 'text', text: content }], timestamp: Date.now() };
+                      chat.history.push(msg);
+                      if (typeof addMessageBubble === 'function') addMessageBubble(msg, currentChatId, currentChatType);
+                      if (typeof saveData === 'function') saveData();
+                      close();
+                    });
+                  });
                 });
               }
 
-              function injectSettingsUi() {
+              // 完整还原图 2、图 3、图 4 的详细设置与齿轮抽屉
+              function injectFullSettingsUi() {
                 var funcTab = document.getElementById('setting-tab-func');
                 if (!funcTab || document.getElementById('setting-pat-enabled')) return;
+
                 var block = document.createElement('div');
                 block.innerHTML =
+                  /* 1. 完整版表情包匹配（对齐图 4） */
                   '<div class="kkt-group kkt-cluster" style="margin-top:12px;">' +
                     '<div class="kkt-item"><div class="kkt-item-label">表情包匹配</div><div class="kkt-item-control"><label class="kkt-switch"><input type="checkbox" id="setting-sticker-match-enabled"><span class="kkt-slider"></span></label></div></div>' +
-                    '<div class="kkt-item kkt-subitem" id="setting-sticker-match-position-container" style="display:none;flex-direction:column;align-items:stretch;gap:8px;">' +
-                      '<div style="display:flex;justify-content:space-between;"><div class="kkt-item-label">匹配弹窗位置</div><span id="setting-sticker-match-position-value" style="font-size:12px;color:#999;">0</span></div>' +
-                      '<input type="range" id="setting-sticker-match-position" min="-100" max="220" step="4" value="0" style="width:100%;accent-color:var(--primary-color);">' +
+                    '<div id="sticker-match-sub-wrap" style="display:none;flex-direction:column;">' +
+                      '<div class="kkt-item kkt-subitem" style="flex-direction:column;align-items:stretch;gap:8px;">' +
+                        '<div style="display:flex;justify-content:space-between;"><div class="kkt-item-label">弹窗样式预设</div><div class="pin-preset-name" id="sticker-preset-name" style="font-size:12px;color:#999;">未使用</div></div>' +
+                        '<select id="setting-sticker-preset" class="pin-preset-select"><option value="">不使用预设（自定义）</option></select>' +
+                        '<div class="pin-preset-actions">' +
+                          '<button type="button" id="sticker-preset-new" class="btn">存为新预设</button>' +
+                          '<button type="button" id="sticker-preset-save" class="btn" disabled>覆盖</button>' +
+                          '<button type="button" id="sticker-preset-rename" class="btn" disabled>重命名</button>' +
+                          '<button type="button" id="sticker-preset-del" class="btn" disabled>删除</button>' +
+                        '</div>' +
+                      '</div>' +
+                      '<div class="kkt-item kkt-subitem" id="setting-sticker-match-position-container" style="flex-direction:column;align-items:stretch;gap:8px;">' +
+                        '<div style="display:flex;align-items:center;justify-content:space-between;">' +
+                          '<div class="kkt-item-label">匹配弹窗位置</div>' +
+                          '<div style="display:flex;align-items:center;gap:6px;font-size:12px;color:#999;"><span><span id="setting-sticker-match-position-value">0</span>px</span><button type="button" id="setting-sticker-match-position-reset" class="btn" style="padding:3px 8px;border-radius:7px;font-size:11px;background:#f1f3f4;border:none;">重置</button></div>' +
+                        '</div>' +
+                        '<input type="range" id="setting-sticker-match-position" min="-100" max="220" step="4" value="0" style="width:100%;accent-color:var(--primary-color);">' +
+                        '<div style="font-size:11px;color:#aaa;text-align:center;">向上为正，向下为负</div>' +
+                      '</div>' +
+                      '<div class="kkt-item kkt-subitem"><div class="kkt-item-label">匹配弹窗配色</div><div class="kkt-item-control"><div class="pin-seg" id="sticker-theme-opts"><button type="button" class="sto active" data-mode="0">日间</button><button type="button" class="sto" data-mode="1">夜间</button></div></div></div>' +
+                      '<div class="kkt-item kkt-subitem" style="flex-direction:column;align-items:stretch;">' +
+                        '<div style="display:flex;justify-content:space-between;align-items:center;cursor:pointer;" id="sm-css-toggle"><div class="kkt-item-label">自定义弹窗样式 (CSS)</div><span style="font-size:12px;color:#999;">展开 ›</span></div>' +
+                        '<div class="sc-box" id="sm-css-box" style="display:none;">' +
+                          '<textarea id="setting-sticker-css" class="pin-css-textarea" spellcheck="false"></textarea>' +
+                          '<div class="sc-actions"><span>改完保存后生效</span><button type="button" id="setting-sticker-css-reset" class="btn" style="padding:3px 10px;border-radius:7px;font-size:11px;background:#f1f3f4;border:none;">恢复默认</button></div>' +
+                        '</div>' +
+                      '</div>' +
                     '</div>' +
                   '</div>' +
+
+                  /* 2. 完整版拍一拍（对齐图 3） */
                   '<div class="kkt-group kkt-cluster" style="margin-top:12px;">' +
                     '<div class="kkt-item"><div class="kkt-item-label">拍一拍</div><div class="kkt-item-control"><label class="kkt-switch"><input type="checkbox" id="setting-pat-enabled"><span class="kkt-slider"></span></label></div></div>' +
                     '<div id="setting-pat-container" style="display:none;flex-direction:column;">' +
-                      '<div class="kkt-item kkt-subitem"><div class="kkt-item-label">我的后缀</div><div class="kkt-item-control"><input type="text" id="setting-pat-my-suffix" maxlength="20" style="text-align:right;border:none;background:transparent;" placeholder="如：的脑袋"></div></div>' +
-                      '<div class="kkt-item kkt-subitem"><div class="kkt-item-label">TA的后缀</div><div class="kkt-item-control"><input type="text" id="setting-pat-char-suffix" maxlength="20" style="text-align:right;border:none;background:transparent;" placeholder="如：的脑袋"></div></div>' +
+                      '<div class="kkt-item kkt-subitem"><div class="kkt-item-label">我的后缀</div><div class="kkt-item-control"><input type="text" id="setting-pat-my-suffix" maxlength="20" style="text-align:right;border:none;background:transparent;" placeholder="如：的脑袋（TA拍我时显示）"></div></div>' +
+                      '<div class="kkt-item kkt-subitem"><div class="kkt-item-label">TA的后缀</div><div class="kkt-item-control"><input type="text" id="setting-pat-char-suffix" maxlength="20" style="text-align:right;border:none;background:transparent;" placeholder="如：的脑袋（我拍TA时显示）"></div></div>' +
+                      '<div class="kkt-item kkt-subitem"><div class="kkt-item-label">允许 TA 自己修改后缀</div><div class="kkt-item-control"><label class="kkt-switch"><input type="checkbox" id="setting-pat-ai-suffix"><span class="kkt-slider"></span></label></div></div>' +
+                      '<div style="font-size:11px;color:#aaa;line-height:1.5;padding:8px 14px;">双击聊天里的头像即可拍一拍；没有头像的美化，可以长按气泡，在工具栏里点「拍一拍」（长按 TA 的气泡拍 TA，长按自己的气泡拍自己）。后缀留空则只显示“拍了拍”。</div>' +
                     '</div>' +
                   '</div>' +
+
+                  /* 3. 完整版置顶消息 + 齿轮弹出层（对齐图 2） */
                   '<div class="kkt-group kkt-cluster" style="margin-top:12px;">' +
-                    '<div class="kkt-item"><div class="kkt-item-label">置顶消息（长按气泡置顶）</div><div class="kkt-item-control"><label class="kkt-switch"><input type="checkbox" id="setting-pin-enabled"><span class="kkt-slider"></span></label></div></div>' +
+                    '<div class="kkt-item">' +
+                      '<div><div class="kkt-item-label">置顶消息</div><div style="font-size:11px;color:#999;margin-top:2px;">长按气泡置顶，角色也会知道</div></div>' +
+                      '<div class="kkt-item-control" style="gap:10px;">' +
+                        '<button type="button" id="pin-gear-btn" class="fc-gear-btn" title="置顶消息设置"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h0a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>' +
+                        '<label class="kkt-switch"><input type="checkbox" id="setting-pin-enabled"><span class="kkt-slider"></span></label>' +
+                      '</div>' +
+                    '</div>' +
+                  '</div>' +
+
+                  /* 置顶消息详细设置隐藏容器（点击齿轮搬进底部抽屉） */
+                  '<div id="pin-settings-container" style="display:none;">' +
+                    '<div class="kkt-group">' +
+                      '<div class="kkt-item"><div class="kkt-item-label">显示置顶框</div><div class="kkt-item-control"><label class="kkt-switch"><input type="checkbox" id="setting-pin-visible" checked><span class="kkt-slider"></span></label></div></div>' +
+                      '<div class="kkt-item" style="flex-direction:column;align-items:stretch;gap:8px;">' +
+                        '<div style="display:flex;justify-content:space-between;"><div class="kkt-item-label">置顶样式预设</div><div class="pin-preset-name" id="pin-preset-name" style="font-size:12px;color:#999;">未使用</div></div>' +
+                        '<select id="setting-pin-preset" class="pin-preset-select"><option value="">不使用预设（自定义）</option></select>' +
+                        '<div class="pin-preset-actions">' +
+                          '<button type="button" id="pin-preset-new" class="btn">存为新预设</button>' +
+                          '<button type="button" id="pin-preset-save" class="btn" disabled>覆盖</button>' +
+                          '<button type="button" id="pin-preset-rename" class="btn" disabled>重命名</button>' +
+                          '<button type="button" id="pin-preset-del" class="btn" disabled>删除</button>' +
+                        '</div>' +
+                      '</div>' +
+                      '<div class="kkt-item" style="flex-direction:column;align-items:stretch;gap:8px;">' +
+                        '<div style="display:flex;align-items:center;justify-content:space-between;">' +
+                          '<div class="kkt-item-label">置顶框高度</div>' +
+                          '<div style="display:flex;align-items:center;gap:6px;font-size:12px;color:#999;"><span><span id="setting-pin-offset-value">8</span>px</span><button type="button" id="setting-pin-offset-reset" class="btn" style="padding:3px 8px;border-radius:7px;font-size:11px;background:#f1f3f4;border:none;">重置</button></div>' +
+                        '</div>' +
+                        '<input type="range" id="setting-pin-offset" min="0" max="160" step="2" value="8" style="width:100%;accent-color:var(--primary-color);">' +
+                        '<div style="font-size:11px;color:#aaa;text-align:center;">数值越大，置顶框离顶部越远</div>' +
+                      '</div>' +
+                      '<div class="kkt-item"><div class="kkt-item-label">置顶框配色</div><div class="kkt-item-control"><div class="pin-seg" id="setting-pin-theme"><button type="button" data-v="day" class="active">日间</button><button type="button" data-v="night">夜间</button></div></div></div>' +
+                      '<div class="kkt-item" style="flex-direction:column;align-items:stretch;gap:6px;">' +
+                        '<div class="kkt-item-label">自定义样式 (CSS)</div>' +
+                        '<textarea id="setting-pin-css" class="pin-css-textarea" spellcheck="false"></textarea>' +
+                        '<div class="pin-css-actions"><span>可按类名写自己的样式，保存后生效</span><button type="button" id="setting-pin-css-reset" class="btn" style="padding:3px 10px;border-radius:7px;font-size:11px;background:#f1f3f4;border:none;">恢复默认</button></div>' +
+                      '</div>' +
+                    '</div>' +
                   '</div>';
 
                 var clearBtn = document.getElementById('clear-chat-history-btn');
                 if (clearBtn && clearBtn.parentNode === funcTab) funcTab.insertBefore(block, clearBtn);
                 else funcTab.appendChild(block);
 
+                // 折叠与开关交互
                 document.getElementById('setting-sticker-match-enabled').addEventListener('change', function(e) {
-                  document.getElementById('setting-sticker-match-position-container').style.display = e.target.checked ? 'flex' : 'none';
+                  document.getElementById('sticker-match-sub-wrap').style.display = e.target.checked ? 'flex' : 'none';
                 });
                 document.getElementById('setting-sticker-match-position').addEventListener('input', function(e) {
                   document.getElementById('setting-sticker-match-position-value').textContent = e.target.value;
+                  if (typeof window.refreshStickerMatchPopup === 'function') window.refreshStickerMatchPopup();
+                });
+                document.getElementById('setting-sticker-match-position-reset').addEventListener('click', function() {
+                  var inp = document.getElementById('setting-sticker-match-position');
+                  inp.value = 0; document.getElementById('setting-sticker-match-position-value').textContent = '0';
+                });
+                document.getElementById('sm-css-toggle').addEventListener('click', function() {
+                  var box = document.getElementById('sm-css-box');
+                  box.style.display = box.style.display === 'none' ? 'flex' : 'none';
                 });
                 document.getElementById('setting-pat-enabled').addEventListener('change', function(e) {
                   document.getElementById('setting-pat-container').style.display = e.target.checked ? 'flex' : 'none';
                 });
 
+                // 置顶消息齿轮弹窗（图 2）
+                document.getElementById('pin-gear-btn').addEventListener('click', function(e) {
+                  e.stopPropagation();
+                  var panel = document.getElementById('pin-settings-container');
+                  var homeParent = panel.parentNode;
+                  panel.style.display = 'block';
+                  openExtSheet('置顶消息设置', '', function(ov) {
+                    ov.querySelector('.ext-sheet-body').appendChild(panel);
+                    var obs = new MutationObserver(function() {
+                      if (!document.body.contains(ov)) {
+                        panel.style.display = 'none';
+                        homeParent.appendChild(panel);
+                        obs.disconnect();
+                      }
+                    });
+                    obs.observe(document.body, { childList: true });
+                  });
+                });
+
+                // 加载与保存设置
                 var settingsBtn = document.getElementById('chat-settings-btn');
                 if (settingsBtn) {
                   settingsBtn.addEventListener('click', function() {
@@ -329,7 +534,9 @@ jobs:
                       if (pat) { pat.checked = !!c.patEnabled; pat.dispatchEvent(new Event('change')); }
                       document.getElementById('setting-pat-my-suffix').value = c.patMySuffix || '';
                       document.getElementById('setting-pat-char-suffix').value = (c.patCharSuffix === undefined) ? '的脑袋' : c.patCharSuffix;
+                      document.getElementById('setting-pat-ai-suffix').checked = !!c.patAiSuffix;
                       if (typeof window.pinLoadSettings === 'function') window.pinLoadSettings(c);
+                      if (typeof window.stickerCssLoadSettings === 'function') window.stickerCssLoadSettings(c);
                     }, 50);
                   });
                 }
@@ -344,7 +551,9 @@ jobs:
                     c.patEnabled = !!document.getElementById('setting-pat-enabled').checked;
                     c.patMySuffix = document.getElementById('setting-pat-my-suffix').value.trim();
                     c.patCharSuffix = document.getElementById('setting-pat-char-suffix').value.trim();
+                    c.patAiSuffix = !!document.getElementById('setting-pat-ai-suffix').checked;
                     if (typeof window.pinSaveSettings === 'function') window.pinSaveSettings(c);
+                    if (typeof window.stickerCssSaveSettings === 'function') window.stickerCssSaveSettings(c);
                     if (typeof saveData === 'function') saveData();
                   });
                 }
@@ -426,9 +635,9 @@ jobs:
                 safeRun(function() { if (typeof window.setupCalendarFeature === 'function') window.setupCalendarFeature(); });
                 safeRun(function() { if (typeof window.setupHealthFeature === 'function') window.setupHealthFeature(); });
 
-                // 4. 暂停、投票、问卷、表情包匹配、拍一拍、置顶消息
+                // 4. 暂停、抽屉式投票/问卷、完整设置面板、表情包匹配、拍一拍、置顶消息
                 safeRun(initExtraPanelBtns);
-                safeRun(injectSettingsUi);
+                safeRun(injectFullSettingsUi);
                 safeRun(initSafeStickerMatch);
                 safeRun(initSafePat);
                 safeRun(function() {
