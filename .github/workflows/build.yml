@@ -42,6 +42,15 @@ jobs:
             img { pointer-events: none !important; }
             img.message-avatar { pointer-events: auto !important; }
 
+            /* 修复 user 送出亲属卡重复渲染两张卡片的问题 */
+            .message-bubble-row .wl-invite + .wl-invite { display: none !important; }
+
+            /* 确保日历与健康弹窗在旧版底包上正常显示在最顶层 */
+            #cal-modal.visible, #health-modal.visible {
+              display: flex !important;
+              z-index: 9995 !important;
+            }
+
             /* Oh!匿 独立全屏容器（与底栏社区完全隔离） */
             #ohni-standalone-screen {
               position: fixed !important; inset: 0 !important; width: 100% !important; height: 100% !important;
@@ -285,12 +294,11 @@ jobs:
                 });
               }
 
-              // 实时感知提示词生成器（置顶、拍一拍、健康、日历、亲属卡、投票、问卷）
+              // 实时感知提示词生成器：全部改用 @@指令|参数@@（无方括号、无冒号，彻底避免被旧版拆成 [unknown的消息：]）
               function buildRealtimeAwarenessNote() {
                 if (typeof currentChatType === 'undefined' || currentChatType !== 'private' || typeof db === 'undefined') return '';
                 var chat = (db.characters || []).find(function(c) { return c.id === currentChatId; });
                 if (!chat) return '';
-                var myName = chat.myName || '你';
                 var notes = [];
 
                 // 1. 置顶消息
@@ -301,11 +309,11 @@ jobs:
                   var pinTexts = chat.pinnedMessages.map(function(p) { return (p && p.text) || ''; }).filter(Boolean);
                   if (pinTexts.length) notes.push('【当前聊天置顶消息】：' + pinTexts.join('；'));
                 }
-                notes.push('【置顶指令】：若要置顶重要约定或消息，必须单独发一条消息，内容严格为：[[ACT:PIN|要置顶的文字内容]]');
+                notes.push('【置顶指令】：若要置顶重要约定或消息，必须单独发一条消息，格式严格为 @@PIN|要置顶的文字内容@@（禁止使用方括号或冒号）');
 
                 // 2. 拍一拍
                 if (chat.patEnabled) {
-                  notes.push('【拍一拍指令】：若要拍一拍对方，必须单独发一条消息，内容严格为：[[ACT:PAT|' + myName + ']]（不要用旧的 [拍了拍] 格式）');
+                  notes.push('【拍一拍指令】：若要拍一拍对方，必须单独发一条消息，格式严格为 @@PAT@@（禁止使用 [拍了拍] 方括号格式）');
                 }
 
                 // 3. 健康模块
@@ -313,7 +321,7 @@ jobs:
                   var ht = window.healthPromptText(chat);
                   if (ht) {
                     notes.push(ht);
-                    notes.push('【健康记录指令】：若对方说经期开始/结束或已吃药，单独发一条消息记录：[[ACT:HEALTH|经期开始|YYYY-MM-DD]] 或 [[ACT:HEALTH|经期结束|YYYY-MM-DD]] 或 [[ACT:HEALTH|吃药|药名]]');
+                    notes.push('【健康记录指令】：若对方说经期开始/结束或已吃药，单独发一条消息记录：@@HEALTH|经期开始|YYYY-MM-DD@@ 或 @@HEALTH|经期结束|YYYY-MM-DD@@ 或 @@HEALTH|吃药|药名@@');
                   }
                 }
 
@@ -322,29 +330,29 @@ jobs:
                   var ct = window.calendarPromptText(chat);
                   if (ct) notes.push(ct);
                 }
-                notes.push('【日历指令】：若要添加共享日历日程，必须单独发一条消息，内容严格为：[[ACT:CAL|YYYY-MM-DD|日程标题]]');
+                notes.push('【日历指令】：若要添加共享日历日程，必须单独发一条消息，格式严格为 @@CAL|YYYY-MM-DD|日程标题@@');
 
                 // 5. 亲属卡
                 var famCards = (db.wallet && Array.isArray(db.wallet.cards)) ? db.wallet.cards.filter(function(c) { return c.type === 'family' && c.charId === chat.id && !c.frozen; }) : [];
                 if (famCards.length > 0) {
                   notes.push('【亲属卡状态】：你已给对方开通亲属卡，每月额度 ' + (famCards[0].monthlyLimit || 0) + ' 元。');
                 }
-                notes.push('【亲属卡指令】：若要给对方开通亲属卡，必须单独发一条消息，内容严格为：[[ACT:FC|额度数字]]');
+                notes.push('【亲属卡指令】：若要给对方开通亲属卡，必须单独发一条消息，格式严格为 @@FC|额度数字@@');
 
                 // 6. 投票与问卷互动指令
                 var hasOpenVote = (chat.history || []).some(function(m) { return m && m.vote; });
                 var hasOpenQn = (chat.history || []).some(function(m) { return m && m.qn && !m.qn.revealed; });
                 if (hasOpenVote) {
-                  notes.push('【投票指令】：参与投票请单独发一条消息：[[ACT:VOTE_CHOOSE|选项名]]；新增选项请发：[[ACT:VOTE_ADD|新选项名]]');
+                  notes.push('【投票指令】：参与投票请单独发一条消息：@@VOTE_CHOOSE|选项名@@；新增选项请发：@@VOTE_ADD|新选项名@@');
                 }
                 if (hasOpenQn) {
-                  notes.push('【问卷指令】：回答对方问卷请单独发一条消息：[[ACT:QN_ANS|第1题答案|第2题答案|...]]');
+                  notes.push('【问卷指令】：回答对方问卷请单独发一条消息：@@QN_ANS|第1题答案|第2题答案@@');
                 }
 
                 return notes.join('\n');
               }
 
-              // 终极请求体注入：直接拦截 JSON.stringify（无视 CapacitorHttp 原生层绕过 fetch 的问题）
+              // 底层请求体注入：拦截 JSON.stringify（兼容 CapacitorHttp: true 本地反代）
               if (!window.__stringifyHooked) {
                 var origStringify = JSON.stringify;
                 var inHook = false;
@@ -355,7 +363,7 @@ jobs:
                       var extraNote = buildRealtimeAwarenessNote();
                       if (extraNote) {
                         var alreadyHas = val.messages.some(function(m) {
-                          return m && typeof m.content === 'string' && m.content.indexOf('[[ACT:PIN') >= 0;
+                          return m && typeof m.content === 'string' && m.content.indexOf('@@PIN|') >= 0;
                         });
                         if (!alreadyHas) {
                           var cloned = Object.assign({}, val, { messages: val.messages.slice() });
@@ -578,7 +586,7 @@ jobs:
                 '</div>';
               }
 
-              // 兜底渲染顶部置顶条（即使 pin_message.js 未及时挂载也能立刻在聊天顶部显示）
+              // 兜底渲染顶部置顶条
               function renderFallbackPinBar(chat) {
                 if (typeof window.pinRender === 'function') {
                   try { window.pinRender(); } catch (e) {}
@@ -601,7 +609,7 @@ jobs:
                 applyAutoDayNightThemes();
               }
 
-              // 单条消息前置转换器：在渲染前就把 AI 指令变成目标数据与系统小字
+              // 单条消息前置转换器：同时支持 @@指令|参数@@ 与残余格式
               function transformSingleMessage(msg, chat) {
                 if (!msg || !chat || typeof msg.content !== 'string') return false;
                 if (msg.role !== 'assistant' || msg.__actConverted) return false;
@@ -610,8 +618,17 @@ jobs:
                 var charName = chat.remarkName || chat.realName || chat.name || 'TA';
                 var mySuffix = chat.patMySuffix || '';
 
-                // 1. 拍一拍（兼容 [[ACT:PAT|...]]、[1拍了拍1]、[1拍了拍我]）
-                var patMatch = inner.match(/^\[\[ACT:PAT\|?([^\]]*)\]\]$/) || inner.match(/^\[([^\[\]]+?)拍了拍([^\[\]]+?)\]$/);
+                // 过滤上一版双括号被拆碎的残余气泡（[unknown的消息：] 和孤立的 ]）
+                if (raw === '[unknown的消息：]' || inner === ']') {
+                  msg.__actConverted = true;
+                  msg.role = 'system';
+                  msg.content = '[system: ignored_fragment]';
+                  msg.parts = [];
+                  return true;
+                }
+
+                // 1. 拍一拍（兼容 @@PAT@@ / @@PAT|...@@ / [1拍了拍1] / [1拍了拍我]）
+                var patMatch = inner.match(/^@@PAT(?:\|([^@]*))?@@$/i) || inner.match(/^\[([^\[\]]+?)拍了拍([^\[\]]+?)\]$/);
                 if (patMatch) {
                   msg.__actConverted = true;
                   msg.role = 'system';
@@ -620,8 +637,8 @@ jobs:
                   return true;
                 }
 
-                // 2. 置顶消息：[[ACT:PIN|内容]]
-                var pinMatch = inner.match(/^\[\[ACT:PIN\|([^\]]+)\]\]$/);
+                // 2. 置顶消息：@@PIN|内容@@ 或 PIN|内容
+                var pinMatch = inner.match(/^@@PIN\|([^@]+)@@$/i) || inner.match(/^PIN\|(.+)$/i);
                 if (pinMatch) {
                   msg.__actConverted = true;
                   var pinText = pinMatch[1].trim();
@@ -644,8 +661,8 @@ jobs:
                   return true;
                 }
 
-                // 3. 共享日历：[[ACT:CAL|YYYY-MM-DD|日程标题]] 或 2026-12-06|标题
-                var calMatch = inner.match(/^\[\[ACT:CAL\|([^|\]]+)\|([^\]]+)\]\]$/) || inner.match(/^(\d{4}-\d{2}-\d{2})\|(.+)$/);
+                // 3. 共享日历：@@CAL|YYYY-MM-DD|日程标题@@ 或 CAL|YYYY-MM-DD|标题
+                var calMatch = inner.match(/^@@CAL\|([^|@]+)\|([^@]+)@@$/i) || inner.match(/^(?:CAL\|)?(\d{4}-\d{2}-\d{2})\|(.+)$/i);
                 if (calMatch) {
                   msg.__actConverted = true;
                   var evDate = calMatch[1].trim();
@@ -658,8 +675,8 @@ jobs:
                   return true;
                 }
 
-                // 4. 健康记录：[[ACT:HEALTH|类型|参数]]
-                var hlMatch = inner.match(/^\[\[ACT:HEALTH\|([^\]]+)\]\]$/);
+                // 4. 健康记录：@@HEALTH|类型|参数@@ 或 HEALTH|类型|参数
+                var hlMatch = inner.match(/^@@HEALTH\|([^@]+)@@$/i) || inner.match(/^HEALTH\|(.+)$/i);
                 if (hlMatch) {
                   msg.__actConverted = true;
                   if (typeof window.healthApplyAiCommands === 'function') {
@@ -671,8 +688,8 @@ jobs:
                   return true;
                 }
 
-                // 5. 亲属卡：[[ACT:FC|额度]]
-                var fcMatch = inner.match(/^\[\[ACT:FC\|(\d+(?:\.\d+)?)\]\]$/);
+                // 5. 亲属卡：@@FC|额度@@ 或 FC|额度
+                var fcMatch = inner.match(/^@@FC\|(\d+(?:\.\d+)?)@@$/i) || inner.match(/^FC\|(\d+(?:\.\d+)?)$/i);
                 if (fcMatch) {
                   msg.__actConverted = true;
                   var limitVal = parseFloat(fcMatch[1]) || 1000;
@@ -699,8 +716,8 @@ jobs:
                   return true;
                 }
 
-                // 6. 投票选择：[[ACT:VOTE_CHOOSE|选项名]]
-                var vmChoose = inner.match(/^\[\[ACT:VOTE_CHOOSE\|([^\]]+)\]\]$/);
+                // 6. 投票选择：@@VOTE_CHOOSE|选项名@@
+                var vmChoose = inner.match(/^@@VOTE_CHOOSE\|([^@]+)@@$/i);
                 if (vmChoose) {
                   msg.__actConverted = true;
                   var choiceText = vmChoose[1].trim();
@@ -718,8 +735,8 @@ jobs:
                   }
                 }
 
-                // 7. 投票新增选项：[[ACT:VOTE_ADD|新选项名]]
-                var vmAdd = inner.match(/^\[\[ACT:VOTE_ADD\|([^\]]+)\]\]$/);
+                // 7. 投票新增选项：@@VOTE_ADD|新选项名@@
+                var vmAdd = inner.match(/^@@VOTE_ADD\|([^@]+)@@$/i);
                 if (vmAdd) {
                   msg.__actConverted = true;
                   var newOptText = vmAdd[1].trim();
@@ -733,8 +750,8 @@ jobs:
                   }
                 }
 
-                // 8. 回答问卷：[[ACT:QN_ANS|答案1|答案2]]
-                var qmAns = inner.match(/^\[\[ACT:QN_ANS\|([^\]]+)\]\]$/);
+                // 8. 回答问卷：@@QN_ANS|答案1|答案2@@
+                var qmAns = inner.match(/^@@QN_ANS\|([^@]+)@@$/i);
                 if (qmAns) {
                   msg.__actConverted = true;
                   var ansList = qmAns[1].split(/[|｜]/).map(function(s) { return s.trim(); });
@@ -789,6 +806,11 @@ jobs:
                     var el = origCreate.apply(this, arguments);
                     try {
                       if (el && message) {
+                        // 清理 user 送出亲属卡时 wallet.js 重复 append 的第二张卡片
+                        var dupCards = el.querySelectorAll('.wl-invite');
+                        if (dupCards.length > 1) {
+                          for (var k = 1; k < dupCards.length; k++) dupCards[k].remove();
+                        }
                         var bubble = el.querySelector('.message-bubble, .bubble, .message-content');
                         var chat2 = (typeof db !== 'undefined' && db.characters) ? db.characters.find(function(c) { return c.id === currentChatId; }) : null;
                         if (bubble && chat2) {
@@ -815,7 +837,7 @@ jobs:
               function processAiInteractiveReplies(chat) {
                 if (!chat || !Array.isArray(chat.history)) return;
                 var changed = false;
-                chat.history.slice(-20).forEach(function(msg) {
+                chat.history.slice(-25).forEach(function(msg) {
                   if (transformSingleMessage(msg, chat)) changed = true;
                 });
                 if (changed) {
@@ -836,6 +858,12 @@ jobs:
                 processAiInteractiveReplies(chat);
 
                 document.querySelectorAll('#message-area .message-wrapper').forEach(function(wrapper) {
+                  // 去重 user 送出亲属卡
+                  var dupCards = wrapper.querySelectorAll('.wl-invite');
+                  if (dupCards.length > 1) {
+                    for (var k = 1; k < dupCards.length; k++) dupCards[k].remove();
+                  }
+
                   var msgId = wrapper.dataset.id;
                   if (!msgId) return;
                   var msg = chat.history.find(function(m) { return m.id === msgId; });
@@ -1228,9 +1256,12 @@ jobs:
                 if (onMount) onMount(ov, close);
               }
 
-              // 展开面板改造
+              // 展开面板改造（每次点击 + 号自动补齐并重绑日历、健康、暂停、投票、问卷）
               function initExtraPanelBtns() {
                 initCardInteractions();
+                if (typeof window.setupCalendarFeature === 'function') { try { window.setupCalendarFeature(); } catch (e) {} }
+                if (typeof window.setupHealthFeature === 'function') { try { window.setupHealthFeature(); } catch (e) {} }
+
                 var grid = document.querySelector('#chat-expansion-panel .expansion-grid');
                 if (!grid) return;
 
@@ -1665,7 +1696,6 @@ jobs:
                         if (Math.hypot(t0.clientX - startX, t0.clientY - startY) > 12) clearTimeout(pressTimer);
                         return;
                       }
-                      // 关键：阻断主屏横向翻页轮播拦截触摸事件
                       e.preventDefault();
                       e.stopPropagation();
                       e.stopImmediatePropagation();
@@ -1776,12 +1806,17 @@ jobs:
                   }
                 });
 
-                // 3. 日历与健康
-                safeRun(function() { if (typeof window.setupCalendarFeature === 'function') window.setupCalendarFeature(); });
-                safeRun(function() { if (typeof window.setupHealthFeature === 'function') window.setupHealthFeature(); });
-
-                // 4. 展开面板、设置页、表情包匹配、拍一拍、任意消息置顶
+                // 3. 日历与健康 + 监听聊天扩展面板重置时自动补齐按钮
                 safeRun(initExtraPanelBtns);
+                var expPanel = document.getElementById('chat-expansion-panel');
+                if (expPanel && !expPanel.dataset.extObs) {
+                  expPanel.dataset.extObs = '1';
+                  new MutationObserver(function() {
+                    setTimeout(initExtraPanelBtns, 20);
+                  }).observe(expPanel, { childList: true, subtree: true });
+                }
+
+                // 4. 设置页、表情包匹配、拍一拍、任意消息置顶
                 safeRun(injectFullSettingsUi);
                 safeRun(initSafeStickerMatch);
                 safeRun(initSafePat);
