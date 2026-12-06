@@ -10,7 +10,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Extract Archive and inject instant-boot blocker
+      - name: Extract Archive and inject OhNi + instant-boot patch
         run: |
           brew install unar
           mkdir -p temp_extract www
@@ -25,6 +25,9 @@ jobs:
           sed -i '' 's|cdn.jsdelivr.net|fastly.jsdelivr.net|g' www/index.html
           sed -i '' 's|<script src="http|<script defer src="http|g' www/index.html
           sed -i '' 's|rel="stylesheet" href="http|rel="preload" as="style" onload="this.rel=\x27stylesheet\x27" href="http|g' www/index.html
+
+          OHNI_JS_PATH=$(cd www && find . -name "ohni.js" | head -n 1 | sed 's|^\./||')
+          OHNI_CSS_PATH=$(cd www && find . -name "ohni.css" | head -n 1 | sed 's|^\./||')
 
           cat << 'EOF' > boot_patch.html
           <script>
@@ -65,7 +68,8 @@ jobs:
           cat boot_patch.html www/index.html > www/index_new.html
           mv www/index_new.html www/index.html
 
-          cat << 'EOF' >> www/index.html
+          cat << EOF >> www/index.html
+          <link rel="stylesheet" href="${OHNI_CSS_PATH}">
           <style>
             html, body {
               background-color: #1a1a1c !important;
@@ -82,13 +86,90 @@ jobs:
             img {
               pointer-events: none !important;
             }
+            #phone-screen.ohni-standalone {
+              position: fixed !important;
+              inset: 0 !important;
+              z-index: 9000 !important;
+              background: var(--bg-color, #f8f9fa) !important;
+              display: none;
+              flex-direction: column;
+            }
+            #phone-screen.ohni-standalone.active {
+              display: flex !important;
+            }
           </style>
+          <script src="${OHNI_JS_PATH}"></script>
           <script>
             document.addEventListener('contextmenu', function(e) {
               if (e.target.tagName !== 'INPUT' && e.target.tagName !== 'TEXTAREA') {
                 e.preventDefault();
               }
             }, { passive: false });
+
+            (function() {
+              function mountOhniApp() {
+                if (!document.getElementById('phone-screen')) {
+                  var scr = document.createElement('div');
+                  scr.id = 'phone-screen';
+                  scr.className = 'screen ohni-standalone';
+                  scr.innerHTML = '<div id="ohni-root" class="ohni-root"></div>';
+                  document.body.appendChild(scr);
+                }
+                if (typeof window.setupOhniModule === 'function') {
+                  window.setupOhniModule();
+                }
+
+                var grids = document.querySelectorAll('.app-grid, .home-apps, .desktop-grid');
+                var targetGrid = grids.length ? grids[0] : null;
+                if (!targetGrid) {
+                  var sample = Array.from(document.querySelectorAll('div, span')).find(function(el) {
+                    return el.textContent.trim() === '世界书' || el.textContent.trim() === '小组件';
+                  });
+                  if (sample && sample.parentElement && sample.parentElement.parentElement) {
+                    targetGrid = sample.parentElement.parentElement;
+                  }
+                }
+                if (targetGrid && !document.getElementById('desktop-ohni-app')) {
+                  var refItem = targetGrid.firstElementChild;
+                  var appItem = refItem ? refItem.cloneNode(true) : document.createElement('div');
+                  appItem.id = 'desktop-ohni-app';
+                  appItem.removeAttribute('data-target');
+                  appItem.removeAttribute('onclick');
+                  var label = Array.from(appItem.querySelectorAll('*')).find(function(el) {
+                    return el.children.length === 0 && el.textContent.trim().length > 0;
+                  });
+                  if (label) label.textContent = '匿名信';
+                  var svg = appItem.querySelector('svg');
+                  if (svg) {
+                    svg.outerHTML = '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" shape-rendering="crispEdges"><rect x="3" y="5" width="18" height="14"/><polyline points="3 7 12 13 21 7"/></svg>';
+                  }
+                  appItem.addEventListener('click', function(e) {
+                    e.stopPropagation();
+                    var scr = document.getElementById('phone-screen');
+                    if (scr) {
+                      scr.classList.add('active');
+                      if (window.OhNi && typeof window.OhNi.splash === 'function') {
+                        window.OhNi.splash();
+                      }
+                    }
+                  });
+                  targetGrid.appendChild(appItem);
+                }
+
+                document.addEventListener('click', function(e) {
+                  var exitBtn = e.target.closest && e.target.closest('#ohni-root [data-act="exit"]');
+                  if (exitBtn) {
+                    var scr = document.getElementById('phone-screen');
+                    if (scr) scr.classList.remove('active');
+                  }
+                }, true);
+              }
+              if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', function() { setTimeout(mountOhniApp, 300); });
+              } else {
+                setTimeout(mountOhniApp, 300);
+              }
+            })();
           </script>
           EOF
 
