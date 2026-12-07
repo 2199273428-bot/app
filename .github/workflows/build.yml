@@ -428,17 +428,57 @@ jobs:
             body.dark-mode .wx-card-foot,
             body.dark .wx-card-foot { background: #262628; border-top-color: rgba(255,255,255,0.08); color: #9a9ea4; }
 
-            /* 表情包智能匹配候选条 */
-            #ext-sticker-suggest-bar { display: none; align-items: center; gap: 10px; padding: 8px 12px 7px; background: rgba(255,255,255,0.97); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-top: 1px solid rgba(0,0,0,0.06); overflow-x: auto; -webkit-overflow-scrolling: touch; z-index: 9990; box-sizing: border-box; width: 100%; }
+            /* 微信文件卡片（日间白底 / 夜间黑底自动切换） */
+            .wx-file-card { width: 232px; border-radius: 10px; overflow: hidden; background: #ffffff; box-shadow: 0 1px 4px rgba(0,0,0,0.08), 0 0 0 1px rgba(0,0,0,0.06); color: #191919; text-align: left; cursor: pointer; }
+            .wx-file-body { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 12px 13px 10px; background: #ffffff; }
+            .wx-file-info { flex: 1; min-width: 0; }
+            .wx-file-name { font-size: 14px; font-weight: 500; line-height: 1.38; color: #191919; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; word-break: break-all; }
+            .wx-file-size { font-size: 11px; color: #8c8c8c; margin-top: 5px; }
+            .wx-file-badge { flex: none; width: 40px; height: 46px; border-radius: 6px; background: #4a89dc; color: #fff; font-size: 10px; font-weight: 700; display: flex; align-items: center; justify-content: center; letter-spacing: 0.4px; }
+            .wx-file-badge.pdf { background: #e05252; }
+            .wx-file-badge.doc { background: #3b7ddd; }
+            .wx-file-badge.xls { background: #2ea463; }
+            .wx-file-badge.zip { background: #d9822b; }
+            .wx-file-badge.txt { background: #6c757d; }
+            .wx-file-foot { padding: 5px 13px 6px; background: #ffffff; border-top: 1px solid rgba(0,0,0,0.06); font-size: 11px; color: #8c8c8c; }
+
+            html[data-ui="dark"] .wx-file-card,
+            html[data-theme="dark"] .wx-file-card,
+            body.dark-mode .wx-file-card,
+            body.dark .wx-file-card { background: #262628; box-shadow: 0 2px 10px rgba(0,0,0,0.32), 0 0 0 1px rgba(255,255,255,0.07); color: #f2f2f5; }
+            html[data-ui="dark"] .wx-file-body,
+            html[data-theme="dark"] .wx-file-body,
+            body.dark-mode .wx-file-body,
+            body.dark .wx-file-body { background: #262628; }
+            html[data-ui="dark"] .wx-file-name,
+            html[data-theme="dark"] .wx-file-name,
+            body.dark-mode .wx-file-name,
+            body.dark .wx-file-name { color: #f2f2f5; }
+            html[data-ui="dark"] .wx-file-foot,
+            html[data-theme="dark"] .wx-file-foot,
+            body.dark-mode .wx-file-foot,
+            body.dark .wx-file-foot { background: #262628; border-top-color: rgba(255,255,255,0.08); color: #9a9ea4; }
+
+            /* 表情包智能匹配候选条（固定悬浮在输入栏正上方，避免父容器 overflow 裁切） */
+            #ext-sticker-suggest-bar { position: fixed; left: 8px; right: 8px; bottom: 64px; display: none; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 14px; background: rgba(255,255,255,0.97); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); box-shadow: 0 4px 18px rgba(0,0,0,0.12), 0 0 0 1px rgba(0,0,0,0.06); overflow-x: auto; -webkit-overflow-scrolling: touch; z-index: 99985; box-sizing: border-box; }
             #ext-sticker-suggest-bar::-webkit-scrollbar { display: none; }
             html[data-ui="dark"] #ext-sticker-suggest-bar,
             html[data-theme="dark"] #ext-sticker-suggest-bar,
             body.dark-mode #ext-sticker-suggest-bar,
-            body.dark #ext-sticker-suggest-bar { background: rgba(34,34,38,0.97); border-top-color: rgba(255,255,255,0.08); }
+            body.dark #ext-sticker-suggest-bar { background: rgba(38,38,42,0.97); box-shadow: 0 4px 18px rgba(0,0,0,0.36), 0 0 0 1px rgba(255,255,255,0.09); }
             #ext-sticker-suggest-bar.visible { display: flex !important; }
-            .ext-stk-chip { flex: none; width: 60px; display: flex; flex-direction: column; align-items: center; gap: 4px; cursor: pointer; }
-            .ext-stk-chip img { width: 48px; height: 48px; border-radius: 8px; object-fit: cover; background: #f1f3f4; pointer-events: auto !important; }
-            .ext-stk-chip span { width: 100%; font-size: 10px; color: #7a8286; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+            .ext-stk-chip { flex: none; width: 62px; display: flex; flex-direction: column; align-items: center; gap: 4px; cursor: pointer; }
+            .ext-stk-chip img { width: 52px; height: 52px; border-radius: 8px; object-fit: cover; background: #f1f3f4; pointer-events: auto !important; }
+            .ext-stk-chip span { width: 100%; font-size: 11px; line-height: 1.2; color: #666c70; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+            /* 环境与天气增强内联输入框与定位按钮 */
+            .ext-wx-subbox { padding: 6px 16px 13px; background: rgba(0,0,0,0.015); }
+            .ext-wx-sublbl { font-size: 12px; color: #6d777a; margin-bottom: 7px; }
+            .ext-wx-inp-row { display: flex; align-items: center; gap: 8px; }
+            .ext-wx-inp { flex: 1; min-width: 0; height: 38px; box-sizing: border-box; border: 1px solid #e4e6e8; border-radius: 10px; background: #fff; padding: 0 12px; font-size: 13px; color: #222; outline: none; }
+            .ext-wx-loc-btn { flex: none; height: 38px; padding: 0 13px; border: 0; border-radius: 10px; background: #f1f3f5; color: #2a3032; font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+            .ext-wx-prov-opt { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; border-radius: 11px; font-size: 14px; color: #222; cursor: pointer; margin-bottom: 4px; }
+            .ext-wx-prov-opt.active { background: #f3f4f6; font-weight: 600; }
 
             /* 月历选择器面板 */
             .ext-cal-head { display: flex; align-items: center; justify-content: space-between; padding: 6px 2px 12px; }
@@ -608,15 +648,62 @@ jobs:
                 };
               }
 
-              // 天气查询与缓存（Open-Meteo 免费免 Key）
+              // 多服务商天气查询（Open-Meteo / wttr.in / 和风天气 / 心知天气）
+              var WEATHER_PROVIDERS = [
+                'Open-Meteo (免费免Key推荐)',
+                'wttr.in (免费免Key)',
+                '和风天气',
+                '心知天气'
+              ];
               var WMO_MAP = {
                 0: '晴', 1: '大部晴朗', 2: '多云', 3: '阴',
                 45: '雾', 48: '冻雾', 51: '毛毛雨', 53: '小雨', 55: '中雨',
                 61: '小雨', 63: '中雨', 65: '大雨', 71: '小雪', 73: '中雪', 75: '大雪',
                 80: '阵雨', 81: '中阵雨', 82: '强阵雨', 95: '雷阵雨', 96: '雷雨冰雹'
               };
-              function fetchCityWeatherText(city) {
+              function fetchCityWeatherText(city, chat) {
                 if (!city) return Promise.resolve('');
+                var provider = (chat && chat.weatherProvider) || WEATHER_PROVIDERS[0];
+                var apiKey = (chat && chat.weatherApiKey) || '';
+
+                if (provider.indexOf('wttr') >= 0) {
+                  return fetch('https://wttr.in/' + encodeURIComponent(city) + '?format=j1&lang=zh')
+                    .then(function(r) { return r.json(); })
+                    .then(function(d) {
+                      var cc = d && d.current_condition && d.current_condition[0];
+                      if (!cc) return '';
+                      var desc = (cc.lang_zh && cc.lang_zh[0] && cc.lang_zh[0].value) || (cc.weatherDesc && cc.weatherDesc[0] && cc.weatherDesc[0].value) || '多云';
+                      return city + '当前天气：' + desc + '，气温 ' + cc.temp_C + '°C';
+                    })
+                    .catch(function() { return ''; });
+                }
+                if (provider.indexOf('心知') >= 0 && apiKey) {
+                  return fetch('https://api.seniverse.com/v3/weather/now.json?key=' + encodeURIComponent(apiKey) + '&location=' + encodeURIComponent(city) + '&language=zh-Hans&unit=c')
+                    .then(function(r) { return r.json(); })
+                    .then(function(d) {
+                      var now = d && d.results && d.results[0] && d.results[0].now;
+                      if (!now) return '';
+                      return city + '当前天气：' + now.text + '，气温 ' + now.temperature + '°C';
+                    })
+                    .catch(function() { return ''; });
+                }
+                if (provider.indexOf('和风') >= 0 && apiKey) {
+                  return fetch('https://geoapi.qweather.com/v2/city/lookup?location=' + encodeURIComponent(city) + '&key=' + encodeURIComponent(apiKey))
+                    .then(function(r) { return r.json(); })
+                    .then(function(g) {
+                      var loc = g && g.location && g.location[0];
+                      if (!loc) return '';
+                      return fetch('https://devapi.qweather.com/v7/weather/now?location=' + loc.id + '&key=' + encodeURIComponent(apiKey))
+                        .then(function(r2) { return r2.json(); })
+                        .then(function(w) {
+                          if (!w || !w.now) return '';
+                          return city + '当前天气：' + w.now.text + '，气温 ' + w.now.temp + '°C';
+                        });
+                    })
+                    .catch(function() { return ''; });
+                }
+
+                // 默认 Open-Meteo (免费免Key推荐)
                 return fetch('https://geocoding-api.open-meteo.com/v1/search?name=' + encodeURIComponent(city) + '&count=1&language=zh')
                   .then(function(r) { return r.json(); })
                   .then(function(geo) {
@@ -635,15 +722,16 @@ jobs:
                   })
                   .catch(function() { return ''; });
               }
+
               function refreshWeatherCacheForChat(chat) {
                 if (!chat) return;
                 if (chat.charWeatherEnabled && chat.charWeatherCity) {
-                  fetchCityWeatherText(chat.charWeatherCity).then(function(t) {
+                  fetchCityWeatherText(chat.charWeatherCity, chat).then(function(t) {
                     if (t) { chat.charWeatherCache = t; chat.charWeatherAt = Date.now(); if (typeof saveData === 'function') saveData(); }
                   });
                 }
                 if (chat.userWeatherEnabled && chat.userWeatherCity) {
-                  fetchCityWeatherText(chat.userWeatherCity).then(function(t) {
+                  fetchCityWeatherText(chat.userWeatherCity, chat).then(function(t) {
                     if (t) { chat.userWeatherCache = t; chat.userWeatherAt = Date.now(); if (typeof saveData === 'function') saveData(); }
                   });
                 }
@@ -773,7 +861,7 @@ jobs:
                 window.UmuWallet.promptText = wrapped;
               }
 
-              // 2) 实时感知提示词生成器（网名、生日动态年龄、天气感知、表情包智能匹配、定位、名片）
+              // 2) 实时感知提示词生成器（网名、生日动态年龄、天气感知、表情包智能匹配、定位、名片、文件）
               function buildRealtimeAwarenessNote() {
                 var chat = getCurrentPrivateChat();
                 if (!chat) return '';
@@ -828,6 +916,7 @@ jobs:
                 );
                 notes.push('【发送位置指令】：想分享当前位置或地点给对方时，单独发一条：@@LOC|地点名称|详细地址|距你约 XX 千米@@');
                 notes.push('【分享个人名片指令】：想把认识的朋友、同事或新角色推荐给对方加好友时，单独发一条：@@CARD|对方网名|性格与身份简介|开场招呼语@@');
+                notes.push('【发送文件指令】：想发文档、代码、笔记、备忘清单等文件给对方时，单独发一条：@@FILE|文件名.后缀|文件内容@@（例如：@@FILE|周末计划.txt|周六下午去看展，晚上一起吃火锅。@@）');
                 if (typeof window.healthPromptText === 'function') { var ht = window.healthPromptText(chat); if (ht) notes.push(ht); }
                 notes.push('【健康记录指令】：单独发 @@HEALTH|经期开始|YYYY-MM-DD@@ 或 @@HEALTH|经期结束|YYYY-MM-DD@@ 或 @@HEALTH|吃药|药名@@');
                 if (typeof window.calendarPromptText === 'function') { var ct = window.calendarPromptText(chat); if (ct) notes.push(ct); }
@@ -882,7 +971,136 @@ jobs:
                 } catch (e) {}
               }
 
-              // 4) 微信定位卡片 + 极简个人名片 + 投票 + 问卷
+              // 4) 微信定位卡片 + 极简个人名片 + 文件卡片 + 投票 + 问卷
+              function formatFileSize(bytes) {
+                var n = Number(bytes) || 0;
+                if (n < 1024) return n + ' B';
+                if (n < 1024 * 1024) return (n / 1024).toFixed(1) + ' KB';
+                return (n / (1024 * 1024)).toFixed(2) + ' MB';
+              }
+
+              function getFileBadgeInfo(fileName) {
+                var ext = (String(fileName || '').split('.').pop() || 'FILE').toUpperCase().slice(0, 4);
+                var cls = '';
+                if (/^PDF$/.test(ext)) cls = 'pdf';
+                else if (/^DOC/.test(ext)) cls = 'doc';
+                else if (/^(XLS|CSV)/.test(ext)) cls = 'xls';
+                else if (/^(ZIP|RAR|7Z)/.test(ext)) cls = 'zip';
+                else if (/^(TXT|MD|JSON|LOG|JS|HTML|CSS|PY)$/.test(ext)) cls = 'txt';
+                return { ext: ext || 'FILE', cls: cls };
+              }
+
+              function buildFileCardHtml(msg) {
+                var f = msg.fileCard || {};
+                var name = f.name || '未命名文件.txt';
+                var sizeText = f.sizeText || formatFileSize(f.size || (f.content ? f.content.length : 0));
+                var badge = getFileBadgeInfo(name);
+                return '<div class="wx-file-card" data-file-card="1">' +
+                  '<div class="wx-file-body">' +
+                  '<div class="wx-file-info"><div class="wx-file-name">' + escHtml(name) + '</div><div class="wx-file-size">' + escHtml(sizeText) + '</div></div>' +
+                  '<div class="wx-file-badge ' + badge.cls + '">' + escHtml(badge.ext) + '</div>' +
+                  '</div>' +
+                  '<div class="wx-file-foot">手机文件</div>' +
+                  '</div>';
+              }
+
+              function openFilePreviewModal(fileCard) {
+                if (!fileCard) return;
+                var name = fileCard.name || '文件.txt';
+                var sizeText = fileCard.sizeText || formatFileSize(fileCard.size || 0);
+                var textContent = fileCard.content || '';
+                var dataUrl = fileCard.dataUrl || '';
+                var isImage = /^image\//i.test(fileCard.mime || '') && dataUrl;
+
+                var bodyInner = '';
+                if (isImage) {
+                  bodyInner = '<img src="' + escHtml(dataUrl) + '" style="width:100%;max-height:280px;object-fit:contain;border-radius:10px;background:#f2f3f5;">';
+                } else if (textContent) {
+                  bodyInner = '<pre style="margin:0;white-space:pre-wrap;word-break:break-word;font-size:12px;line-height:1.5;background:#f4f5f7;padding:11px;border-radius:12px;max-height:260px;overflow-y:auto;color:#222;user-select:text;-webkit-user-select:text;">' + escHtml(textContent) + '</pre>';
+                } else {
+                  bodyInner = '<div class="ext-cempty" style="padding:18px 0;">该文件为二进制格式（' + escHtml(sizeText) + '），可点击下方保存/打开</div>';
+                }
+
+                var html = '<div class="ext-cmodal-head"><div><h3 style="word-break:break-all;font-size:15px;">' + escHtml(name) + '</h3><div class="ext-cmodal-sub">' + escHtml(sizeText) + '</div></div><button type="button" class="ext-cmodal-close" id="fp-close">×</button></div>' +
+                  '<div class="ext-cmodal-body">' + bodyInner + '</div>' +
+                  '<div class="ext-cmodal-foot"><button type="button" id="fp-dl" class="ext-cbtn wxgreen">保存 / 下载文件</button></div>';
+
+                showCenterModal(html, function(ov, close) {
+                  ov.querySelector('#fp-close').addEventListener('click', close);
+                  ov.querySelector('#fp-dl').addEventListener('click', function() {
+                    var href = dataUrl || ('data:text/plain;charset=utf-8,' + encodeURIComponent(textContent || name));
+                    var a = document.createElement('a');
+                    a.href = href;
+                    a.download = name;
+                    document.body.appendChild(a);
+                    a.click();
+                    a.remove();
+                    if (typeof showToast === 'function') showToast('已触发下载：' + name);
+                  });
+                });
+              }
+
+              function triggerPickDeviceFile() {
+                var chat = getCurrentPrivateChat();
+                if (!chat) return showToast && showToast('发送文件目前只支持私聊');
+                if (typeof showPanel === 'function') showPanel('none');
+
+                var picker = document.getElementById('ext-device-file-input');
+                if (!picker) {
+                  picker = document.createElement('input');
+                  picker.type = 'file';
+                  picker.id = 'ext-device-file-input';
+                  picker.style.cssText = 'position:fixed;left:-9999px;top:-9999px;opacity:0;';
+                  document.body.appendChild(picker);
+                }
+                picker.value = '';
+                picker.onchange = function() {
+                  var file = picker.files && picker.files[0];
+                  if (!file) return;
+                  var curChat = getCurrentPrivateChat();
+                  if (!curChat) return;
+
+                  var isTextLike = /^text\//i.test(file.type) || /\.(txt|md|json|csv|js|ts|jsx|tsx|html|css|xml|yaml|yml|log|py|java|c|cpp|sh|sql|ini|conf)$/i.test(file.name);
+                  var reader = new FileReader();
+                  reader.onload = async function() {
+                    var rawRes = reader.result || '';
+                    var textSnippet = '';
+                    var dataUrl = '';
+                    if (isTextLike && typeof rawRes === 'string') {
+                      textSnippet = rawRes.slice(0, 12000);
+                    } else if (typeof rawRes === 'string') {
+                      dataUrl = rawRes.length <= 2 * 1024 * 1024 ? rawRes : '';
+                    }
+                    var sizeText = formatFileSize(file.size);
+                    var fCard = {
+                      name: file.name,
+                      size: file.size,
+                      sizeText: sizeText,
+                      mime: file.type || '',
+                      content: textSnippet,
+                      dataUrl: dataUrl
+                    };
+                    var promptMsg = '[' + (curChat.myName || '我') + '发送了文件：' + file.name + ' (' + sizeText + ')' + (textSnippet ? ('，文件内容如下：\n' + textSnippet.slice(0, 3500)) : '') + ']';
+                    var msg = {
+                      id: 'msg_' + Date.now(),
+                      role: 'user',
+                      content: promptMsg,
+                      parts: [{ type: 'text', text: promptMsg }],
+                      timestamp: Date.now(),
+                      fileCard: fCard
+                    };
+                    curChat.history.push(msg);
+                    if (typeof addMessageBubble === 'function') addMessageBubble(msg, curChat.id, 'private');
+                    scheduleUpgradeBubbles();
+                    if (typeof saveData === 'function') await saveData();
+                    if (typeof renderChatList === 'function') renderChatList();
+                  };
+                  if (isTextLike) reader.readAsText(file, 'utf-8');
+                  else reader.readAsDataURL(file);
+                };
+                picker.click();
+              }
+
               function buildLocationCardHtml(msg) {
                 var loc = msg.location || {};
                 var rawName = (loc.name || '').trim();
@@ -1092,7 +1310,7 @@ jobs:
                 });
               }
 
-              // 月历日期选择器弹窗（支持左右切月 + 年月选择 + 重置 + 完成）
+              // 月历日期选择器弹窗
               function openBirthdayCalendarModal(initialVal, onConfirm) {
                 var now = new Date();
                 var selY = now.getFullYear(), selM = now.getMonth() + 1, selD = now.getDate();
@@ -1163,17 +1381,25 @@ jobs:
                 renderCal();
               }
 
-              // 表情包智能匹配输入栏候选条（全局挂载，支持 iOS 中文输入法与一键发送）
+              // 表情包智能匹配输入栏候选条（挂在 body，紧贴输入栏正上方，避免任何父容器裁切）
+              function positionSuggestBar(bar, inputEl) {
+                if (!bar || !inputEl) return;
+                var inputBar = inputEl.closest('.chat-input-container, .chat-input-wrapper, .chat-input-bar, .input-area') || inputEl.parentElement;
+                if (!inputBar) return;
+                var rect = inputBar.getBoundingClientRect();
+                if (rect.top > 40 && rect.top <= window.innerHeight) {
+                  bar.style.bottom = Math.max(8, Math.round(window.innerHeight - rect.top + 6)) + 'px';
+                }
+              }
+
               function ensureSuggestBarElement() {
                 var inputEl = document.getElementById('message-input');
                 if (!inputEl) return null;
-                var inputBar = inputEl.closest('.chat-input-container, .chat-input-wrapper, .chat-input-bar, .input-area') || inputEl.parentElement;
-                if (!inputBar || !inputBar.parentElement) return null;
                 var bar = document.getElementById('ext-sticker-suggest-bar');
                 if (!bar) {
                   bar = document.createElement('div');
                   bar.id = 'ext-sticker-suggest-bar';
-                  inputBar.insertAdjacentElement('beforebegin', bar);
+                  document.body.appendChild(bar);
                 }
                 return { inputEl: inputEl, bar: bar };
               }
@@ -1207,7 +1433,9 @@ jobs:
                 bar.innerHTML = hits.map(function(s, i) {
                   return '<div class="ext-stk-chip" data-idx="' + i + '"><img src="' + escHtml(s.url) + '"><span>' + escHtml(s.name) + '</span></div>';
                 }).join('');
+                positionSuggestBar(bar, inputEl);
                 bar.classList.add('visible');
+                setTimeout(function() { positionSuggestBar(bar, inputEl); }, 40);
                 bar.querySelectorAll('.ext-stk-chip').forEach(function(chip) {
                   chip.addEventListener('pointerdown', function(e) {
                     e.preventDefault();
@@ -1315,6 +1543,19 @@ jobs:
                   }
                 }
 
+                var fileBracketMatch = inner.match(/^\[?[^\[\]：:]{1,40}?(?:发送了文件|分享了文件)[：:]\s*([^\[\]]+?)\]?$/);
+                if (fileBracketMatch) {
+                  var fp = fileBracketMatch[1].split(/[|｜]/);
+                  var fName = (fp[0] || '文件.txt').trim();
+                  var fBody = fp.slice(1).join('|').trim();
+                  var fSize = new Blob([fBody]).size;
+                  msg.__actConvertedV11 = true;
+                  msg.fileCard = { name: fName, size: fSize, sizeText: formatFileSize(fSize), content: fBody };
+                  msg.content = '[' + charName + '发送了文件：' + fName + ']';
+                  if (msg.parts) msg.parts = [{ type: 'text', text: msg.content }];
+                  return true;
+                }
+
                 var notices = [], cards = [], hasAction = false, fcInvited = false;
                 var cleaned = inner.replace(/[\[【［]\s*FAMILY_(PAUSE|FREEZE|RESUME|UNFREEZE|REMOVE|CANCEL|UNBIND|DEL)\s*(?:[:：|｜]\s*[^\]】］]*)?[\]】］]/gi, function(_, sc) {
                   hasAction = true; sc = String(sc || '').toUpperCase();
@@ -1331,6 +1572,12 @@ jobs:
                   } else if ((type === 'CARD' || type === 'CONTACT') && p) {
                     var cp2 = p.split(/[|｜]/).map(function(s) { return s.trim(); }).filter(Boolean);
                     if (cp2.length >= 1) cards.push({ contactCard: { charId: '', name: cp2[0], avatar: DEFAULT_AVATAR, persona: cp2[1] || '', greeting: cp2[2] || '' }, _customContent: '[' + charName + '分享了个人名片：' + cp2[0] + ']' });
+                  } else if (type === 'FILE' && p) {
+                    var fp2 = p.split(/[|｜]/);
+                    var fn2 = (fp2[0] || '文档.txt').trim();
+                    var fb2 = fp2.slice(1).join('|').trim();
+                    var fs2 = new Blob([fb2]).size;
+                    cards.push({ fileCard: { name: fn2, size: fs2, sizeText: formatFileSize(fs2), content: fb2 }, _customContent: '[' + charName + '发送了文件：' + fn2 + ']' });
                   } else if (type === 'CAL' && p) {
                     var parts = p.split('|'), evDate = (parts[0] || '').trim(), evTitle = (parts.slice(1).join('|') || '').trim();
                     if (evDate && evTitle) { if (!Array.isArray(chat.calendarEvents)) chat.calendarEvents = []; chat.calendarEvents.push({ id: 'cal_' + Date.now() + Math.random().toString(36).slice(2, 5), date: evDate, title: evTitle, note: '', color: '#7aa7e6', yearly: false, by: 'char' }); notices.push(charName + '添加了日程：' + evDate + ' ' + evTitle); }
@@ -1405,6 +1652,9 @@ jobs:
                 } else if (msg.contactCard && !bubble.querySelector('.wx-card-bubble')) {
                   bubble.style.background = 'transparent'; bubble.style.padding = '0'; bubble.style.boxShadow = 'none';
                   bubble.innerHTML = buildContactCardHtml(msg);
+                } else if (msg.fileCard && !bubble.querySelector('.wx-file-card')) {
+                  bubble.style.background = 'transparent'; bubble.style.padding = '0'; bubble.style.boxShadow = 'none';
+                  bubble.innerHTML = buildFileCardHtml(msg);
                 } else if (msg.vote && chat && !bubble.querySelector('.vote-poll')) {
                   bubble.style.background = 'transparent'; bubble.style.padding = '0'; bubble.style.boxShadow = 'none';
                   bubble.innerHTML = buildVoteCardHtml(msg, chat);
@@ -1469,7 +1719,7 @@ jobs:
                 } finally { __upgradingBubbles = false; }
               }
 
-              // 7) 居中弹窗 + 投票 / 问卷 / 头像库
+              // 7) 居中弹窗 + 投票 / 问卷 / 头像库 / 天气服务商选择
               function showCenterModal(innerHtml, onMount) {
                 var old = document.getElementById('ext-cmodal-ov'); if (old) old.remove();
                 var ov = document.createElement('div');
@@ -1479,6 +1729,53 @@ jobs:
                 var close = function() { ov.remove(); };
                 ov.addEventListener('click', function(e) { if (e.target === ov) close(); });
                 if (onMount) onMount(ov, close);
+              }
+
+              function openWeatherProviderModal(chat, onSelected) {
+                var cur = chat.weatherProvider || WEATHER_PROVIDERS[0];
+                var optsHtml = WEATHER_PROVIDERS.map(function(p) {
+                  var active = (cur === p);
+                  return '<div class="ext-wx-prov-opt' + (active ? ' active' : '') + '" data-prov="' + escHtml(p) + '">' +
+                    '<span>' + escHtml(p) + '</span>' +
+                    (active ? '<span style="color:#4a89dc;font-weight:700;">✓</span>' : '') +
+                    '</div>';
+                }).join('');
+                var needKey = (cur.indexOf('和风') >= 0 || cur.indexOf('心知') >= 0);
+                var keyAreaHtml = needKey
+                  ? '<div style="margin-top:8px;"><span class="ext-clbl" style="margin-top:0;">API Key</span><input type="text" id="wx-key-inp" class="ext-cinp" placeholder="输入对应天气服务商 API Key" value="' + escHtml(chat.weatherApiKey || '') + '"></div>'
+                  : '';
+
+                var html = '<div class="ext-cmodal-head"><h3>服务商</h3><button type="button" class="ext-cmodal-close" id="wxp-close">×</button></div>' +
+                  '<div class="ext-cmodal-body">' + optsHtml + keyAreaHtml + '</div>' +
+                  (needKey ? '<div class="ext-cmodal-foot"><button type="button" id="wxp-save" class="ext-cbtn">保存</button></div>' : '');
+
+                showCenterModal(html, function(ov, close) {
+                  ov.querySelector('#wxp-close').addEventListener('click', close);
+                  ov.querySelectorAll('[data-prov]').forEach(function(el) {
+                    el.addEventListener('click', async function() {
+                      var chosen = el.dataset.prov;
+                      chat.weatherProvider = chosen;
+                      if (typeof saveData === 'function') await saveData();
+                      if (onSelected) onSelected(chosen);
+                      if (chosen.indexOf('和风') >= 0 || chosen.indexOf('心知') >= 0) {
+                        openWeatherProviderModal(chat, onSelected);
+                      } else {
+                        refreshWeatherCacheForChat(chat);
+                        close();
+                      }
+                    });
+                  });
+                  var saveBtn = ov.querySelector('#wxp-save');
+                  if (saveBtn) {
+                    saveBtn.addEventListener('click', async function() {
+                      var kInp = ov.querySelector('#wx-key-inp');
+                      chat.weatherApiKey = kInp ? kInp.value.trim() : '';
+                      if (typeof saveData === 'function') await saveData();
+                      refreshWeatherCacheForChat(chat);
+                      close();
+                    });
+                  }
+                });
               }
 
               function openTrueVoteModal() {
@@ -1673,12 +1970,7 @@ jobs:
                 render();
               }
 
-              // 聊天设置页注入：
-              // 1) 角色真名下方：角色网名 + 角色生日（月历选择器）+ 开启动态年龄
-              // 2) 我的昵称下方：我的网名 + 角色可见网名 + 我的生日（月历选择器）+ 开启动态年龄
-              // 3) 专属模型（使用专属模型）卡片下方：环境与天气增强（角色天气/用户天气/独立天气API/服务商）
-              // 4) 功能页「自定义回复条数」下方：开启表情包智能匹配
-              // 5) 人设预设下方：头像库
+              // 聊天设置页注入
               function injectChatSettingsEnhancements() {
                 var root = document.getElementById('chat-settings-screen') || document.getElementById('chat-settings-form');
                 if (!root) return;
@@ -1738,7 +2030,7 @@ jobs:
                   return row;
                 }
 
-                // 1) 在「角色真名」下方插入：角色网名、角色生日（日历选时间）、开启动态年龄
+                // 1) 角色真名下方
                 if (!document.getElementById('ext-char-profile-rows')) {
                   var charNameLeaf = Array.from(root.querySelectorAll('div, label, span')).find(function(el) {
                     return el.children.length === 0 && el.textContent && el.textContent.trim() === '角色真名';
@@ -1763,7 +2055,7 @@ jobs:
                   }
                 }
 
-                // 2) 在「我的昵称」下方插入：我的网名、角色可见网名、我的生日、开启动态年龄
+                // 2) 我的昵称下方
                 if (!document.getElementById('ext-user-profile-rows')) {
                   var myNickLeaf = Array.from(root.querySelectorAll('div, label, span')).find(function(el) {
                     var t = el.textContent ? el.textContent.trim() : '';
@@ -1793,7 +2085,7 @@ jobs:
                   }
                 }
 
-                // 3) 在专属页「使用专属模型」卡片下方插入「环境与天气增强」
+                // 3) 专属页「使用专属模型」卡片下方：环境与天气增强（内联展开城市输入框、定位按钮、服务商弹窗）
                 if (!document.getElementById('ext-weather-enhance-card')) {
                   var apiLeaf = Array.from(root.querySelectorAll('div, label, span')).find(function(el) {
                     var t = el.textContent ? el.textContent.trim() : '';
@@ -1812,61 +2104,113 @@ jobs:
                       '<div style="font-size:11px;color:#8c9398;margin-top:2px;">让角色感知所在地区的天气变化</div>';
                     wxCard.appendChild(wxHead);
 
-                    var rCharWx = makeSwitchRow('ext-w-char-row', '开启角色所在地天气', chat.charWeatherCity ? ('当前城市：' + chat.charWeatherCity) : '开启后设置角色所在城市', !!chat.charWeatherEnabled, false, async function(on) {
-                      chat.charWeatherEnabled = on;
-                      if (on) {
-                        var city = prompt('请输入角色所在城市（如：北京、上海、东京）', chat.charWeatherCity || '');
-                        if (city && city.trim()) {
-                          chat.charWeatherCity = city.trim();
-                          rCharWx.querySelector('div div:last-child').textContent = '当前城市：' + chat.charWeatherCity;
-                          refreshWeatherCacheForChat(chat);
-                        }
-                      }
+                    // 角色所在地天气 + 内联城市输入框
+                    var charCityBox = document.createElement('div');
+                    charCityBox.className = 'ext-wx-subbox';
+                    charCityBox.style.display = chat.charWeatherEnabled ? 'block' : 'none';
+                    charCityBox.innerHTML = '<div class="ext-wx-sublbl">角色所在城市 / 地区</div>' +
+                      '<div class="ext-wx-inp-row"><input type="text" class="ext-wx-inp" id="ext-char-city-inp" placeholder="例如：上海、北京、东京" value="' + escHtml(chat.charWeatherCity || '') + '"></div>';
+                    var charCityInp = charCityBox.querySelector('#ext-char-city-inp');
+                    charCityInp.addEventListener('change', async function() {
+                      chat.charWeatherCity = charCityInp.value.trim();
                       if (typeof saveData === 'function') await saveData();
+                      if (chat.charWeatherCity) refreshWeatherCacheForChat(chat);
+                    });
+
+                    var rCharWx = makeSwitchRow('ext-w-char-row', '开启角色所在地天气', '', !!chat.charWeatherEnabled, true, async function(on) {
+                      chat.charWeatherEnabled = on;
+                      charCityBox.style.display = on ? 'block' : 'none';
+                      if (typeof saveData === 'function') await saveData();
+                      if (on && chat.charWeatherCity) refreshWeatherCacheForChat(chat);
                     });
                     rCharWx.style.borderTop = '0';
                     wxCard.appendChild(rCharWx);
+                    wxCard.appendChild(charCityBox);
 
-                    var rUserWx = makeSwitchRow('ext-w-user-row', '开启用户所在地天气', chat.userWeatherCity ? ('当前城市：' + chat.userWeatherCity) : '开启后设置你的所在城市', !!chat.userWeatherEnabled, false, async function(on) {
-                      chat.userWeatherEnabled = on;
-                      if (on) {
-                        var city2 = prompt('请输入你的所在城市（如：成都、广州、伦敦）', chat.userWeatherCity || '');
-                        if (city2 && city2.trim()) {
-                          chat.userWeatherCity = city2.trim();
-                          rUserWx.querySelector('div div:last-child').textContent = '当前城市：' + chat.userWeatherCity;
-                          refreshWeatherCacheForChat(chat);
-                        }
-                      }
+                    // 用户所在地天气 + 内联城市输入框 + 📍定位按钮
+                    var userCityBox = document.createElement('div');
+                    userCityBox.className = 'ext-wx-subbox';
+                    userCityBox.style.display = chat.userWeatherEnabled ? 'block' : 'none';
+                    userCityBox.innerHTML = '<div class="ext-wx-sublbl">用户所在城市 / 地区</div>' +
+                      '<div class="ext-wx-inp-row">' +
+                      '<input type="text" class="ext-wx-inp" id="ext-user-city-inp" placeholder="例如：上海、北京" value="' + escHtml(chat.userWeatherCity || '') + '">' +
+                      '<button type="button" class="ext-wx-loc-btn" id="ext-user-loc-btn"><span style="color:#e05252;">📍</span><span>定位</span></button>' +
+                      '</div>';
+                    var userCityInp = userCityBox.querySelector('#ext-user-city-inp');
+                    userCityInp.addEventListener('change', async function() {
+                      chat.userWeatherCity = userCityInp.value.trim();
                       if (typeof saveData === 'function') await saveData();
+                      if (chat.userWeatherCity) refreshWeatherCacheForChat(chat);
+                    });
+                    var userLocBtn = userCityBox.querySelector('#ext-user-loc-btn');
+                    userLocBtn.addEventListener('click', function(e) {
+                      e.preventDefault(); e.stopPropagation();
+                      if (!navigator.geolocation) return showToast && showToast('当前设备不支持定位');
+                      userLocBtn.lastElementChild.textContent = '定位中...';
+                      navigator.geolocation.getCurrentPosition(function(pos) {
+                        var lat = pos.coords.latitude, lon = pos.coords.longitude;
+                        fetch('https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=' + lat + '&longitude=' + lon + '&localityLanguage=zh')
+                          .then(function(r) { return r.json(); })
+                          .then(async function(g) {
+                            var city = (g && (g.city || g.locality || g.principalSubdivision)) || '';
+                            city = city.replace(/市$/, '');
+                            if (city) {
+                              userCityInp.value = city;
+                              chat.userWeatherCity = city;
+                              if (typeof saveData === 'function') await saveData();
+                              refreshWeatherCacheForChat(chat);
+                              if (typeof showToast === 'function') showToast('已定位：' + city);
+                            } else if (typeof showToast === 'function') {
+                              showToast('未能识别城市名称，请手动输入');
+                            }
+                          })
+                          .catch(function() { if (typeof showToast === 'function') showToast('定位解析失败，请手动输入'); })
+                          .finally(function() { userLocBtn.lastElementChild.textContent = '定位'; });
+                      }, function() {
+                        userLocBtn.lastElementChild.textContent = '定位';
+                        if (typeof showToast === 'function') showToast('定位权限未开启或获取失败');
+                      }, { timeout: 8000 });
+                    });
+
+                    var rUserWx = makeSwitchRow('ext-w-user-row', '开启用户所在地天气', '', !!chat.userWeatherEnabled, true, async function(on) {
+                      chat.userWeatherEnabled = on;
+                      userCityBox.style.display = on ? 'block' : 'none';
+                      if (typeof saveData === 'function') await saveData();
+                      if (on && chat.userWeatherCity) refreshWeatherCacheForChat(chat);
                     });
                     wxCard.appendChild(rUserWx);
+                    wxCard.appendChild(userCityBox);
 
-                    wxCard.appendChild(makeSwitchRow('ext-w-indep-row', '使用独立天气 API', '不占用主模型额度自动获取实时气象', chat.independentWeatherApi !== false, true, async function(on) {
+                    // 使用独立天气 API + 展开的服务商选择行
+                    var providerRow = document.createElement('div');
+                    providerRow.id = 'ext-w-provider-row';
+                    providerRow.className = 'kkt-item';
+                    providerRow.style.cssText = 'display:' + (chat.independentWeatherApi !== false ? 'flex' : 'none') + ';align-items:center;justify-content:space-between;gap:10px;padding:13px 16px;border-top:1px solid rgba(0,0,0,0.05);cursor:pointer;';
+                    providerRow.innerHTML = '<div class="kkt-item-label" style="font-size:14px;">服务商</div>' +
+                      '<div style="display:flex;align-items:center;gap:4px;font-size:13px;color:#8c9398;">' +
+                      '<span id="ext-w-provider-val">' + escHtml(chat.weatherProvider || WEATHER_PROVIDERS[0]) + '</span>' +
+                      '<span style="font-size:15px;color:#b5bcbf;">›</span></div>';
+                    providerRow.addEventListener('click', function(e) {
+                      e.preventDefault(); e.stopPropagation();
+                      openWeatherProviderModal(chat, function(chosen) {
+                        var vEl = providerRow.querySelector('#ext-w-provider-val');
+                        if (vEl) vEl.textContent = chosen;
+                      });
+                    });
+
+                    var rIndepWx = makeSwitchRow('ext-w-indep-row', '使用独立天气 API', '', chat.independentWeatherApi !== false, true, async function(on) {
                       chat.independentWeatherApi = on;
-                      if (typeof saveData === 'function') await saveData();
-                    }));
-
-                    var providerRow = makeTextRow('ext-w-provider-row', '服务商', '点击可修改城市设置', chat.weatherProvider || 'Open-Meteo (免费免Key推荐)', 'Open-Meteo', async function(v) {
-                      chat.weatherProvider = v || 'Open-Meteo (免费免Key推荐)';
+                      providerRow.style.display = on ? 'flex' : 'none';
                       if (typeof saveData === 'function') await saveData();
                     });
-                    providerRow.addEventListener('click', function() {
-                      if (chat.charWeatherEnabled) {
-                        var nc = prompt('修改角色所在城市（留空保持不变）', chat.charWeatherCity || '');
-                        if (nc !== null && nc.trim()) { chat.charWeatherCity = nc.trim(); refreshWeatherCacheForChat(chat); if (typeof saveData === 'function') saveData(); }
-                      }
-                      if (chat.userWeatherEnabled) {
-                        var nu = prompt('修改你的所在城市（留空保持不变）', chat.userWeatherCity || '');
-                        if (nu !== null && nu.trim()) { chat.userWeatherCity = nu.trim(); refreshWeatherCacheForChat(chat); if (typeof saveData === 'function') saveData(); }
-                      }
-                    });
+                    wxCard.appendChild(rIndepWx);
                     wxCard.appendChild(providerRow);
 
                     apiCard.insertAdjacentElement('afterend', wxCard);
                   }
                 }
 
-                // 4) 在「自定义回复条数」下方插入「开启表情包智能匹配」
+                // 4) 在「自定义回复条数」下方插入「表情包智能匹配」
                 if (!document.getElementById('ext-smart-sticker-row')) {
                   var replyCountLeaf = Array.from(root.querySelectorAll('div, label, span')).find(function(el) {
                     var t = el.textContent ? el.textContent.trim() : '';
@@ -1874,7 +2218,7 @@ jobs:
                   });
                   var replyCountItem = replyCountLeaf ? (replyCountLeaf.closest('.kkt-item') || replyCountLeaf.parentElement) : null;
                   if (replyCountItem && replyCountItem.parentElement) {
-                    var stkRow = makeSwitchRow('ext-smart-sticker-row', '开启表情包智能匹配', '输入文字自动联想匹配表情包，并让角色优先精准调用', !!chat.smartStickerMatchEnabled, false, async function(on) {
+                    var stkRow = makeSwitchRow('ext-smart-sticker-row', '表情包智能匹配', '输入文字自动联想匹配表情包，并让角色优先精准调用', !!chat.smartStickerMatchEnabled, false, async function(on) {
                       chat.smartStickerMatchEnabled = on;
                       if (typeof saveData === 'function') await saveData();
                     });
@@ -2223,7 +2567,7 @@ jobs:
                 if (spacer) spacer.replaceWith(btn); else topBar.appendChild(btn);
               }
 
-              // 9) 消息区域卡片点击交互（位置卡片详情 + 个人名片加好友 + 投票 + 问卷）
+              // 9) 消息区域卡片点击交互（位置卡片 + 个人名片 + 文件卡片 + 投票 + 问卷）
               function initCardInteractions() {
                 var area = document.getElementById('message-area');
                 if (!area || area.dataset.trueCardBound) return;
@@ -2247,6 +2591,11 @@ jobs:
 
                   if (msg.contactCard && e.target.closest('.wx-card-bubble')) {
                     openContactCardDetailModal(msg.contactCard);
+                    return;
+                  }
+
+                  if (msg.fileCard && e.target.closest('.wx-file-card')) {
+                    openFilePreviewModal(msg.fileCard);
                     return;
                   }
 
@@ -2299,7 +2648,7 @@ jobs:
                 });
               }
 
-              // 10) 展开面板补齐（发送定位 + 名片 + 健康 + 投票 + 问卷）
+              // 10) 展开面板补齐（文件 + 发送定位 + 名片 + 健康 + 投票 + 问卷）
               function initExtraPanelBtns() {
                 initCardInteractions();
                 initSmartStickerSuggestBar();
@@ -2310,6 +2659,16 @@ jobs:
                 if (oldPause) oldPause.remove();
                 var healthBtn = document.getElementById('health-btn');
                 if (healthBtn) { healthBtn.style.display = 'flex'; var hSvg = healthBtn.querySelector('svg'); if (hSvg) { hSvg.style.width = '24px'; hSvg.style.height = '24px'; } }
+
+                var fileBtn = Array.from(grid.querySelectorAll('.expansion-item')).find(function(el) { return (el.textContent || '').trim() === '文件'; });
+                if (!fileBtn) {
+                  fileBtn = document.createElement('div'); fileBtn.className = 'expansion-item'; fileBtn.id = 'send-file-btn';
+                  fileBtn.innerHTML = '<div class="expansion-item-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm4 18H6V4h7v5h5v11z"/></svg></div><span class="expansion-item-name">文件</span>';
+                }
+                if (!fileBtn.dataset.boundTrueFile) {
+                  fileBtn.dataset.boundTrueFile = '1';
+                  fileBtn.addEventListener('click', function(e) { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); triggerPickDeviceFile(); }, true);
+                }
 
                 var locBtn = Array.from(grid.querySelectorAll('.expansion-item')).find(function(el) { return /定位|位置/.test((el.textContent || '').trim()); });
                 if (!locBtn) {
@@ -2337,7 +2696,7 @@ jobs:
                 var qnBtn = Array.from(grid.querySelectorAll('.expansion-item')).find(function(el) { return (el.textContent || '').trim() === '问卷'; });
                 if (!qnBtn) { qnBtn = document.createElement('div'); qnBtn.className = 'expansion-item'; qnBtn.id = 'qn-btn'; qnBtn.innerHTML = '<div class="expansion-item-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M5 21q-.825 0-1.412-.587T3 19V5q0-.825.588-1.412T5 3h6.525q.5 0 .75.313t.25.687t-.262.688T11.5 5H5v14h14v-6.525q0-.5.313-.75t.687-.25t.688.25t.312.75V19q0 .825-.587 1.413T19 21zm4-7v-2.425q0-.4.15-.763t.425-.637l8.6-8.6q.3-.3.675-.45t.75-.15q.4 0 .763.15t.662.45L22.425 3q.275.3.425.663T23 4.4t-.137.738t-.438.662l-8.6 8.6q-.275.275-.637.438t-.763.162H10q-.425 0-.712-.288T9 14"/></svg></div><span class="expansion-item-name">问卷</span>'; }
                 if (!qnBtn.dataset.boundTrueQn) { qnBtn.dataset.boundTrueQn = '1'; qnBtn.addEventListener('click', function(e) { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); openTrueQnModal(); }, true); }
-                grid.appendChild(locBtn); grid.appendChild(cardBtn); grid.appendChild(voteBtn); grid.appendChild(qnBtn);
+                grid.appendChild(fileBtn); grid.appendChild(locBtn); grid.appendChild(cardBtn); grid.appendChild(voteBtn); grid.appendChild(qnBtn);
               }
 
               // 11) 底栏防串台同步
@@ -2354,6 +2713,8 @@ jobs:
                   return;
                 }
                 document.body.classList.remove('in-chat-room');
+                var suggestBar = document.getElementById('ext-sticker-suggest-bar');
+                if (suggestBar) suggestBar.classList.remove('visible');
                 var isComm = (targetId === 'uwu-community-screen') || !!(document.getElementById('uwu-community-screen') && document.getElementById('uwu-community-screen').classList.contains('active'));
                 document.body.classList.toggle('uwu-comm-active', isComm);
                 if (nav) { if (isComm || targetId === 'home-screen' || targetId === 'chat-list-screen' || targetId === 'more-screen') nav.style.display = 'flex'; else if (targetId) nav.style.display = ''; }
@@ -2371,7 +2732,7 @@ jobs:
                   });
                 });
 
-                // A. Oh!匿
+                                // A. Oh!匿
                 safeRun(function() {
                   if (typeof window.setupOhniModule !== 'function') return;
                   var PIXEL_MAIL_SVG = "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" shape-rendering="crispEdges"><rect x="3" y="5" width="18" height="2" fill="#000"/><rect x="3" y="17" width="18" height="2" fill="#000"/><rect x="2" y="7" width="2" height="10" fill="#000"/><rect x="20" y="7" width="2" height="10" fill="#000"/><rect x="4" y="7" width="16" height="10" fill="#fff"/><rect x="4" y="7" width="2" height="2" fill="#000"/><rect x="6" y="9" width="2" height="2" fill="#000"/><rect x="8" y="11" width="2" height="2" fill="#000"/><rect x="10" y="13" width="4" height="2" fill="#000"/><rect x="14" y="11" width="2" height="2" fill="#000"/><rect x="16" y="9" width="2" height="2" fill="#000"/><rect x="18" y="7" width="2" height="2" fill="#000"/></svg>');
@@ -2525,7 +2886,7 @@ jobs:
                   });
                 }
 
-                // D. 聊天顶栏固定，输入栏随 iOS 键盘同步联动
+                // D. 聊天顶栏固定，输入栏与表情包联想条随 iOS 键盘同步联动
                 safeRun(function() {
                   var currentKbH = 0;
                   function setKeyboardOffset(nextH) {
@@ -2538,8 +2899,10 @@ jobs:
                     var suggestBar = document.getElementById('ext-sticker-suggest-bar');
                     var val = nextH > 0 ? 'translateY(-' + nextH + 'px)' : '';
                     if (inputBar) { inputBar.style.transition = 'transform 0.22s cubic-bezier(0.2, 0.9, 0.3, 1)'; inputBar.style.transform = val; }
-                    if (suggestBar) { suggestBar.style.transition = 'transform 0.22s cubic-bezier(0.2, 0.9, 0.3, 1)'; suggestBar.style.transform = val; }
                     if (panel) panel.style.transform = val;
+                    if (suggestBar && suggestBar.classList.contains('visible') && inputEl) {
+                      setTimeout(function() { positionSuggestBar(suggestBar, inputEl); }, 230);
+                    }
                     if (area) {
                       if (!area.dataset.origPadBottom) area.dataset.origPadBottom = parseFloat(window.getComputedStyle(area).paddingBottom) || 12;
                       var basePad = parseFloat(area.dataset.origPadBottom) || 12;
