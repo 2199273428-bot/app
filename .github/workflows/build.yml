@@ -295,7 +295,7 @@ jobs:
             * { -webkit-touch-callout: none !important; -webkit-user-select: none !important; user-select: none !important; }
             input, textarea, [contenteditable="true"] { -webkit-user-select: text !important; user-select: text !important; }
             img { pointer-events: none !important; }
-            img.message-avatar, .avlib-item img, #moments-screen img, .moments-cover-img, .wx-card-avatar { pointer-events: auto !important; }
+            img.message-avatar, .avlib-item img, #moments-screen img, .moments-cover-img, .wx-card-avatar, .ext-stk-chip img { pointer-events: auto !important; }
             #chat-screen .chat-header, #chat-room-screen .chat-header, #chat-screen .header, .chat-screen .chat-header { position: relative !important; z-index: 60 !important; }
             #chat-screen.active ~ .bottom-nav, #chat-room-screen.active ~ .bottom-nav, body.in-chat-room .bottom-nav { display: none !important; visibility: hidden !important; opacity: 0 !important; pointer-events: none !important; }
             body.uwu-comm-active:not(.in-chat-room) .bottom-nav { display: flex !important; visibility: visible !important; opacity: 1 !important; z-index: 9000 !important; }
@@ -429,14 +429,15 @@ jobs:
             body.dark .wx-card-foot { background: #262628; border-top-color: rgba(255,255,255,0.08); color: #9a9ea4; }
 
             /* 表情包智能匹配候选条 */
-            #ext-sticker-suggest-bar { display: none; align-items: center; gap: 8px; padding: 7px 10px; background: rgba(255,255,255,0.96); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border-top: 1px solid rgba(0,0,0,0.06); overflow-x: auto; z-index: 45; }
+            #ext-sticker-suggest-bar { display: none; align-items: center; gap: 10px; padding: 8px 12px 7px; background: rgba(255,255,255,0.97); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-top: 1px solid rgba(0,0,0,0.06); overflow-x: auto; -webkit-overflow-scrolling: touch; z-index: 9990; box-sizing: border-box; width: 100%; }
+            #ext-sticker-suggest-bar::-webkit-scrollbar { display: none; }
             html[data-ui="dark"] #ext-sticker-suggest-bar,
             html[data-theme="dark"] #ext-sticker-suggest-bar,
             body.dark-mode #ext-sticker-suggest-bar,
-            body.dark #ext-sticker-suggest-bar { background: rgba(34,34,38,0.96); border-top-color: rgba(255,255,255,0.08); }
-            #ext-sticker-suggest-bar.visible { display: flex; }
-            .ext-stk-chip { flex: none; width: 58px; display: flex; flex-direction: column; align-items: center; gap: 3px; cursor: pointer; }
-            .ext-stk-chip img { width: 46px; height: 46px; border-radius: 8px; object-fit: cover; background: #f1f3f4; pointer-events: auto !important; }
+            body.dark #ext-sticker-suggest-bar { background: rgba(34,34,38,0.97); border-top-color: rgba(255,255,255,0.08); }
+            #ext-sticker-suggest-bar.visible { display: flex !important; }
+            .ext-stk-chip { flex: none; width: 60px; display: flex; flex-direction: column; align-items: center; gap: 4px; cursor: pointer; }
+            .ext-stk-chip img { width: 48px; height: 48px; border-radius: 8px; object-fit: cover; background: #f1f3f4; pointer-events: auto !important; }
             .ext-stk-chip span { width: 100%; font-size: 10px; color: #7a8286; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
             /* 月历选择器面板 */
@@ -571,6 +572,18 @@ jobs:
 
               var DEFAULT_AVATAR = 'https://i.postimg.cc/Y96LPskq/o-o-2.jpg';
 
+              function getCurrentChatIdSafe() {
+                if (typeof currentChatId !== 'undefined' && currentChatId) return currentChatId;
+                if (window.currentChatId) return window.currentChatId;
+                return '';
+              }
+
+              function getCurrentPrivateChat() {
+                var cid = getCurrentChatIdSafe();
+                if (!cid || typeof db === 'undefined' || !Array.isArray(db.characters)) return null;
+                return db.characters.find(function(c) { return c && c.id === cid; }) || null;
+              }
+
               // 计算周岁与生日描述
               function computeAgeInfo(birthdayStr) {
                 if (!birthdayStr) return null;
@@ -609,13 +622,15 @@ jobs:
                   .then(function(geo) {
                     var hit = geo && geo.results && geo.results[0];
                     if (!hit) return '';
-                    return fetch('https://api.open-meteo.com/v1/forecast?latitude=' + hit.latitude + '&longitude=' + hit.longitude + '&current_weather=true')
+                    return fetch('https://api.open-meteo.com/v1/forecast?latitude=' + hit.latitude + '&longitude=' + hit.longitude + '&current_weather=true&current=temperature_2m,weather_code')
                       .then(function(r2) { return r2.json(); })
                       .then(function(wx) {
-                        var cw = wx && wx.current_weather;
+                        var cw = wx && (wx.current_weather || wx.current);
                         if (!cw) return '';
-                        var desc = WMO_MAP[cw.weathercode] || '多云';
-                        return city + '当前天气：' + desc + '，气温 ' + Math.round(cw.temperature) + '°C';
+                        var code = (cw.weathercode != null) ? cw.weathercode : cw.weather_code;
+                        var temp = (cw.temperature != null) ? cw.temperature : cw.temperature_2m;
+                        var desc = WMO_MAP[code] || '多云';
+                        return city + '当前天气：' + desc + '，气温 ' + Math.round(temp) + '°C';
                       });
                   })
                   .catch(function() { return ''; });
@@ -634,16 +649,52 @@ jobs:
                 }
               }
 
-              // 获取所有表情包列表
+              // 全面获取所有表情包（兼容数组、分组对象、分组数组、角色专属及面板DOM）
               function getAllStickersList(chat) {
-                var list = [];
-                if (typeof db !== 'undefined' && Array.isArray(db.stickers)) list = db.stickers.slice();
-                if (!list.length && typeof db !== 'undefined' && db.stickerGroups && typeof db.stickerGroups === 'object' && !Array.isArray(db.stickerGroups)) {
-                  Object.keys(db.stickerGroups).forEach(function(k) {
-                    if (Array.isArray(db.stickerGroups[k])) list = list.concat(db.stickerGroups[k]);
+                var raw = [];
+                function pushArr(arr) {
+                  if (!Array.isArray(arr)) return;
+                  arr.forEach(function(item) {
+                    if (!item) return;
+                    if (Array.isArray(item.stickers)) { pushArr(item.stickers); return; }
+                    if (Array.isArray(item.items)) { pushArr(item.items); return; }
+                    if (Array.isArray(item.list)) { pushArr(item.list); return; }
+                    raw.push(item);
                   });
                 }
-                return list.filter(function(s) { return s && (s.name || s.tag) && (s.url || s.data || s.src); });
+                if (typeof db !== 'undefined' && db) {
+                  pushArr(db.stickers);
+                  if (Array.isArray(db.stickerGroups)) {
+                    pushArr(db.stickerGroups);
+                  } else if (db.stickerGroups && typeof db.stickerGroups === 'object') {
+                    Object.keys(db.stickerGroups).forEach(function(k) { pushArr(db.stickerGroups[k]); });
+                  }
+                }
+                if (chat) {
+                  pushArr(chat.stickers);
+                  pushArr(chat.stickerList);
+                }
+                var seen = {}, result = [];
+                raw.forEach(function(s) {
+                  var nm = String(s.name || s.tag || s.title || s.text || s.label || s.keyword || '').trim();
+                  var src = s.url || s.data || s.src || s.image || s.img || '';
+                  if (!nm || !src) return;
+                  var key = nm + '::' + src;
+                  if (seen[key]) return;
+                  seen[key] = 1;
+                  result.push({ name: nm, url: src });
+                });
+                if (!result.length) {
+                  document.querySelectorAll('#sticker-panel .sticker-item, .sticker-grid .sticker-item, [id*="sticker"] .sticker-item').forEach(function(el) {
+                    var im = el.querySelector('img');
+                    var nm = (el.dataset.name || el.getAttribute('title') || el.textContent || '').trim();
+                    if (im && im.src && nm && !seen[nm]) {
+                      seen[nm] = 1;
+                      result.push({ name: nm, url: im.src });
+                    }
+                  });
+                }
+                return result;
               }
 
               function getWalletObj() {
@@ -663,7 +714,7 @@ jobs:
                 if (displayText) {
                   var dm = { id: 'msg_wl_disp_' + now + '_' + Math.random().toString(36).slice(2, 6), role: 'system', content: '[system-display:' + displayText + ']', parts: [], timestamp: now, isContextDisabled: true };
                   chat.history.push(dm);
-                  if (typeof currentChatId !== 'undefined' && currentChatId === chat.id && typeof addMessageBubble === 'function') try { addMessageBubble(dm, chat.id, 'private'); } catch (e) {}
+                  if (getCurrentChatIdSafe() === chat.id && typeof addMessageBubble === 'function') try { addMessageBubble(dm, chat.id, 'private'); } catch (e) {}
                 }
                 if (text) {
                   var content = '[system: ' + text + ']';
@@ -724,8 +775,7 @@ jobs:
 
               // 2) 实时感知提示词生成器（网名、生日动态年龄、天气感知、表情包智能匹配、定位、名片）
               function buildRealtimeAwarenessNote() {
-                if (typeof currentChatType === 'undefined' || currentChatType !== 'private' || typeof db === 'undefined') return '';
-                var chat = (db.characters || []).find(function(c) { return c.id === currentChatId; });
+                var chat = getCurrentPrivateChat();
                 if (!chat) return '';
                 var notes = [], myN = chat.myName || '我', chN = chat.realName || chat.name || 'TA';
 
@@ -759,7 +809,7 @@ jobs:
                 if (chat.smartStickerMatchEnabled) {
                   var stks = getAllStickersList(chat);
                   if (stks.length) {
-                    var names = stks.slice(0, 60).map(function(s) { return s.name || s.tag; }).join('、');
+                    var names = stks.slice(0, 60).map(function(s) { return s.name; }).join('、');
                     notes.push('【表情包智能匹配已开启】：当情绪合适时，请优先从以下可用表情包名称中精准挑选最贴合语境的一个发送（格式：[' + chN + '的表情包：表情名称]）：' + names);
                   }
                 }
@@ -794,7 +844,7 @@ jobs:
                   if (!inHook && val && typeof val === 'object' && Array.isArray(val.messages) && val.messages.length > 0 && val.model) {
                     inHook = true;
                     try {
-                      var chat = (typeof db !== 'undefined' && Array.isArray(db.characters) && typeof currentChatId !== 'undefined') ? db.characters.find(function(c) { return c.id === currentChatId; }) : null;
+                      var chat = getCurrentPrivateChat();
                       var uNick = (chat && chat.userNickname) ? chat.userNickname : (chat && chat.myName ? chat.myName : '我');
                       var cNick = (chat && chat.charNickname) ? chat.charNickname : (chat && chat.realName ? chat.realName : 'TA');
                       var extraNote = buildRealtimeAwarenessNote();
@@ -823,7 +873,7 @@ jobs:
                   var tip = document.getElementById('typing-indicator');
                   if (!tip) return;
                   var gen = (typeof getActiveAiGeneration === 'function') ? getActiveAiGeneration() : null;
-                  if (gen && typeof currentChatId !== 'undefined' && gen.id === currentChatId && (typeof isGenerating === 'undefined' || isGenerating)) {
+                  if (gen && getCurrentChatIdSafe() && gen.id === getCurrentChatIdSafe() && (typeof isGenerating === 'undefined' || isGenerating)) {
                     tip.textContent = gen.text || '正在输入中...';
                     tip.style.display = 'block';
                     var area = document.getElementById('message-area');
@@ -865,7 +915,8 @@ jobs:
               }
 
               function openSendLocationModal() {
-                if (typeof currentChatType === 'undefined' || currentChatType !== 'private') return showToast && showToast('发送定位目前只支持私聊');
+                var chat = getCurrentPrivateChat();
+                if (!chat) return showToast && showToast('发送定位目前只支持私聊');
                 if (typeof showPanel === 'function') showPanel('none');
                 var html = '<div class="ext-cmodal-head"><div><h3>发送位置</h3><div class="ext-cmodal-sub">模仿微信发送当前位置卡片</div></div><button type="button" class="ext-cmodal-close" id="loc-close">×</button></div>' +
                   '<div class="ext-cmodal-body">' +
@@ -879,7 +930,6 @@ jobs:
                     var name = ov.querySelector('#loc-name').value.trim() || '[位置]';
                     var addr = ov.querySelector('#loc-addr').value.trim();
                     var dist = ov.querySelector('#loc-dist').value.trim();
-                    var chat = db.characters.find(function(c) { return c.id === currentChatId; }); if (!chat) return;
                     var loc = { name: name, address: addr, distance: dist };
                     var parts = [name];
                     if (addr) parts.push(addr);
@@ -887,7 +937,7 @@ jobs:
                     var content = '[' + (chat.myName || '我') + '发送了位置：' + parts.join('|') + ']';
                     var msg = { id: 'msg_' + Date.now(), role: 'user', content: content, parts: [{ type: 'text', text: content }], timestamp: Date.now(), location: loc };
                     chat.history.push(msg);
-                    if (typeof addMessageBubble === 'function') addMessageBubble(msg, currentChatId, currentChatType);
+                    if (typeof addMessageBubble === 'function') addMessageBubble(msg, chat.id, 'private');
                     scheduleUpgradeBubbles();
                     if (typeof saveData === 'function') await saveData();
                     if (typeof renderChatList === 'function') renderChatList();
@@ -897,11 +947,10 @@ jobs:
               }
 
               function openShareContactModal() {
-                if (typeof currentChatType === 'undefined' || currentChatType !== 'private' || typeof db === 'undefined') return showToast && showToast('名片目前只支持私聊');
+                var curChat = getCurrentPrivateChat();
+                if (!curChat) return showToast && showToast('名片目前只支持私聊');
                 if (typeof showPanel === 'function') showPanel('none');
-                var curChat = (db.characters || []).find(function(c) { return c.id === currentChatId; });
-                if (!curChat) return;
-                var friends = (db.characters || []).filter(function(c) { return c && c.id !== currentChatId; });
+                var friends = (db.characters || []).filter(function(c) { return c && c.id !== curChat.id; });
 
                 var listHtml = friends.length ? friends.map(function(f) {
                   var fName = f.charNickname || f.remarkName || f.realName || f.name || '未命名';
@@ -924,7 +973,7 @@ jobs:
                   var content = '[' + (curChat.myName || '我') + '分享了个人名片：' + cardObj.name + ']';
                   var msg = { id: 'msg_' + Date.now(), role: 'user', content: content, parts: [{ type: 'text', text: content }], timestamp: Date.now(), contactCard: cardObj };
                   curChat.history.push(msg);
-                  if (typeof addMessageBubble === 'function') addMessageBubble(msg, currentChatId, currentChatType);
+                  if (typeof addMessageBubble === 'function') addMessageBubble(msg, curChat.id, 'private');
                   scheduleUpgradeBubbles();
                   if (typeof saveData === 'function') await saveData();
                   if (typeof renderChatList === 'function') renderChatList();
@@ -982,7 +1031,7 @@ jobs:
                 var existing = db.characters.find(function(c) {
                   return (card.charId && c.id === card.charId) || c.charNickname === card.name || c.realName === card.name || c.name === card.name;
                 });
-                var curChat = db.characters.find(function(c) { return c.id === currentChatId; });
+                var curChat = getCurrentPrivateChat();
 
                 var html = '<div class="ext-cmodal-head"><div><h3>个人名片</h3><div class="ext-cmodal-sub">' + (existing ? '已在你的通讯录中' : '点击下方添加到通讯录') + '</div></div><button type="button" class="ext-cmodal-close" id="ccd-close">×</button></div>' +
                   '<div class="ext-cmodal-body">' +
@@ -1114,54 +1163,86 @@ jobs:
                 renderCal();
               }
 
-              // 表情包智能匹配输入栏候选条
-              function initSmartStickerSuggestBar() {
+              // 表情包智能匹配输入栏候选条（全局挂载，支持 iOS 中文输入法与一键发送）
+              function ensureSuggestBarElement() {
                 var inputEl = document.getElementById('message-input');
-                if (!inputEl || inputEl.dataset.stkSuggestBound) return;
-                inputEl.dataset.stkSuggestBound = '1';
+                if (!inputEl) return null;
                 var inputBar = inputEl.closest('.chat-input-container, .chat-input-wrapper, .chat-input-bar, .input-area') || inputEl.parentElement;
-                if (!inputBar || !inputBar.parentElement) return;
-
+                if (!inputBar || !inputBar.parentElement) return null;
                 var bar = document.getElementById('ext-sticker-suggest-bar');
                 if (!bar) {
                   bar = document.createElement('div');
                   bar.id = 'ext-sticker-suggest-bar';
                   inputBar.insertAdjacentElement('beforebegin', bar);
                 }
+                return { inputEl: inputEl, bar: bar };
+              }
 
-                function updateSuggest() {
-                  if (typeof currentChatType === 'undefined' || currentChatType !== 'private' || typeof db === 'undefined') { bar.classList.remove('visible'); return; }
-                  var chat = (db.characters || []).find(function(c) { return c.id === currentChatId; });
-                  if (!chat || !chat.smartStickerMatchEnabled) { bar.classList.remove('visible'); return; }
-                  var q = (inputEl.value || '').trim().toLowerCase();
-                  if (!q) { bar.classList.remove('visible'); return; }
-                  var all = getAllStickersList(chat);
-                  var hits = all.filter(function(s) {
-                    var nm = String(s.name || s.tag || '').toLowerCase();
-                    return nm && (nm.indexOf(q) >= 0 || q.indexOf(nm) >= 0);
-                  }).slice(0, 12);
-                  if (!hits.length) { bar.classList.remove('visible'); return; }
-                  bar.innerHTML = hits.map(function(s, i) {
-                    var src = s.url || s.data || s.src;
-                    var nm = s.name || s.tag || '表情';
-                    return '<div class="ext-stk-chip" data-idx="' + i + '"><img src="' + escHtml(src) + '"><span>' + escHtml(nm) + '</span></div>';
-                  }).join('');
-                  bar.classList.add('visible');
-                  bar.querySelectorAll('.ext-stk-chip').forEach(function(chip) {
-                    chip.addEventListener('click', function() {
-                      var s = hits[Number(chip.dataset.idx)];
-                      if (!s) return;
-                      var nm = s.name || s.tag || '表情';
-                      inputEl.value = '[' + (chat.myName || '我') + '的表情包：' + nm + ']';
-                      bar.classList.remove('visible');
-                      var sendBtn = document.getElementById('send-message-btn');
-                      if (sendBtn) sendBtn.click();
-                    });
-                  });
+              function updateSmartStickerSuggestBar() {
+                var pair = ensureSuggestBarElement();
+                if (!pair) return;
+                var inputEl = pair.inputEl, bar = pair.bar;
+                var chat = getCurrentPrivateChat();
+                if (!chat && typeof db !== 'undefined' && Array.isArray(db.groups)) {
+                  chat = db.groups.find(function(g) { return g && g.id === getCurrentChatIdSafe(); }) || null;
                 }
+                if (!chat || !chat.smartStickerMatchEnabled) {
+                  bar.classList.remove('visible');
+                  return;
+                }
+                var q = (inputEl.value || '').trim().toLowerCase();
+                if (!q || /^\[/.test(q)) {
+                  bar.classList.remove('visible');
+                  return;
+                }
+                var all = getAllStickersList(chat);
+                var hits = all.filter(function(s) {
+                  var nm = String(s.name || '').toLowerCase();
+                  return nm && (nm.indexOf(q) >= 0 || q.indexOf(nm) >= 0);
+                }).slice(0, 15);
+                if (!hits.length) {
+                  bar.classList.remove('visible');
+                  return;
+                }
+                bar.innerHTML = hits.map(function(s, i) {
+                  return '<div class="ext-stk-chip" data-idx="' + i + '"><img src="' + escHtml(s.url) + '"><span>' + escHtml(s.name) + '</span></div>';
+                }).join('');
+                bar.classList.add('visible');
+                bar.querySelectorAll('.ext-stk-chip').forEach(function(chip) {
+                  chip.addEventListener('pointerdown', function(e) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    var s = hits[Number(chip.dataset.idx)];
+                    if (!s) return;
+                    var myN = chat.myName || '我';
+                    inputEl.value = '[' + myN + '的表情包：' + s.name + ']';
+                    inputEl.dispatchEvent(new Event('input', { bubbles: true }));
+                    bar.classList.remove('visible');
+                    var sendBtn = document.getElementById('send-message-btn');
+                    if (sendBtn) sendBtn.click();
+                  });
+                });
+              }
 
-                inputEl.addEventListener('input', updateSuggest);
-                inputEl.addEventListener('blur', function() { setTimeout(function() { bar.classList.remove('visible'); }, 220); });
+              function initSmartStickerSuggestBar() {
+                ensureSuggestBarElement();
+                if (window.__stkSuggestDelegated) return;
+                window.__stkSuggestDelegated = true;
+                ['input', 'keyup', 'compositionend', 'focus'].forEach(function(ev) {
+                  document.addEventListener(ev, function(e) {
+                    if (e.target && e.target.id === 'message-input') {
+                      setTimeout(updateSmartStickerSuggestBar, 10);
+                    }
+                  }, true);
+                });
+                document.addEventListener('blur', function(e) {
+                  if (e.target && e.target.id === 'message-input') {
+                    setTimeout(function() {
+                      var b = document.getElementById('ext-sticker-suggest-bar');
+                      if (b) b.classList.remove('visible');
+                    }, 220);
+                  }
+                }, true);
               }
 
               function buildVoteCardHtml(msg, chat) {
@@ -1346,10 +1427,8 @@ jobs:
                   var origCreate = window.createMessageBubbleElement;
                   window.createMessageBubbleElement = function(message) {
                     try {
-                      if (typeof currentChatType !== 'undefined' && currentChatType === 'private' && typeof db !== 'undefined') {
-                        var ch = (db.characters || []).find(function(c) { return c.id === currentChatId; });
-                        if (ch && transformSingleMessage(message, ch)) { if (typeof saveData === 'function') saveData(); }
-                      }
+                      var ch = getCurrentPrivateChat();
+                      if (ch && transformSingleMessage(message, ch)) { if (typeof saveData === 'function') saveData(); }
                     } catch (e) {}
                     var el = origCreate.apply(this, arguments);
                     try {
@@ -1357,7 +1436,7 @@ jobs:
                         var dupCards = el.querySelectorAll('.wl-invite');
                         for (var k = 1; k < dupCards.length; k++) dupCards[k].remove();
                         var bubble = el.querySelector('.message-bubble, .bubble, .message-content');
-                        var ch2 = (typeof db !== 'undefined' && db.characters) ? db.characters.find(function(c) { return c.id === currentChatId; }) : null;
+                        var ch2 = getCurrentPrivateChat();
                         renderSpecialCardIntoBubble(bubble, message, ch2);
                       }
                     } catch (e) {}
@@ -1369,8 +1448,7 @@ jobs:
 
               function upgradeVoteAndQnBubbles() {
                 if (__upgradingBubbles) return;
-                if (typeof currentChatType === 'undefined' || currentChatType !== 'private' || typeof db === 'undefined') return;
-                var chat = (db.characters || []).find(function(c) { return c.id === currentChatId; });
+                var chat = getCurrentPrivateChat();
                 if (!chat || !Array.isArray(chat.history)) return;
                 __upgradingBubbles = true;
                 try {
@@ -1404,7 +1482,8 @@ jobs:
               }
 
               function openTrueVoteModal() {
-                if (typeof currentChatType === 'undefined' || currentChatType !== 'private') return showToast && showToast('投票目前只支持私聊');
+                var chat = getCurrentPrivateChat();
+                if (!chat) return showToast && showToast('投票目前只支持私聊');
                 if (typeof showPanel === 'function') showPanel('none');
                 var html = '<div class="ext-cmodal-head"><h3>发起投票</h3><button type="button" class="ext-cmodal-close" id="vc-close">×</button></div>' +
                   '<div class="ext-cmodal-body"><span class="ext-clbl" style="margin-top:0;">标题</span><input type="text" id="vc-title" class="ext-cinp" placeholder="例如：今晚吃什么？">' +
@@ -1429,12 +1508,11 @@ jobs:
                     var title = ov.querySelector('#vc-title').value.trim();
                     var opts = Array.from(ov.querySelectorAll('.vc-opt')).map(function(i) { return i.value.trim(); }).filter(Boolean);
                     if (!title || opts.length < 2) return showToast && showToast('请填写标题和至少 2 个选项');
-                    var chat = db.characters.find(function(c) { return c.id === currentChatId; }); if (!chat) return;
                     var vote = { title: title, creator: 'user', options: opts.map(function(t, i) { return { id: 'opt_' + Date.now() + '_' + i, text: t, voters: [] }; }) };
                     var content = '[' + (chat.myName || '我') + '发起了投票：' + title + '|' + opts.join('|') + ']';
                     var msg = { id: 'msg_' + Date.now(), role: 'user', content: content, parts: [{ type: 'text', text: content }], timestamp: Date.now(), vote: vote };
                     chat.history.push(msg);
-                    if (typeof addMessageBubble === 'function') addMessageBubble(msg, currentChatId, currentChatType);
+                    if (typeof addMessageBubble === 'function') addMessageBubble(msg, chat.id, 'private');
                     scheduleUpgradeBubbles();
                     if (typeof saveData === 'function') await saveData();
                     if (typeof renderChatList === 'function') renderChatList();
@@ -1444,9 +1522,9 @@ jobs:
               }
 
               function openTrueQnModal() {
-                if (typeof currentChatType === 'undefined' || currentChatType !== 'private') return showToast && showToast('问卷目前只支持私聊');
+                var chat = getCurrentPrivateChat();
+                if (!chat) return showToast && showToast('问卷目前只支持私聊');
                 if (typeof showPanel === 'function') showPanel('none');
-                var chat = db.characters.find(function(c) { return c.id === currentChatId; }); if (!chat) return;
                 if (!Array.isArray(chat.questionnaireDrafts)) chat.questionnaireDrafts = [];
                 var draftsHtml = chat.questionnaireDrafts.length ? chat.questionnaireDrafts.map(function(d) {
                   return '<div style="display:flex;align-items:center;justify-content:space-between;background:#fff;padding:10px 12px;border-radius:12px;margin-bottom:8px;box-shadow:0 0 0 1px rgba(0,0,0,0.05);"><div><div style="font-weight:700;font-size:13px;">' + escHtml(d.title) + '</div><div style="font-size:11px;color:#999;">' + (d.mode === 'one' ? '单向' : '双向') + ' · ' + d.questions.length + ' 道题</div></div><button type="button" data-send-draft="' + escHtml(d.id) + '" style="border:0;background:#2a3032;color:#fff;border-radius:10px;padding:5px 10px;font-size:11px;cursor:pointer;">发送</button></div>';
@@ -1460,7 +1538,7 @@ jobs:
                       var content = '[' + (chat.myName || '我') + '发起了' + (d.mode === 'one' ? '单向' : '双向') + '问卷：' + d.title + '|' + d.questions.join('|') + ']';
                       var msg = { id: 'msg_' + Date.now(), role: 'user', content: content, parts: [{ type: 'text', text: content }], timestamp: Date.now(), qn: qn };
                       chat.history.push(msg);
-                      if (typeof addMessageBubble === 'function') addMessageBubble(msg, currentChatId, currentChatType);
+                      if (typeof addMessageBubble === 'function') addMessageBubble(msg, chat.id, 'private');
                       scheduleUpgradeBubbles();
                       if (typeof saveData === 'function') await saveData();
                       close();
@@ -1494,7 +1572,7 @@ jobs:
                       var content = '[' + (chat.myName || '我') + '发起了' + (mode === 'one' ? '单向' : '双向') + '问卷：' + t + '|' + qs.join('|') + ']';
                       var msg = { id: 'msg_' + Date.now(), role: 'user', content: content, parts: [{ type: 'text', text: content }], timestamp: Date.now(), qn: qn };
                       chat.history.push(msg);
-                      if (typeof addMessageBubble === 'function') addMessageBubble(msg, currentChatId, currentChatType);
+                      if (typeof addMessageBubble === 'function') addMessageBubble(msg, chat.id, 'private');
                       scheduleUpgradeBubbles();
                       if (typeof saveData === 'function') await saveData();
                       if (typeof renderChatList === 'function') renderChatList();
@@ -1524,7 +1602,7 @@ jobs:
                 if (typeof saveData === 'function') try { saveData(); } catch (e) {}
               }
               function updateChatAvatars(charUrl, userUrl) {
-                var chat = (typeof db !== 'undefined' && db.characters) ? db.characters.find(function(c) { return c.id === currentChatId; }) : null;
+                var chat = getCurrentPrivateChat();
                 if (!chat) return;
                 if (charUrl) { chat.avatar = charUrl; document.querySelectorAll('#setting-char-avatar-preview, .char-avatar-preview img, [id*="char-avatar"] img').forEach(function(im) { im.src = charUrl; }); }
                 if (userUrl) { chat.myAvatar = userUrl; document.querySelectorAll('#setting-my-avatar-preview, .my-avatar-preview img, [id*="my-avatar"] img').forEach(function(im) { im.src = userUrl; }); }
@@ -1535,7 +1613,7 @@ jobs:
               function openAvatarLibraryModal() {
                 var state = { tab: 'char', query: '', formOpen: false, editId: null };
                 function render() {
-                  var data = getAvatarLibData(), chat = (typeof db !== 'undefined' && db.characters) ? db.characters.find(function(c) { return c.id === currentChatId; }) : null;
+                  var data = getAvatarLibData(), chat = getCurrentPrivateChat();
                   var curCharAv = chat ? (chat.avatar || '') : '', curUserAv = chat ? (chat.myAvatar || '') : '';
                   var rawList = data[state.tab] || [], q = state.query.trim().toLowerCase();
                   var list = q ? rawList.filter(function(it) { return String(it.name || '').toLowerCase().indexOf(q) >= 0; }) : rawList;
@@ -1598,13 +1676,13 @@ jobs:
               // 聊天设置页注入：
               // 1) 角色真名下方：角色网名 + 角色生日（月历选择器）+ 开启动态年龄
               // 2) 我的昵称下方：我的网名 + 角色可见网名 + 我的生日（月历选择器）+ 开启动态年龄
-              // 3) 专属模型/API 绑定卡片下方：环境与天气增强（角色天气/用户天气/独立天气API/服务商）
+              // 3) 专属模型（使用专属模型）卡片下方：环境与天气增强（角色天气/用户天气/独立天气API/服务商）
               // 4) 功能页「自定义回复条数」下方：开启表情包智能匹配
               // 5) 人设预设下方：头像库
               function injectChatSettingsEnhancements() {
                 var root = document.getElementById('chat-settings-screen') || document.getElementById('chat-settings-form');
-                if (!root || typeof db === 'undefined' || !Array.isArray(db.characters)) return;
-                var chat = db.characters.find(function(c) { return c.id === currentChatId; });
+                if (!root) return;
+                var chat = getCurrentPrivateChat();
                 if (!chat) return;
 
                 function makeTextRow(id, label, sub, val, placeholder, onSave) {
@@ -1715,11 +1793,11 @@ jobs:
                   }
                 }
 
-                // 3) 在专属模型（API 绑定 / 专属模型）卡片下方插入「环境与天气增强」
+                // 3) 在专属页「使用专属模型」卡片下方插入「环境与天气增强」
                 if (!document.getElementById('ext-weather-enhance-card')) {
                   var apiLeaf = Array.from(root.querySelectorAll('div, label, span')).find(function(el) {
                     var t = el.textContent ? el.textContent.trim() : '';
-                    return el.children.length === 0 && (t === 'API 绑定' || t === '专属模型' || t === '专属API');
+                    return el.children.length === 0 && (t === '使用专属模型' || t === '专属模型' || t === 'API 绑定' || t === '专属API');
                   });
                   var apiCard = apiLeaf ? (apiLeaf.closest('.kkt-group, .settings-group, .setting-card') || apiLeaf.closest('.kkt-item') || apiLeaf.parentElement) : null;
                   if (apiCard && apiCard.parentElement) {
@@ -1841,7 +1919,7 @@ jobs:
                 if (!wlScr) return;
 
                 var peekScr = document.getElementById('peek-screen');
-                var chat = (typeof db !== 'undefined' && Array.isArray(db.characters) && typeof currentChatId !== 'undefined') ? db.characters.find(function(c) { return c.id === currentChatId; }) : null;
+                var chat = getCurrentPrivateChat();
                 var charWl = getCharWalletTarget(chat);
                 var isPeekWallet = !!(charWl && ((peekScr && (peekScr.classList.contains('active') || wlScr.dataset.isPeekWallet === '1')) || ((wlScr.textContent || '').indexOf('零钱') >= 0 && (wlScr.textContent || '').indexOf('开通亲属卡') < 0)));
                 if (peekScr && peekScr.classList.contains('active')) wlScr.dataset.isPeekWallet = '1';
@@ -1939,11 +2017,7 @@ jobs:
               }
 
               function openPeekDeleteModal() {
-                if (typeof db === 'undefined' || !Array.isArray(db.characters)) {
-                  if (typeof showToast === 'function') showToast('无法读取角色数据');
-                  return;
-                }
-                var chat = db.characters.find(function(c) { return c.id === currentChatId; });
+                var chat = getCurrentPrivateChat();
                 if (!chat) {
                   if (typeof showToast === 'function') showToast('未找到当前角色');
                   return;
@@ -2156,8 +2230,7 @@ jobs:
                 area.dataset.trueCardBound = '1';
                 new MutationObserver(function() { if (!__upgradingBubbles) scheduleUpgradeBubbles(); }).observe(area, { childList: true });
                 area.addEventListener('click', async function(e) {
-                  if (typeof currentChatType === 'undefined' || currentChatType !== 'private' || typeof db === 'undefined') return;
-                  var chat = (db.characters || []).find(function(c) { return c.id === currentChatId; }); if (!chat) return;
+                  var chat = getCurrentPrivateChat(); if (!chat) return;
                   var wrapper = e.target.closest && e.target.closest('.message-wrapper'); if (!wrapper) return;
                   var msg = chat.history.find(function(m) { return m.id === wrapper.dataset.id; }); if (!msg) return;
 
@@ -2277,6 +2350,7 @@ jobs:
                   document.body.classList.remove('uwu-comm-active');
                   if (nav) nav.style.display = 'none';
                   setTimeout(restoreTypingIndicatorIfActive, 40);
+                  setTimeout(initSmartStickerSuggestBar, 40);
                   return;
                 }
                 document.body.classList.remove('in-chat-room');
@@ -2288,6 +2362,7 @@ jobs:
               function bootAdapter() {
                 safeRun(hookWalletPromptText);
                 safeRun(hookMessageRendering);
+                safeRun(initSmartStickerSuggestBar);
 
                 safeRun(function() {
                   ['chat-room-screen', 'chat-screen'].forEach(function(id) {
@@ -2430,6 +2505,11 @@ jobs:
                 var expPanel = document.getElementById('chat-expansion-panel');
                 if (expPanel && !expPanel.dataset.extObs) { expPanel.dataset.extObs = '1'; new MutationObserver(function() { setTimeout(initExtraPanelBtns, 20); }).observe(expPanel, { childList: true, subtree: true }); }
                 safeRun(injectChatSettingsEnhancements);
+                var settingsScr = document.getElementById('chat-settings-screen');
+                if (settingsScr && !settingsScr.dataset.extSetObs) {
+                  settingsScr.dataset.extSetObs = '1';
+                  settingsScr.addEventListener('click', function() { setTimeout(injectChatSettingsEnhancements, 40); });
+                }
                 safeRun(injectPeekDeleteBtn);
                 var peekScrEl = document.getElementById('peek-screen');
                 if (peekScrEl && !peekScrEl.dataset.pkObs) {
