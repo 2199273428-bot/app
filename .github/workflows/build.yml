@@ -45,583 +45,6 @@ jobs:
               unar -f -o temp_qq/inner "$INNER_ZIP"
             fi
 
-            # 通用目录覆盖函数
-            replace_module_dir() {
-              local DIR_NAME="$1"
-              local FALLBACK_REL="$2"
-              local QQ_DIR=$(find temp_qq -type d -name "$DIR_NAME" | head -n 1)
-              if [ -n "$QQ_DIR" ]; then
-                local UWU_DIR=$(find www -type d -name "$DIR_NAME" | head -n 1)
-                if [ -n "$UWU_DIR" ]; then
-                  rm -rf "$UWU_DIR"/*
-                  cp -r "$QQ_DIR"/* "$UWU_DIR"/
-                  echo "✅ 已覆盖目录: $QQ_DIR -> $UWU_DIR"
-                else
-                  mkdir -p "www/$FALLBACK_REL"
-                  cp -r "$QQ_DIR"/* "www/$FALLBACK_REL"/
-                  echo "✅ 已提取目录: $QQ_DIR -> www/$FALLBACK_REL"
-                fi
-              fi
-            }
-
-            # 提取独立模块到 www/ext/
-            for f in ohni.js ohni.css wallet.js wallet.css calendar.js health.js; do
-              FOUND=$(find temp_qq -name "$f" | head -n 1)
-              if [ -n "$FOUND" ]; then
-                cp "$FOUND" "www/ext/$f"
-                echo "✅ 已提取: $FOUND -> www/ext/$f"
-              else
-                echo "⚠️ 未找到: $f"
-              fi
-            done
-
-            # 完整替换所有商店 JS / CSS 文件
-            find temp_qq -type f \( -name "*shop*.js" -o -name "*shop*.css" \) ! -name "*workshop*" | while read -r QQ_FILE; do
-              FNAME=$(basename "$QQ_FILE")
-              UWU_FILE=$(find www -name "$FNAME" ! -name "*workshop*" | head -n 1)
-              if [ -n "$UWU_FILE" ]; then
-                cp "$QQ_FILE" "$UWU_FILE"
-                echo "✅ 已替换原版商店文件: $QQ_FILE -> $UWU_FILE"
-              else
-                cp "$QQ_FILE" "www/ext/$FNAME"
-                echo "✅ 已提取商店扩展文件: $QQ_FILE -> www/ext/$FNAME"
-              fi
-            done
-
-            # 完整覆盖绘画工坊目录（image-workshop/）及相关锁脸/工坊单文件
-            replace_module_dir "image-workshop" "js/modules/image-workshop"
-            find temp_qq -type f \( -name "*workshop*.js" -o -name "*workshop*.css" -o -name "*face*lock*.js" -o -name "*face*lock*.css" -o -name "*gpt*image*.js" \) ! -path "*/image-workshop/*" | while read -r QQ_FILE; do
-              FNAME=$(basename "$QQ_FILE")
-              UWU_FILE=$(find www -name "$FNAME" ! -path "*/image-workshop/*" | head -n 1)
-              if [ -n "$UWU_FILE" ]; then
-                cp "$QQ_FILE" "$UWU_FILE"
-                echo "✅ 已替换绘画工坊/锁脸文件: $QQ_FILE -> $UWU_FILE"
-              else
-                cp "$QQ_FILE" "www/ext/$FNAME"
-                echo "✅ 已提取绘画工坊/锁脸扩展文件: $QQ_FILE -> www/ext/$FNAME"
-              fi
-            done
-
-            # 完整覆盖 qqdffumu 偷看手机（peek）目录及所有单文件
-            replace_module_dir "peek" "js/modules/peek"
-            find temp_qq -type f \( -name "*peek*.js" -o -name "*peek*.css" \) ! -path "*/peek/*" | while read -r QQ_FILE; do
-              FNAME=$(basename "$QQ_FILE")
-              UWU_FILE=$(find www -name "$FNAME" ! -path "*/peek/*" | head -n 1)
-              if [ -n "$UWU_FILE" ]; then
-                cp "$QQ_FILE" "$UWU_FILE"
-                echo "✅ 已替换偷看手机文件: $QQ_FILE -> $UWU_FILE"
-              else
-                cp "$QQ_FILE" "www/ext/$FNAME"
-                echo "✅ 已提取偷看手机扩展文件: $QQ_FILE -> www/ext/$FNAME"
-              fi
-            done
-
-            # 完整覆盖 qqdffumu 动态（moments）目录及所有单文件
-            replace_module_dir "moments" "js/modules/moments"
-            find temp_qq -type f \( -name "*moment*.js" -o -name "*moment*.css" \) ! -path "*/moments/*" | while read -r QQ_FILE; do
-              FNAME=$(basename "$QQ_FILE")
-              UWU_FILE=$(find www -name "$FNAME" ! -path "*/moments/*" | head -n 1)
-              if [ -n "$UWU_FILE" ]; then
-                cp "$QQ_FILE" "$UWU_FILE"
-                echo "✅ 已替换动态文件: $QQ_FILE -> $UWU_FILE"
-              else
-                cp "$QQ_FILE" "www/ext/$FNAME"
-                echo "✅ 已提取动态扩展文件: $QQ_FILE -> www/ext/$FNAME"
-              fi
-            done
-
-            # 用 Node 从 qqdffumu 完整迁移：商城 + 绘画工坊(含锁脸) + 偷看手机 + 动态 的 HTML 骨架、样式/脚本引入，以及商店 AI 提示词桥接
-            QQ_INDEX=$(find temp_qq -name "index.html" | head -n 1)
-            if [ -n "$QQ_INDEX" ]; then
-              QQ_INDEX_PATH="$QQ_INDEX" node << 'NODE_MERGE'
-              const fs = require('fs');
-              const path = require('path');
-              const qqPath = process.env.QQ_INDEX_PATH;
-              const uwuPath = 'www/index.html';
-              if (!fs.existsSync(qqPath) || !fs.existsSync(uwuPath)) process.exit(0);
-
-              let qqHtml = fs.readFileSync(qqPath, 'utf8');
-              let uwuHtml = fs.readFileSync(uwuPath, 'utf8');
-
-              function extractBlockById(html, targetId) {
-                const escId = targetId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-                const openRe = new RegExp('<([a-zA-Z0-9]+)\\b[^>]*\\bid\\s*=\\s*["\']' + escId + '["\'][^>]*>', 'i');
-                const m = openRe.exec(html);
-                if (!m) return null;
-                const tag = m[1].toLowerCase();
-                const start = m.index;
-                let pos = start + m[0].length;
-                if (/\/>\s*$/.test(m[0])) return { start, end: pos, html: html.slice(start, pos) };
-
-                const tagRe = new RegExp('<(\\/?)' + tag + '\\b[^>]*>', 'gi');
-                tagRe.lastIndex = pos;
-                let depth = 1;
-                let tm;
-                while ((tm = tagRe.exec(html)) !== null) {
-                  if (tm[1] === '/') {
-                    depth--;
-                    if (depth === 0) {
-                      const end = tm.index + tm[0].length;
-                      return { start, end, html: html.slice(start, end) };
-                    }
-                  } else if (!/\/>\s*$/.test(tm[0])) {
-                    depth++;
-                  }
-                }
-                return null;
-              }
-
-              // 1) 扫描 qqdffumu 中所有 shop / workshop / 锁脸 / peek / moments 的主页面与独立弹窗
-              const candidates = [];
-              const idRe = /\bid\s*=\s*["']([^"']*(?:shop|workshop|image-workshop|iw-|face-?lock|char-?prompt|peek|moment)[^"']*)["']/gi;
-              let im;
-              while ((im = idRe.exec(qqHtml)) !== null) {
-                const id = im[1];
-                if (/screen|modal|sheet|overlay|dialog|popup|drawer|panel|page|view|editor|picker|viewer|menu/i.test(id)) {
-                  if (!candidates.includes(id)) candidates.push(id);
-                }
-              }
-
-              const blocks = [];
-              for (const id of candidates) {
-                const blk = extractBlockById(qqHtml, id);
-                if (blk) blocks.push({ id, ...blk });
-              }
-              blocks.sort((a, b) => a.start - b.start);
-
-              const topBlocks = [];
-              for (const b of blocks) {
-                const nested = topBlocks.some(p => b.start >= p.start && b.end <= p.end);
-                if (!nested) topBlocks.push(b);
-              }
-
-              for (const b of topBlocks) {
-                const uwuBlock = extractBlockById(uwuHtml, b.id);
-                if (uwuBlock) {
-                  uwuHtml = uwuHtml.slice(0, uwuBlock.start) + b.html + uwuHtml.slice(uwuBlock.end);
-                  console.log('✅ 已替换 HTML 模块: #' + b.id);
-                } else {
-                  uwuHtml = uwuHtml.replace(/<\/body>/i, b.html + '\n</body>');
-                  console.log('✅ 已新增 HTML 模块: #' + b.id);
-                }
-              }
-
-              // 2) 自动补齐 qqdffumu index.html 中针对 image-workshop / workshop / face / shop / peek / moments 的缺失 CSS 与 JS 引入
-              const targetAssetRe = /(?:image-workshop\/|workshop|face-?lock|gpt-?image|shop|peek|moment)/i;
-
-              const qqLinks = [...qqHtml.matchAll(/<link\b[^>]*rel\s*=\s*["']stylesheet["'][^>]*href\s*=\s*["']([^"']+)["'][^>]*>/gi)];
-              for (const m of qqLinks) {
-                const href = m[1];
-                if (!targetAssetRe.test(href) || /^https?:\/\//i.test(href)) continue;
-                const cleanHref = href.split('?')[0].replace(/^\.\//, '');
-                const fname = path.basename(cleanHref);
-                if (uwuHtml.indexOf(fname) < 0 && fs.existsSync(path.join('www', cleanHref))) {
-                  uwuHtml = uwuHtml.replace(/<\/head>/i, `<link rel="stylesheet" href="${cleanHref}">\n</head>`);
-                  console.log('✅ 已补齐样式引入: ' + cleanHref);
-                }
-              }
-
-              const qqScripts = [...qqHtml.matchAll(/<script\b[^>]*src\s*=\s*["']([^"']+)["'][^>]*>\s*<\/script>/gi)];
-              for (const m of qqScripts) {
-                const src = m[1];
-                if (!targetAssetRe.test(src) || /^https?:\/\//i.test(src)) continue;
-                const cleanSrc = src.split('?')[0].replace(/^\.\//, '');
-                const fname = path.basename(cleanSrc);
-                if (uwuHtml.indexOf(fname) < 0 && fs.existsSync(path.join('www', cleanSrc))) {
-                  uwuHtml = uwuHtml.replace(/<\/body>/i, `<script src="${cleanSrc}"></script>\n</body>`);
-                  console.log('✅ 已补齐脚本引入: ' + cleanSrc);
-                }
-              }
-
-              // 3) 扫描 qqdffumu 的 chat_ai_prompt.js 提取原版商店 AI 指令说明，生成桥接文件 www/ext/qq_shop_bridge.js
-              function walkFiles(dir, out = []) {
-                if (!fs.existsSync(dir)) return out;
-                for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
-                  const full = path.join(dir, ent.name);
-                  if (ent.isDirectory()) walkFiles(full, out);
-                  else out.push(full);
-                }
-                return out;
-              }
-
-              const qqAllFiles = walkFiles('temp_qq');
-              const qqPromptFile = qqAllFiles.find(f => /chat_ai_prompt\.js$/i.test(f));
-              let extractedShopPrompt = '';
-              if (qqPromptFile) {
-                const pCode = fs.readFileSync(qqPromptFile, 'utf8');
-                const lines = pCode.split(/\r?\n/);
-                const picked = [];
-                for (let i = 0; i < lines.length; i++) {
-                  const line = lines[i];
-                  if (/(?:外卖|快递|商店|商城|代付|点单|下单)/.test(line) && /[\[\【\@]/.test(line)) {
-                    const cleaned = line
-                      .replace(/^\s*(?:return|const|let|var|\+|,)?\s*['"`]?/, '')
-                      .replace(/['"`]\s*[;,\+]?\s*$/, '')
-                      .trim();
-                    if (cleaned.length >= 6 && cleaned.length <= 260 && !picked.includes(cleaned)) {
-                      picked.push(cleaned);
-                    }
-                  }
-                }
-                if (picked.length > 0) {
-                  extractedShopPrompt = picked.slice(0, 12).join('\n');
-                  console.log('✅ 已从 qqdffumu 提取商店 AI 指令片段 (' + picked.length + ' 条)');
-                }
-              }
-
-              // 扫描 qqdffumu 商店脚本导出的全局函数名用于日志排查
-              const qqShopJs = qqAllFiles.filter(f => /shop.*\.js$/i.test(path.basename(f)) && !/workshop/i.test(f));
-              const shopExports = [];
-              for (const sf of qqShopJs) {
-                const sc = fs.readFileSync(sf, 'utf8');
-                for (const fm of sc.matchAll(/(?:window\.([a-zA-Z0-9_$]+)\s*=|function\s+([a-zA-Z0-9_$]*shop[a-zA-Z0-9_$]*)\s*\()/gi)) {
-                  const name = fm[1] || fm[2];
-                  if (name && !shopExports.includes(name)) shopExports.push(name);
-                }
-              }
-              console.log('ℹ️ 检测到 qqdffumu 商店导出标识: ' + (shopExports.join(', ') || '无'));
-
-              fs.writeFileSync(
-                'www/ext/qq_shop_bridge.js',
-                'window.__QQ_SHOP_PROMPT_EXTRACTED = ' + JSON.stringify(extractedShopPrompt) + ';\n' +
-                'window.__QQ_SHOP_EXPORTS = ' + JSON.stringify(shopExports) + ';\n',
-                'utf8'
-              );
-
-              fs.writeFileSync(uwuPath, uwuHtml, 'utf8');
-          NODE_MERGE
-            fi
-          fi
-
-          # 3. 外网 CSS / JS / 字体本地化，消除 iOS 启动黑屏等待
-          node << 'EOF'
-          const fs = require('fs');
-          const path = require('path');
-          const https = require('https');
-          const http = require('http');
-
-          const WWW_DIR = path.resolve('www');
-          const VENDOR_DIR = path.join(WWW_DIR, 'local_vendor');
-          fs.mkdirSync(VENDOR_DIR, { recursive: true });
-
-          const urlToLocal = new Map();
-          let counter = 0;
-
-          function download(url, redirects = 0) {
-            return new Promise((resolve) => {
-              if (redirects > 5) return resolve(null);
-              const client = url.startsWith('https') ? https : http;
-              const req = client.get(url, {
-                headers: {
-                  'User-Agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1',
-                  'Accept': '*/*'
-                },
-                timeout: 15000
-              }, (res) => {
-                if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
-                  const nextUrl = new URL(res.headers.location, url).href;
-                  res.resume();
-                  return resolve(download(nextUrl, redirects + 1));
-                }
-                if (res.statusCode !== 200) {
-                  res.resume();
-                  return resolve(null);
-                }
-                const chunks = [];
-                res.on('data', (c) => chunks.push(c));
-                res.on('end', () => resolve({
-                  buf: Buffer.concat(chunks),
-                  contentType: res.headers['content-type'] || ''
-                }));
-              });
-              req.on('error', () => resolve(null));
-              req.on('timeout', () => { req.destroy(); resolve(null); });
-            });
-          }
-
-          function guessExt(url, contentType, fallbackExt) {
-            if (fallbackExt) return fallbackExt;
-            const cleanUrl = url.split('?')[0].split('#')[0];
-            const m = cleanUrl.match(/\.([a-zA-Z0-9]{1,6})$/);
-            if (m) return '.' + m[1].toLowerCase();
-            if (contentType.includes('css')) return '.css';
-            if (contentType.includes('javascript')) return '.js';
-            if (contentType.includes('woff2')) return '.woff2';
-            if (contentType.includes('woff')) return '.woff';
-            if (contentType.includes('ttf')) return '.ttf';
-            return '.bin';
-          }
-
-          async function localizeUrl(rawUrl, fallbackExt = '') {
-            if (!rawUrl || !/^https?:\/\//i.test(rawUrl)) return null;
-            if (urlToLocal.has(rawUrl)) return urlToLocal.get(rawUrl);
-
-            const res = await download(rawUrl);
-            if (!res) return null;
-
-            const ext = guessExt(rawUrl, res.contentType, fallbackExt);
-            const fileName = `asset_${counter++}${ext}`;
-            const filePath = path.join(VENDOR_DIR, fileName);
-
-            if (ext === '.css' || res.contentType.includes('text/css')) {
-              let cssText = res.buf.toString('utf8');
-              const urlMatches = [...cssText.matchAll(/url\(\s*(['"]?)(https?:\/\/[^)'"\s]+)\1\s*\)/gi)];
-              for (const match of urlMatches) {
-                const subUrl = match[2];
-                const subLocal = await localizeUrl(subUrl);
-                if (subLocal) {
-                  cssText = cssText.split(subUrl).join(path.basename(subLocal));
-                }
-              }
-              fs.writeFileSync(filePath, cssText, 'utf8');
-            } else {
-              fs.writeFileSync(filePath, res.buf);
-            }
-
-            const relPath = `local_vendor/${fileName}`;
-            urlToLocal.set(rawUrl, relPath);
-            return relPath;
-          }
-
-          async function processHtml(htmlPath) {
-            if (!fs.existsSync(htmlPath)) return;
-            let html = fs.readFileSync(htmlPath, 'utf8');
-
-            const links = html.match(/<link\b[^>]*>/gi) || [];
-            for (const tag of links) {
-              if (!/rel\s*=\s*["']?stylesheet["']?/i.test(tag)) continue;
-              const hrefMatch = tag.match(/href\s*=\s*(["'])(https?:\/\/[^"']+)\1/i);
-              if (!hrefMatch) continue;
-              const origUrl = hrefMatch[2];
-              const localPath = await localizeUrl(origUrl, '.css');
-              if (localPath) {
-                const newTag = tag
-                  .replace(origUrl, localPath)
-                  .replace(/\s+integrity\s*=\s*(["'])[^"']*\1/gi, '')
-                  .replace(/\s+crossorigin(?:\s*=\s*(["'])[^"']*\1)?/gi, '');
-                html = html.replace(tag, newTag);
-              } else {
-                const nonBlocking = tag.replace(/<link\b/i, '<link media="print" onload="this.media=\'all\'"');
-                html = html.replace(tag, nonBlocking);
-              }
-            }
-
-            const scripts = html.match(/<script\b[^>]*><\/script>|<script\b[^>]*>/gi) || [];
-            for (const tag of scripts) {
-              const srcMatch = tag.match(/src\s*=\s*(["'])(https?:\/\/[^"']+)\1/i);
-              if (!srcMatch) continue;
-              const origUrl = srcMatch[2];
-              const localPath = await localizeUrl(origUrl, '.js');
-              if (localPath) {
-                const newTag = tag
-                  .replace(origUrl, localPath)
-                  .replace(/\s+integrity\s*=\s*(["'])[^"']*\1/gi, '')
-                  .replace(/\s+crossorigin(?:\s*=\s*(["'])[^"']*\1)?/gi, '');
-                html = html.replace(tag, newTag);
-              }
-            }
-
-            html = html.replace(/<link\b[^>]*rel\s*=\s*["']?(?:preconnect|dns-prefetch)["']?[^>]*>/gi, '');
-            fs.writeFileSync(htmlPath, html, 'utf8');
-          }
-
-          async function processCssFiles(dir) {
-            for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-              const full = path.join(dir, entry.name);
-              if (entry.isDirectory()) {
-                if (full !== VENDOR_DIR) await processCssFiles(full);
-              } else if (entry.name.endsWith('.css')) {
-                let css = fs.readFileSync(full, 'utf8');
-                const imports = [...css.matchAll(/@import\s+(?:url\(\s*)?(['"]?)(https?:\/\/[^)'"\s;]+)\1\s*\)?[^;]*;/gi)];
-                for (const m of imports) {
-                  const subLocal = await localizeUrl(m[2], '.css');
-                  if (subLocal) {
-                    const rel = path.relative(path.dirname(full), path.join(WWW_DIR, subLocal)).split(path.sep).join('/');
-                    css = css.replace(m[0], `@import url("${rel}");`);
-                  } else {
-                    css = css.replace(m[0], '');
-                  }
-                }
-                fs.writeFileSync(full, css, 'utf8');
-              }
-            }
-          }
-
-          (async () => {
-            await processHtml(path.join(WWW_DIR, 'index.html'));
-            await processCssFiles(WWW_DIR);
-          })();
-          EOF
-
-          # 4. 定位扩展资源路径
-          OHNI_CSS=$([ -f www/ext/ohni.css ] && echo "ext/ohni.css" || (cd www && find . -name "ohni.css" | head -n 1 | sed 's|^\./||'))
-          OHNI_JS=$([ -f www/ext/ohni.js ] && echo "ext/ohni.js" || (cd www && find . -name "ohni.js" | head -n 1 | sed 's|^\./||'))
-          WALLET_CSS=$([ -f www/ext/wallet.css ] && echo "ext/wallet.css" || (cd www && find . -name "wallet.css" | head -n 1 | sed 's|^\./||'))
-          WALLET_JS=$([ -f www/ext/wallet.js ] && echo "ext/wallet.js" || (cd www && find . -name "wallet.js" | head -n 1 | sed 's|^\./||'))
-          CAL_JS=$([ -f www/ext/calendar.js ] && echo "ext/calendar.js" || (cd www && find . -name "calendar.js" | head -n 1 | sed 's|^\./||'))
-          HEALTH_JS=$([ -f www/ext/health.js ] && echo "ext/health.js" || (cd www && find . -name "health.js" | head -n 1 | sed 's|^\./||'))
-
-          # 5. 注入适配样式
-          cat << 'EOF' >> www/index.html
-          <style>
-            html, body { background-color: #1a1a1c !important; }
-            * { -webkit-touch-callout: none !important; -webkit-user-select: none !important; user-select: none !important; }
-            input, textarea, [contenteditable="true"] { -webkit-user-select: text !important; user-select: text !important; }
-            img { pointer-events: none !important; }
-            img.message-avatar, .avlib-item img { pointer-events: auto !important; }
-
-            /* 锁定聊天顶栏层级 */
-            #chat-screen .chat-header,
-            #chat-room-screen .chat-header,
-            #chat-screen .header,
-            .chat-screen .chat-header {
-              position: relative !important;
-              z-index: 60 !important;
-            }
-
-            /* 聊天室内强制隐藏全局底栏 */
-            #chat-screen.active ~ .bottom-nav,
-            #chat-room-screen.active ~ .bottom-nav,
-            body.in-chat-room .bottom-nav {
-              display: none !important;
-              visibility: hidden !important;
-              opacity: 0 !important;
-              pointer-events: none !important;
-            }
-
-            /* 仅在社区主界面恢复底栏显示 */
-            body.uwu-comm-active:not(.in-chat-room) .bottom-nav {
-              display: flex !important;
-              visibility: visible !important;
-              opacity: 1 !important;
-              z-index: 9000 !important;
-            }
-
-            /* 亲属卡防重影 & iOS 钱包卡堆跟手滑动 */
-            .message-bubble-row .wl-invite + .wl-invite { display: none !important; }
-            .wl-deck-wrap, .wl-deck, .wl-card { touch-action: pan-y !important; }
-
-            /* 日历与健康弹窗层级 */
-            #cal-modal.visible, #health-modal.visible {
-              display: flex !important;
-              z-index: 9995 !important;
-            }
-
-            /* Oh!匿 独立全屏容器 */
-            #ohni-standalone-screen {
-              position: fixed !important; inset: 0 !important; width: 100% !important; height: 100% !important;
-              z-index: 9500 !important; background: var(--bg-color, #f8f9fa) !important;
-              display: none !important; flex-direction: column !important; overflow: hidden !important;
-            }
-            #ohni-standalone-screen.active { display: flex !important; }
-            html[data-ui="dark"] #ohni-standalone-screen { background: #141516 !important; }
-
-            /* 独立真投票卡片样式 */
-            .vote-poll {
-              width: 185px; padding: 11px 11px 9px; border: 0; border-radius: 16px;
-              background: linear-gradient(160deg, color-mix(in srgb, var(--primary-color, #cee4f1) 34%, #fff) 0%, #fff 64%);
-              box-shadow: 0 4px 14px rgba(0, 0, 0, .07), 0 0 0 1px rgba(0, 0, 0, .04);
-              color: #2a3032; text-align: left;
-            }
-            .vote-poll .vote-card-head { display: flex; align-items: center; gap: 7px; margin-bottom: 8px; }
-            .vote-poll .vote-card-icon {
-              width: 24px; height: 24px; flex: 0 0 24px; padding: 5px; box-sizing: border-box; border-radius: 50%;
-              background: var(--primary-color, #cee4f1); fill: #2a3032;
-            }
-            .vote-poll .vote-card-title { font-size: 13px; font-weight: 700; color: #2a3032; line-height: 1.3; }
-            .vote-poll .vote-card-sub { margin-top: 2px; font-size: 10px; color: #8a9496; }
-            .vote-poll .vote-options { display: flex; flex-direction: column; gap: 5px; }
-            .vote-poll .vote-option-text { font-size: 12px; flex: 1; color: #2a3032; }
-            .vote-poll .vote-option {
-              display: flex; align-items: center; gap: 6px; position: relative; overflow: hidden; padding: 6px 8px; border-radius: 10px;
-              background: rgba(0, 0, 0, .045); cursor: pointer;
-            }
-            .vote-poll .vote-option::before {
-              content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: var(--p, 0%); pointer-events: none;
-              background: color-mix(in srgb, var(--primary-color, #cee4f1) 70%, transparent); transition: width .35s ease;
-            }
-            .vote-poll .vote-option > * { position: relative; z-index: 1; }
-            .vote-poll .vote-option.selected { box-shadow: inset 0 0 0 1.5px #2a3032; }
-            .vote-poll .vote-check { width: 14px; height: 14px; flex: 0 0 14px; box-sizing: border-box; border: 1.5px solid #b9c0c2; background: #fff; border-radius: 50%; position: relative; }
-            .vote-poll .vote-option.selected .vote-check { border-color: #2a3032; }
-            .vote-poll .vote-option.selected .vote-check::after {
-              content: ''; position: absolute; inset: 2px; border-radius: 50%; background: #2a3032;
-            }
-            .vote-poll .vote-voter-chip { font-size: 9px; padding: 1px 5px; border-radius: 6px; background: rgba(255, 255, 255, .9); color: #5b6568; }
-            .vote-poll .vote-add-row { margin-top: 6px; display: flex; gap: 4px; }
-            .vote-poll .vote-add-btn { width: 100%; border: 1.5px dashed #c3c9cb; background: transparent; border-radius: 10px; color: #7d878a; padding: 5px; font-size: 11px; cursor: pointer; }
-            .vote-poll .vote-add-input { flex: 1; min-width: 0; border: 0; background: #f1f3f4; border-radius: 10px; padding: 5px 8px; font-size: 12px; color: #222; }
-            .vote-poll .vote-add-confirm { border: 0; border-radius: 10px; background: #2a3032; color: #fff; padding: 5px 9px; font-size: 11px; cursor: pointer; }
-
-            /* 独立真问卷卡片样式 */
-            .qn-modepill { display: inline-block; font-size: 10px; padding: 2px 7px; border-radius: 9px; background: rgba(0, 0, 0, .06); color: #6d777a; }
-            .qn-card {
-              width: 188px; padding: 11px 12px 10px; border: 0; border-radius: 16px; overflow: hidden; position: relative;
-              background: linear-gradient(160deg, color-mix(in srgb, var(--primary-color, #cee4f1) 34%, #fff) 0%, #fff 64%);
-              box-shadow: 0 4px 14px rgba(0, 0, 0, .07), 0 0 0 1px rgba(0, 0, 0, .04);
-              color: #2a3032; text-align: left;
-            }
-            .qn-card .qn-quote {
-              position: absolute; right: 10px; top: -12px; font-size: 70px; line-height: 1; pointer-events: none;
-              font-family: Georgia, serif; color: color-mix(in srgb, var(--primary-color, #cee4f1) 70%, #fff); opacity: .5;
-            }
-            .qn-card .qn-top { display: flex; align-items: center; gap: 5px; margin-bottom: 7px; position: relative; z-index: 1; }
-            .qn-card .qn-tag {
-              display: inline-flex; align-items: center; gap: 4px; font-size: 10px;
-              padding: 2px 8px 2px 6px; border-radius: 9px; background: var(--primary-color, #cee4f1); color: #2a3032; font-weight: 600;
-            }
-            .qn-card .qn-title { position: relative; z-index: 1; font-weight: 700; font-size: 14px; line-height: 1.35; color: #2a3032; word-break: break-word; }
-            .qn-card .qn-meta { margin: 6px 0 9px; font-size: 10px; color: #8a9496; position: relative; z-index: 1; }
-            .qn-card .qn-action-row { position: relative; z-index: 1; }
-            .qn-card .qn-action { width: 100%; border: 0; background: color-mix(in srgb, var(--primary-color, #cee4f1) 65%, #fff); color: #2a3032; font-weight: 600; padding: 6px; border-radius: 14px; font-size: 12px; cursor: pointer; }
-            .qn-card .qn-action.qn-waiting { background: rgba(0,0,0,0.05); color已按你的要求改好完整的 GitHub Actions 打包脚本，覆盖了 **qqdffumu 的绘画工坊（含锁脸）、偷看手机、动态、以及 AI 商店支持**，直接替换原来的工作流文件即可运行。
-             
-             name: Build MiniPhone IPA
-             on:
-                    workflow_dispatch:
-
-             jobs:
-               build:
-                runs-on: macos-latest
-                steps:
-          - name: Checkout repository
-                uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-
-      - name: Extract Archives, Merge Modules, Localize Assets, and Inject Adapter
-        run: |
-          brew install unar
-          mkdir -p temp_uwu temp_qq www www/ext
-
-          # 1. 解压 UwU 底包
-          UWU_ARCHIVE=$(ls *UwU* *uwu* *.rar 2>/dev/null | head -n 1)
-          echo "使用底包: $UWU_ARCHIVE"
-          unar -f -o temp_uwu "$UWU_ARCHIVE"
-          INDEX_PATH=$(find temp_uwu -name "index.html" | head -n 1)
-          WEB_ROOT=$(dirname "$INDEX_PATH")
-          cp -r "$WEB_ROOT"/* www/
-          rm -f www/sw.js www/_redirects www/manifest.json
-          sed -i '' 's/serviceWorker/disabledServiceWorker/g' www/index.html
-
-          # 2. 解压 qqdffumu 功能包（优先锁定 qqdffumu，避免误抓其他 zip；自动处理套娃 zip）
-          QQ_ARCHIVE=$(ls *qqdffumu*.zip 2>/dev/null | head -n 1)
-          if [ -z "$QQ_ARCHIVE" ]; then
-            QQ_ARCHIVE=$(ls *.zip 2>/dev/null | grep -vi 'xinovo' | head -n 1)
-          fi
-
-          if [ -n "$QQ_ARCHIVE" ]; then
-            echo "使用功能包: $QQ_ARCHIVE"
-            unar -f -o temp_qq "$QQ_ARCHIVE"
-            INNER_ZIP=$(find temp_qq -maxdepth 3 -name "*.zip" | head -n 1)
-            if [ -n "$INNER_ZIP" ]; then
-              echo "检测到内层压缩包，继续解压: $INNER_ZIP"
-              unar -f -o temp_qq/inner "$INNER_ZIP"
-            fi
-
             QQ_INDEX=$(find temp_qq -name "index.html" | head -n 1)
             QQ_ROOT=$(dirname "$QQ_INDEX")
             echo "功能包根目录: $QQ_ROOT"
@@ -679,7 +102,7 @@ jobs:
               fi
             done
 
-            # 用 Node 完整迁移商城 + 绘画工坊（含锁脸）+ 偷看手机 + 动态的 HTML 骨架、弹窗及缺失的 JS/CSS 引入
+            # 用 Node 完整迁移商店 + 绘画工坊 + 偷看手机 + 动态的 HTML 骨架、所有依赖弹窗及 CSS/JS 引入
             if [ -n "$QQ_INDEX" ]; then
               QQ_INDEX_PATH="$QQ_INDEX" QQ_ROOT_DIR="$QQ_ROOT" node << 'NODE_MERGE'
               const fs = require('fs');
@@ -720,19 +143,49 @@ jobs:
                 return null;
               }
 
-              // 1) 扫描 qqdffumu 中所有商店 / 绘画工坊 / 锁脸 / 偷看手机 / 动态主页面与独立弹窗
-              const candidates = [];
-              const idRe = /\bid\s*=\s*["']([^"']*(?:shop|workshop|image-workshop|iw-|char-prompt|face-lock|gpt-ref|peek|moment)[^"']*)["']/gi;
+              // 1) 收集候选 ID：关键词匹配 + 扫描 peek/moments/shop/workshop 的 JS 里引用的所有 DOM ID
+              const candidateSet = new Set();
+              const idRe = /\bid\s*=\s*["']([^"']*(?:shop|workshop|image-workshop|iw-|char-prompt|face-lock|gpt-ref|peek|moment|story|pyq|flip-bag|unlock)[^"']*)["']/gi;
               let im;
               while ((im = idRe.exec(qqHtml)) !== null) {
                 const id = im[1];
-                if (/screen|modal|sheet|overlay|dialog|popup|drawer|panel/i.test(id)) {
-                  if (!candidates.includes(id)) candidates.push(id);
+                if (/screen|modal|sheet|overlay|dialog|popup|drawer|panel|editor|viewer/i.test(id)) {
+                  candidateSet.add(id);
                 }
               }
 
+              function walkFiles(dir, out = []) {
+                if (!fs.existsSync(dir)) return out;
+                for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+                  const full = path.join(dir, entry.name);
+                  if (entry.isDirectory()) walkFiles(full, out);
+                  else out.push(full);
+                }
+                return out;
+              }
+
+              const targetJsFiles = walkFiles(qqRoot).filter(f =>
+                f.endsWith('.js') && /(?:peek|moment|shop|workshop|image-workshop|face)/i.test(f)
+              );
+              for (const jsFile of targetJsFiles) {
+                const txt = fs.readFileSync(jsFile, 'utf8');
+                for (const m of txt.matchAll(/getElementById\(\s*['"]([^'"]+)['"]\s*\)/g)) {
+                  const id = m[1];
+                  if (/screen|modal|sheet|overlay|dialog|popup|drawer|panel/i.test(id)) {
+                    candidateSet.add(id);
+                  }
+                }
+                for (const m of txt.matchAll(/querySelector(?:All)?\(\s*['"]#([a-zA-Z0-9_-]+)['"]/g)) {
+                  const id = m[1];
+                  if (/screen|modal|sheet|overlay|dialog|popup|drawer|panel/i.test(id)) {
+                    candidateSet.add(id);
+                  }
+                }
+              }
+
+              // 提取块并过滤掉已被父容器覆盖的子块
               const blocks = [];
-              for (const id of candidates) {
+              for (const id of candidateSet) {
                 const blk = extractBlockById(qqHtml, id);
                 if (blk) blocks.push({ id, ...blk });
               }
@@ -744,13 +197,27 @@ jobs:
                 if (!nested) topBlocks.push(b);
               }
 
+              // 找到 UwU 中主屏幕的同级挂载点（避免新增的 .screen 被塞到 </body> 导致丢掉容器样式）
+              function insertNewBlock(html, blkHtml) {
+                const isScreen = /class\s*=\s*["'][^"']*\bscreen\b/i.test(blkHtml.slice(0, 260));
+                if (isScreen) {
+                  for (const anchorId of ['moments-screen', 'peek-screen', 'shop-screen', 'chat-room-screen', 'home-screen']) {
+                    const anchor = extractBlockById(html, anchorId);
+                    if (anchor) {
+                      return html.slice(0, anchor.end) + '\n' + blkHtml + html.slice(anchor.end);
+                    }
+                  }
+                }
+                return html.replace(/<\/body>/i, blkHtml + '\n</body>');
+              }
+
               for (const b of topBlocks) {
                 const uwuBlock = extractBlockById(uwuHtml, b.id);
                 if (uwuBlock) {
                   uwuHtml = uwuHtml.slice(0, uwuBlock.start) + b.html + uwuHtml.slice(uwuBlock.end);
                   console.log('✅ 已替换 HTML 模块: #' + b.id);
                 } else {
-                  uwuHtml = uwuHtml.replace(/<\/body>/i, b.html + '\n</body>');
+                  uwuHtml = insertNewBlock(uwuHtml, b.html);
                   console.log('✅ 已新增 HTML 模块: #' + b.id);
                 }
               }
@@ -782,19 +249,15 @@ jobs:
                 }
               }
 
-              fs.writeFileSync(uwuPath, uwuHtml, 'utf8');
+              // 3) 若 moments.css / peek.css 存在于 www 下但 index.html 没显式引入，兜底追加
+              for (const cssRel of ['css/modules/moments.css', 'css/modules/peek.css', 'css/modules/shop.css']) {
+                if (fs.existsSync(path.join('www', cssRel)) && uwuHtml.indexOf(cssRel) < 0) {
+                  uwuHtml = uwuHtml.replace(/<\/head>/i, `<link rel="stylesheet" href="${cssRel}">\n</head>`);
+                  console.log('✅ 兜底补齐 CSS 引入: ' + cssRel);
+                }
+              }
 
-              // 3) 探测 qqdffumu 的商店 AI 接口与指令格式（打印到构建日志，便于后续排查）
-              console.log('--- [探测 qqdffumu 商店与锁脸关键信息] ---');
-              ['js/modules/shop.js', 'js/modules/chat_ai_prompt.js', 'js/modules/chat_ai.js'].forEach(rel => {
-                const fp = path.join(qqRoot, rel);
-                if (!fs.existsSync(fp)) return;
-                const txt = fs.readFileSync(fp, 'utf8');
-                const fnMatches = [...txt.matchAll(/(?:window\.|function\s+)([a-zA-Z0-9_]*shop[a-zA-Z0-9_]*)/gi)].map(x => x[1]);
-                if (fnMatches.length) console.log(`[${rel}] 商店函数:`, [...new Set(fnMatches)].slice(0, 15).join(', '));
-                const tagMatches = [...txt.matchAll(/(\[[^\]]*(?:外卖|快递|商店|订单|下单)[^\]]*\]|@@[A-Z_]*SHOP[^@]*@@)/g)].map(x => x[1]);
-                if (tagMatches.length) console.log(`[${rel}] 商店指令特征:`, [...new Set(tagMatches)].slice(0, 10).join(' | '));
-              });
+              fs.writeFileSync(uwuPath, uwuHtml, 'utf8');
           NODE_MERGE
             fi
           fi
@@ -1142,7 +605,7 @@ jobs:
             .avlib-act { border: 0; background: transparent; padding: 2px; font-size: 12px; color: #333; cursor: pointer; }
             .avlib-act.muted { color: #8c9398; }
             .avlib-act.del { color: #d97373; }
-                        .avlib-form { border-top: 1px solid #f0f1f2; margin-top: 10px; padding-top: 12px; display: flex; flex-direction: column; gap: 8px; }
+            .avlib-form { border-top: 1px solid #f0f1f2; margin-top: 10px; padding-top: 12px; display: flex; flex-direction: column; gap: 8px; }
             .avlib-form input {
               width: 100%; height: 38px; box-sizing: border-box; border: 0; border-radius: 12px;
               background: #f1f3f4; padding: 0 12px; font-size: 13px; color: #222;
@@ -1156,7 +619,7 @@ jobs:
           </style>
           EOF
 
-          # 引入扩展文件（含可能新增到 www/ext/ 的 shop 与 workshop 扩展文件）
+          # 引入扩展文件
           cat << EOF >> www/index.html
           ${OHNI_CSS:+<link rel="stylesheet" href="$OHNI_CSS">}
           ${WALLET_CSS:+<link rel="stylesheet" href="$WALLET_CSS">}
@@ -1165,10 +628,10 @@ jobs:
           ${CAL_JS:+<script src="$CAL_JS"></script>}
           ${HEALTH_JS:+<script src="$HEALTH_JS"></script>}
           EOF
-          for f in www/ext/*shop*.css www/ext/*workshop*.css; do
+          for f in www/ext/*shop*.css www/ext/*workshop*.css www/ext/*peek*.css www/ext/*moment*.css; do
             [ -f "$f" ] && echo "<link rel=\"stylesheet\" href=\"ext/$(basename "$f")\">" >> www/index.html
           done
-          for f in www/ext/*shop*.js www/ext/*workshop*.js; do
+          for f in www/ext/*shop*.js www/ext/*workshop*.js www/ext/*peek*.js www/ext/*moment*.js; do
             [ -f "$f" ] && echo "<script src=\"ext/$(basename "$f")\"></script>" >> www/index.html
           done
 
@@ -1308,12 +771,14 @@ jobs:
                 window.UmuWallet.promptText = wrapped;
               }
 
-              // 2) 实时感知提示词生成器（亲属卡、礼物与商店边界、健康、日历、投票、问卷）
+              // 2) 实时感知提示词生成器（亲属卡、商店原生下单/代付、健康、日历、投票、问卷）
               function buildRealtimeAwarenessNote() {
                 if (typeof currentChatType === 'undefined' || currentChatType !== 'private' || typeof db === 'undefined') return '';
                 var chat = (db.characters || []).find(function(c) { return c.id === currentChatId; });
                 if (!chat) return '';
                 var notes = [];
+                var myN = chat.myName || '我';
+                var chN = chat.realName || chat.name || 'TA';
 
                 if (window.UmuWallet && typeof window.UmuWallet.promptText === 'function') {
                   var wt = window.UmuWallet.promptText(chat);
@@ -1324,7 +789,14 @@ jobs:
                   '【礼物与商店（外卖/快递）严格区分规则】：\n' +
                   '1. 现做餐饮、热饭、外卖、奶茶咖啡、夜宵、急需日用品等「立刻/半小时送到」的即时消费：【严禁使用礼物功能】，必须走「商店」的外卖方式下单。\n' +
                   '2. 「礼物」本质上是需要等物流快递送达的实物赠礼（哪怕送吃的喝的，也仅限零食礼盒、特产、茶叶咖啡豆等能走快递的商品，且需要等几天运送，绝不是秒到的外卖），仅用于专门挑来表达心意或制造惊喜。\n' +
-                  '3. 日常网购、挑商品、帮买东西或明确提到“去商店/商城买”时，按商品性质走「商店」的外卖（即时）或快递（物流）模式，不要与「礼物」混淆。'
+                  '3. 日常网购、挑商品、帮买东西或明确提到“去商店/商城买”时，按商品性质走「商店」的外卖（即时）或快递（物流）模式，不要与「礼物」混淆。\n' +
+                  '【商店原生下单与代付指令】（必须单独占一条消息，不要和普通对话写在同一条）：\n' +
+                  '• 即时外卖：[' + chN + '为' + myN + '下单了：即时送达|金额数字|商品名称 x1]\n' +
+                  '• 30分钟送达：[' + chN + '为' + myN + '下单了：30分钟后送达|金额数字|商品名称 x1]\n' +
+                  '• 普通快递：[' + chN + '为' + myN + '下单了：普通快递，预计2-4天送达|金额数字|商品名称 x1]\n' +
+                  '• 门店自提：[' + chN + '为' + myN + '下单了：自提口令: 口令内容|金额数字|商品名称 x1]\n' +
+                  '• 发起代付：[' + chN + '向' + myN + '发起了代付请求:金额数字|商品名称 x1]\n' +
+                  '（金额只写纯数字，如 38.5；多件商品用英文逗号隔开，如 冰美式 x1, 三明治 x1）'
                 );
 
                 if (typeof window.healthPromptText === 'function') {
@@ -1362,7 +834,7 @@ jobs:
                       var extraNote = buildRealtimeAwarenessNote();
                       if (extraNote) {
                         var alreadyHas = val.messages.some(function(m) {
-                          return m && typeof m.content === 'string' && m.content.indexOf('【礼物与商店（外卖/快递）严格区分规则】') >= 0;
+                          return m && typeof m.content === 'string' && m.content.indexOf('【商店原生下单与代付指令】') >= 0;
                         });
                         if (!alreadyHas) {
                           var cloned = Object.assign({}, val, { messages: val.messages.slice() });
@@ -1514,6 +986,15 @@ jobs:
                   msg.role = 'system';
                   msg.content = '[system: ignored_fragment]';
                   msg.parts = [];
+                  return true;
+                }
+
+                // 若 AI 把原生商店下单指令包在了 [xxx的消息：...] 里，自动剥壳恢复为原生小票格式
+                var shopOrderInWrap = inner.match(/^(\[[^\[\]]+?为[^\[\]]+?下单了[：:][^\[\]]+\]|\[[^\[\]]+?向[^\[\]]+?发起了代付请求[：:][^\[\]]+\])$/);
+                if (shopOrderInWrap && raw !== shopOrderInWrap[1]) {
+                  msg.__actConvertedV7 = true;
+                  msg.content = shopOrderInWrap[1];
+                  if (msg.parts) msg.parts = [{ type: 'text', text: msg.content }];
                   return true;
                 }
 
@@ -2176,7 +1657,7 @@ jobs:
                 render();
               }
 
-              // 精准插入到「设定」分页内的「人设预设」卡片下方，绝不出现在功能/美化/专属分页
+              // 精准插入到「设定」分页内的「人设预设」卡片下方
               function injectAvatarLibSettingRow() {
                 if (document.getElementById('ext-avatar-lib-entry')) return;
 
@@ -2681,7 +2162,7 @@ jobs:
 
                   var menuGrid = document.querySelector('#more-screen .menu-grid, .menu-grid');
                   if (menuGrid && !document.getElementById('menu-wallet-item')) {
-                    var items = Array.from(menuGrid.querySelectorAll('.menu-item'));
+                                        var items = Array.from(menuGrid.querySelectorAll('.menu-item'));
                     var wItem = items[0] ? items[0].cloneNode(true) : document.createElement('div');
                     wItem.id = 'menu-wallet-item';
                     wItem.className = 'menu-item';
