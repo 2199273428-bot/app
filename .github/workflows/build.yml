@@ -293,34 +293,73 @@ jobs:
             #ohni-standalone-screen.active { display: flex !important; }
             html[data-ui="dark"] #ohni-standalone-screen { background: #141516 !important; }
 
-            /* 动态页面兜底样式，防止样式丢失或刘海屏遮挡 */
+            /* 动态页面完整样式（高优先级防止样式丢失） */
             #moments-screen { background-color: #ffffff; flex-direction: column; height: 100%; overflow: hidden; }
             #moments-screen.active { display: flex !important; }
-            #moments-screen .moments-header { position: absolute !important; top: 0 !important; left: 0 !important; right: 0 !important; height: calc(60px + env(safe-area-inset-top)) !important; display: flex !important; align-items: center !important; justify-content: space-between !important; padding: env(safe-area-inset-top) 15px 0 !important; z-index: 25 !important; box-sizing: border-box !important; }
+            #moments-screen .moments-header { position: absolute !important; top: 0 !important; left: 0 !important; right: 0 !important; height: calc(60px + env(safe-area-inset-top)) !important; display: flex !important; align-items: center !important; justify-content: space-between !important; padding: env(safe-area-inset-top) 15px 0 !important; z-index: 25 !important; box-sizing: border-box !important; background: transparent; transition: background-color 0.3s ease; }
+            #moments-screen .moments-header.scrolled { background-color: #ededed !important; border-bottom: 1px solid #e5e5e5; }
             #moments-screen .moments-header .back-btn,
-            #moments-screen .moments-header .action-btn { background: rgba(0, 0, 0, 0.32); color: #fff; border: 0; border-radius: 50%; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; flex: none; padding: 0; }
+            #moments-screen .moments-header .action-btn { background: rgba(0, 0, 0, 0.32); color: #fff; border: 0; border-radius: 50%; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; flex: none; padding: 0; cursor: pointer; }
             #moments-screen .moments-header.scrolled .back-btn,
             #moments-screen .moments-header.scrolled .action-btn { background: transparent; color: #333; }
+            #moments-screen .moments-header .title-container { flex: 1; text-align: center; }
+            #moments-screen .moments-header .title { font-size: 17px; font-weight: 700; color: #333; margin: 0; }
+            #moments-screen #moments-action-menu { position: absolute; right: 15px; top: calc(54px + env(safe-area-inset-top)); background: #4c5154; color: #fff; border-radius: 8px; overflow: hidden; box-shadow: 0 6px 20px rgba(0,0,0,0.22); z-index: 40; min-width: 112px; }
+            #moments-screen #moments-action-menu > div { padding: 10px 14px; font-size: 13px; color: #fff; border-bottom: 1px solid rgba(255,255,255,0.08); cursor: pointer; white-space: nowrap; }
+            #moments-screen #moments-action-menu > div:last-child { border-bottom: 0; }
             #moments-screen .moments-content { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; }
-            #moments-screen .moments-cover-area { position: relative; width: 100%; height: 300px; background-color: #333; margin-bottom: 44px; }
+            #moments-screen .moments-cover-area { position: relative; width: 100%; height: 300px; background-color: #333; margin-bottom: 48px; }
             #moments-screen .moments-cover-img { width: 100%; height: 100%; object-fit: cover; display: block; }
             #moments-screen .moments-user-info { position: absolute; right: 15px; bottom: -25px; display: flex; align-items: flex-end; gap: 12px; z-index: 5; }
             #moments-screen .moments-user-name { color: #fff; font-size: 18px; font-weight: 700; text-shadow: 0 1px 3px rgba(0,0,0,.5); margin-bottom: 30px; }
-            #moments-screen .moments-user-avatar { width: 70px; height: 70px; border-radius: 8px; border: 2px solid #fff; background: #fff; object-fit: cover; }
-            #moments-screen .moments-user-signature { position: absolute; right: 15px; bottom: -46px; color: #666; font-size: 13px; text-align: right; max-width: 72%; }
+            #moments-screen .moments-user-avatar { width: 70px !important; height: 70px !important; border-radius: 8px; border: 2px solid #fff; background: #fff; object-fit: cover; flex: none; }
+            #moments-screen .moments-user-signature { position: absolute; right: 15px; bottom: -46px; color: #666; font-size: 13px; text-align: right; max-width: 72%; word-wrap: break-word; }
+            #moments-screen .moments-feed { padding: 0; }
+            #moments-screen .moment-item { display: flex !important; flex-direction: row !important; align-items: flex-start !important; padding: 15px !important; border-bottom: 1px solid #f0f0f0 !important; gap: 10px; }
+            #moments-screen .moment-avatar { width: 42px !important; height: 42px !important; min-width: 42px !important; max-width: 42px !important; min-height: 42px !important; max-height: 42px !important; border-radius: 6px !important; flex: none !important; object-fit: cover !important; display: block !important; }
+            #moments-screen .moment-main { flex: 1 !important; min-width: 0 !important; }
+            #moments-screen .moment-name { color: #576b95; font-size: 16px; font-weight: 600; margin-bottom: 5px; }
+            #moments-screen .moment-text { font-size: 15px; color: #333; line-height: 1.5; margin-bottom: 10px; word-wrap: break-word; }
+            #moments-screen .moment-images { display: grid; grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); gap: 5px; margin-bottom: 10px; max-width: 82%; }
+            #moments-screen .moment-images.single { grid-template-columns: 1fr; max-width: 65%; }
+            #moments-screen .moment-img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 4px; display: block; }
+            #moments-screen .moment-images.single .moment-img { aspect-ratio: auto; max-height: 200px; }
+            #moments-screen .moment-image-wrapper { position: relative; cursor: pointer; border-radius: 4px; overflow: hidden; }
+            #moments-screen .moment-image-curtain { position: absolute; inset: 0; background-color: #f5f5f5; border-radius: 4px; display: flex; align-items: center; justify-content: center; transition: opacity 0.3s ease; overflow: hidden; }
+            #moments-screen .moment-image-curtain img { width: 100%; height: 100%; object-fit: cover; }
+            #moments-screen .moment-image-wrapper.show-text .moment-image-curtain { opacity: 0; pointer-events: none; }
+            #moments-screen .curtain-hint { position: absolute; bottom: 5px; left: 8px; color: #666; font-size: 11px; background: rgba(255,255,255,0.75); padding: 1px 6px; border-radius: 4px; }
+            #moments-screen .moment-image-description-text { background-color: #f8f9fa; color: #333; padding: 14px; border-radius: 4px; font-size: 14px; line-height: 1.5; border: 1px solid #eee; word-wrap: break-word; min-height: 80px; }
+            #moments-screen .moment-footer { display: flex !important; justify-content: space-between !important; align-items: center !important; margin-bottom: 8px; position: relative; }
+            #moments-screen .moment-time { font-size: 12px; color: #b2b2b2; }
+            #moments-screen .moment-action-btn { background: #f5f5f5; border: 0; border-radius: 4px; width: 32px; height: 20px; display: flex; align-items: center; justify-content: center; cursor: pointer; color: #576b95; font-weight: 700; letter-spacing: 1px; }
+            #moments-screen .moment-action-popup { position: absolute; right: 38px; top: -8px; background: #4c5154; border-radius: 4px; display: flex; overflow: hidden; opacity: 0; pointer-events: none; transform: translateX(8px); transition: all 0.2s ease; z-index: 15; }
+            #moments-screen .moment-action-popup.show { opacity: 1; pointer-events: auto; transform: translateX(0); }
+            #moments-screen .moment-action-item { color: #fff; padding: 6px 12px; font-size: 13px; display: flex; align-items: center; gap: 5px; cursor: pointer; white-space: nowrap; }
+            #moments-screen .moment-action-item:first-child { border-right: 1px solid #3a3e40; }
+            #moments-screen .moment-interaction { background-color: #f7f7f7; border-radius: 4px; padding: 6px 10px; font-size: 13px; position: relative; margin-top: 6px; }
+            #moments-screen .moment-likes { color: #576b95; font-weight: 500; padding: 3px 0; display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+            #moments-screen .moment-likes svg { width: 13px; height: 13px; fill: #576b95; flex: none; }
+            #moments-screen .moment-comments { padding: 3px 0; }
+            #moments-screen .moment-comment { margin-bottom: 3px; line-height: 1.4; }
+            #moments-screen .moment-comment-name { color: #576b95; font-weight: 500; }
+            #moments-screen .moment-comment-text { color: #333; }
+            #moments-screen .moments-comment-input-area { position: absolute; bottom: 0; left: 0; right: 0; background: #f5f5f5; padding: 10px 15px calc(10px + env(safe-area-inset-bottom)); display: flex; gap: 10px; border-top: 1px solid #ddd; z-index: 30; }
+            #moments-screen .moments-comment-input-area input { flex: 1; border: 0; border-radius: 6px; padding: 8px 12px; font-size: 14px; outline: none; background: #fff; }
+            #moment-compose-modal { z-index: 99990 !important; }
 
             /* 偷看手机顶栏对齐修复 */
             #peek-screen .app-header,
-            #peek-screen header { display: flex !important; align-items: center !important; justify-content: space-between !important; gap: 6px !important; padding-left: 10px !important; padding-right: 10px !important; box-sizing: border-box !important; }
+            #peek-screen header { display: flex !important; align-items: center !important; justify-content: space-between !important; gap: 6px !important; padding-left: 10px !important; padding-right: 10px !important; box-sizing: border-box !important; position: relative !important; z-index: 20 !important; }
             #peek-screen .app-header .back-btn,
             #peek-screen header .back-btn { position: static !important; transform: none !important; flex: none !important; }
             #peek-screen .app-header .title-container,
             #peek-screen header .title-container { position: static !important; transform: none !important; flex: 1 !important; min-width: 0 !important; display: flex !important; align-items: center !important; justify-content: center !important; gap: 4px !important; overflow: hidden !important; }
             #peek-screen .app-header .title,
             #peek-screen header .title { font-size: 16px !important; white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; margin: 0 !important; }
-            .ext-peek-right-wrap { display: flex; align-items: center; gap: 4px; flex: none; z-index: 10; }
+            .ext-peek-right-wrap { display: flex; align-items: center; gap: 4px; flex: none; z-index: 25; }
             .ext-peek-right-wrap > * { position: static !important; transform: none !important; }
-            .ext-peek-del-entry { border: 0; background: rgba(255,255,255,0.72); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); color: #222; font-size: 12px; font-weight: 600; padding: 4px 8px; border-radius: 12px; cursor: pointer; white-space: nowrap; }
+            .ext-peek-del-entry { border: 0; background: rgba(255,255,255,0.78); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); color: #222; font-size: 12px; font-weight: 600; padding: 4px 9px; border-radius: 12px; cursor: pointer; white-space: nowrap; }
 
             /* 投票 & 问卷卡片 */
             .vote-poll { width: 185px; padding: 11px 11px 9px; border: 0; border-radius: 16px; background: linear-gradient(160deg, color-mix(in srgb, var(--primary-color, #cee4f1) 34%, #fff) 0%, #fff 64%); box-shadow: 0 4px 14px rgba(0,0,0,.07), 0 0 0 1px rgba(0,0,0,.04); color: #2a3032; text-align: left; }
@@ -354,10 +393,10 @@ jobs:
             .qn-card .qn-action { width: 100%; border: 0; background: color-mix(in srgb, var(--primary-color, #cee4f1) 65%, #fff); color: #2a3032; font-weight: 600; padding: 6px; border-radius: 14px; font-size: 12px; cursor: pointer; }
             .qn-card .qn-action.qn-waiting { background: rgba(0,0,0,0.05); color: #8a9496; cursor: default; }
 
-            /* 居中圆角弹窗 */
-            .ext-cmodal-ov { position: fixed; inset: 0; z-index: 9880; background: rgba(20,24,26,.42); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); display: none; align-items: center; justify-content: center; padding: 16px; }
+            /* 居中圆角弹窗（确保压在所有页面之上） */
+            .ext-cmodal-ov { position: fixed; inset: 0; z-index: 99990 !important; background: rgba(20,24,26,.45); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); display: none; align-items: center; justify-content: center; padding: 16px; }
             .ext-cmodal-ov.visible { display: flex !important; }
-            .ext-cmodal-box { width: 88%; max-width: 340px; max-height: 80vh; display: flex; flex-direction: column; border-radius: 22px; background: #fbfbfc; overflow: hidden; box-shadow: 0 18px 50px rgba(0,0,0,.22); color: #2a3032; }
+            .ext-cmodal-box { width: 88%; max-width: 340px; max-height: 80vh; display: flex; flex-direction: column; border-radius: 22px; background: #fbfbfc; overflow: hidden; box-shadow: 0 18px 50px rgba(0,0,0,.25); color: #2a3032; }
             .ext-cmodal-head { flex: none; padding: 16px 16px 6px; display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
             .ext-cmodal-head h3 { margin: 0; font-size: 17px; font-weight: 700; color: #2a3032; }
             .ext-cmodal-sub { font-size: 11px; color: #9aa3a6; margin-top: 3px; }
@@ -550,52 +589,7 @@ jobs:
                 window.__stringifyHooked = true;
               }
 
-              // 3) API 暂停（含网络中断 + 逐条显示中断）+ 退出重进恢复「正在输入」
-              if (!window.__fetchAbortHooked && typeof window.fetch === 'function') {
-                var origFetch = window.fetch;
-                window.__activeAiAborters = new Set();
-                window.__manualAiAbortUntil = 0;
-
-                window.fetch = function(input, init) {
-                  var opts = init || {};
-                  var urlStr = typeof input === 'string' ? input : (input && input.url ? input.url : '');
-                  var bodyStr = typeof opts.body === 'string' ? opts.body : '';
-                  var isAiReq = (bodyStr.indexOf('"messages"') >= 0 && bodyStr.indexOf('"model"') >= 0) || /generateContent/i.test(urlStr);
-                  if (!isAiReq) return origFetch.apply(this, arguments);
-
-                  var ctrl = new AbortController();
-                  if (opts.signal) {
-                    if (opts.signal.aborted) ctrl.abort();
-                    else opts.signal.addEventListener('abort', function() { ctrl.abort(); });
-                  }
-                  window.__activeAiAborters.add(ctrl);
-                  var nextInit = Object.assign({}, opts, { signal: ctrl.signal });
-
-                  var abortPromise = new Promise(function(_, reject) {
-                    if (ctrl.signal.aborted) reject(new DOMException('Aborted', 'AbortError'));
-                    else ctrl.signal.addEventListener('abort', function() { reject(new DOMException('Aborted', 'AbortError')); });
-                  });
-
-                  return Promise.race([origFetch.call(this, input, nextInit), abortPromise]).finally(function() {
-                    window.__activeAiAborters.delete(ctrl);
-                  });
-                };
-                window.__fetchAbortHooked = true;
-              }
-
-              function hookShowApiError() {
-                if (typeof window.showApiError === 'function' && !window.showApiError.__abortSafe) {
-                  var origErr = window.showApiError;
-                  var wrappedErr = function(err) {
-                    var msg = err ? String(err.message || err) : '';
-                    if ((err && err.name === 'AbortError') || /abort/i.test(msg) || Date.now() < (window.__manualAiAbortUntil || 0)) return;
-                    return origErr.apply(this, arguments);
-                  };
-                  wrappedErr.__abortSafe = true;
-                  window.showApiError = wrappedErr;
-                }
-              }
-
+              // 3) 退出聊天室再进入时恢复「正在输入」提示
               function restoreTypingIndicatorIfActive() {
                 try {
                   var tip = document.getElementById('typing-indicator');
@@ -608,31 +602,6 @@ jobs:
                     if (area) area.scrollTop = area.scrollHeight;
                   }
                 } catch (e) {}
-              }
-
-              function triggerTrueStopAi() {
-                window.__manualAiAbortUntil = Date.now() + 4500;
-                var handledByNativeStop = false;
-                if (typeof stopAiReply === 'function') {
-                  try { handledByNativeStop = !!stopAiReply(); } catch (e) {}
-                }
-                var abortedCount = 0;
-                if (window.__activeAiAborters && window.__activeAiAborters.size > 0) {
-                  window.__activeAiAborters.forEach(function(ctrl) { try { ctrl.abort(); abortedCount++; } catch (e) {} });
-                  window.__activeAiAborters.clear();
-                }
-                try { if (typeof activeAiAbortController !== 'undefined' && activeAiAbortController) { activeAiAbortController.abort(); activeAiAbortController = null; abortedCount++; } } catch (e) {}
-                try { if (typeof aiDisplayingReply !== 'undefined' && aiDisplayingReply) { aiStopGeneration = (typeof aiStopGeneration === 'number' ? aiStopGeneration + 1 : 1); aiDisplayingReply = false; abortedCount++; } } catch (e) {}
-                try { if (typeof aiGenToken !== 'undefined') aiGenToken = null; } catch (e) {}
-                try { if (typeof isGenerating !== 'undefined') isGenerating = false; } catch (e) {}
-
-                var gBtn = document.getElementById('get-reply-btn'), rBtn = document.getElementById('regenerate-btn'), tip = document.getElementById('typing-indicator');
-                if (gBtn) gBtn.disabled = false;
-                if (rBtn) rBtn.disabled = false;
-                if (tip) tip.style.display = 'none';
-                if (!handledByNativeStop && typeof showToast === 'function') {
-                  showToast(abortedCount > 0 ? '已停止本次回复调用' : '当前没有正在进行的回复调用');
-                }
               }
 
               // 4) 投票 & 问卷卡片构建
@@ -1039,7 +1008,7 @@ jobs:
                 groupCard.insertAdjacentElement('afterend', row);
               }
 
-              // 8) 钱包消费记录删除 & 清空 + 偷看手机管理/删除（修复数据结构与顶栏错位）+ 商店清空订单
+              // 8) 钱包消费记录删除 & 清空 + 偷看手机管理/删除 + 商店清空订单
               function injectWalletLedgerDeletes() {
                 var wlScr = document.getElementById('wallet-screen');
                 if (!wlScr) return;
@@ -1107,9 +1076,15 @@ jobs:
               }
 
               function openPeekDeleteModal() {
-                if (typeof db === 'undefined' || !Array.isArray(db.characters)) return;
+                if (typeof db === 'undefined' || !Array.isArray(db.characters)) {
+                  if (typeof showToast === 'function') showToast('无法读取角色数据');
+                  return;
+                }
                 var chat = db.characters.find(function(c) { return c.id === currentChatId; });
-                if (!chat) return;
+                if (!chat) {
+                  if (typeof showToast === 'function') showToast('未找到当前角色');
+                  return;
+                }
                 if (!chat.peekData || typeof chat.peekData !== 'object') chat.peekData = {};
                 var pd = chat.peekData;
 
@@ -1125,7 +1100,6 @@ jobs:
                   if (!val) return null;
                   if (Array.isArray(val)) return { arr: val, clearWhole: function() { delete pd[modKey]; } };
                   if (typeof val === 'object') {
-                    // 兼容旧版单条草稿格式 { draft: { to, content } }
                     if (modKey === 'drafts' && !Array.isArray(val.drafts) && val.draft && typeof val.draft === 'object') {
                       val.drafts = [val.draft];
                       delete val.draft;
@@ -1213,34 +1187,52 @@ jobs:
 
               function injectPeekDeleteBtn() {
                 var peekScr = document.getElementById('peek-screen');
-                if (!peekScr) return;
-                var hdr = peekScr.querySelector('.header, .app-header, .peek-header, header');
-                if (!hdr) return;
+                if (peekScr) {
+                  var hdr = peekScr.querySelector('.header, .app-header, .peek-header, header');
+                  if (hdr) {
+                    var rightWrap = hdr.querySelector('.ext-peek-right-wrap');
+                    if (!rightWrap) {
+                      rightWrap = document.createElement('div');
+                      rightWrap.className = 'ext-peek-right-wrap';
+                      var delBtn = document.createElement('button');
+                      delBtn.type = 'button';
+                      delBtn.className = 'ext-peek-del-entry';
+                      delBtn.textContent = '删记录';
+                      delBtn.addEventListener('click', function(e) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        openPeekDeleteModal();
+                      });
+                      rightWrap.appendChild(delBtn);
 
-                // 把顶栏右侧原有的按钮（如设置齿轮）与「删记录」放进同一个右侧 flex 容器，彻底避免与中间标题重叠
-                var rightWrap = hdr.querySelector('.ext-peek-right-wrap');
-                if (!rightWrap) {
-                  rightWrap = document.createElement('div');
-                  rightWrap.className = 'ext-peek-right-wrap';
-                  var delBtn = document.createElement('button');
-                  delBtn.type = 'button';
-                  delBtn.className = 'ext-peek-del-entry';
-                  delBtn.textContent = '删记录';
-                  delBtn.addEventListener('click', function(e) {
+                      Array.from(hdr.children).forEach(function(child) {
+                        if (child === rightWrap) return;
+                        if (child.classList.contains('back-btn') || child.classList.contains('title-container')) return;
+                        if (/back/i.test(child.id || '') || /title/i.test(child.className || '')) return;
+                        rightWrap.appendChild(child);
+                      });
+                      hdr.appendChild(rightWrap);
+                    }
+                  }
+                }
+
+                // 同步在偷看设置弹窗里补一个备用管理入口
+                var clearAllBtn = document.getElementById('clear-peek-data-btn');
+                if (clearAllBtn && clearAllBtn.parentElement && !document.getElementById('ext-manage-peek-btn')) {
+                  var mBtn = document.createElement('button');
+                  mBtn.type = 'button';
+                  mBtn.id = 'ext-manage-peek-btn';
+                  mBtn.className = clearAllBtn.className;
+                  mBtn.style.cssText = 'margin-top:8px;width:100%;';
+                  mBtn.textContent = '管理 / 单条删除记录';
+                  mBtn.addEventListener('click', function(e) {
                     e.preventDefault();
                     e.stopPropagation();
+                    var wpModal = document.getElementById('peek-wallpaper-modal');
+                    if (wpModal) wpModal.classList.remove('visible');
                     openPeekDeleteModal();
                   });
-                  rightWrap.appendChild(delBtn);
-
-                  // 收集顶栏里非返回、非标题容器的右侧按钮放入 rightWrap
-                  Array.from(hdr.children).forEach(function(child) {
-                    if (child === rightWrap) return;
-                    if (child.classList.contains('back-btn') || child.classList.contains('title-container')) return;
-                    if (/back/i.test(child.id || '') || /title/i.test(child.className || '')) return;
-                    rightWrap.appendChild(child);
-                  });
-                  hdr.appendChild(rightWrap);
+                  clearAllBtn.insertAdjacentElement('afterend', mBtn);
                 }
               }
 
@@ -1323,31 +1315,22 @@ jobs:
                 });
               }
 
-              // 10) 展开面板补齐
+              // 10) 展开面板补齐（已移除暂停按钮，保留健康、投票、问卷）
               function initExtraPanelBtns() {
                 initCardInteractions();
                 if (typeof window.setupCalendarFeature === 'function') try { window.setupCalendarFeature(); } catch (e) {}
                 if (typeof window.setupHealthFeature === 'function') try { window.setupHealthFeature(); } catch (e) {}
                 var grid = document.querySelector('#chat-expansion-panel .expansion-grid'); if (!grid) return;
+                var oldPause = document.getElementById('pause-ai-btn');
+                if (oldPause) oldPause.remove();
                 var healthBtn = document.getElementById('health-btn');
                 if (healthBtn) { healthBtn.style.display = 'flex'; var hSvg = healthBtn.querySelector('svg'); if (hSvg) { hSvg.style.width = '24px'; hSvg.style.height = '24px'; } }
-                var pauseBtn = document.getElementById('pause-ai-btn');
-                if (!pauseBtn) {
-                  pauseBtn = document.createElement('div'); pauseBtn.className = 'expansion-item'; pauseBtn.id = 'pause-ai-btn';
-                  pauseBtn.innerHTML = '<div class="expansion-item-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="none"><path d="M12 21C10.22 21 8.48 20.47 7 19.48C5.52 18.49 4.37 17.09 3.69 15.44C3 13.8 2.83 11.99 3.17 10.24C3.52 8.5 4.38 6.89 5.64 5.64C6.89 4.38 8.5 3.52 10.24 3.17C11.99 2.83 13.8 3 15.44 3.69C17.09 4.37 18.49 5.52 19.48 7C20.47 8.48 21 10.22 21 12C21 14.39 20.05 16.68 18.36 18.36C16.68 20.05 14.39 21 12 21ZM12 4.5C10.52 4.5 9.07 4.94 7.83 5.76C6.6 6.59 5.64 7.76 5.07 9.13C4.5 10.5 4.35 12.01 4.64 13.46C4.93 14.92 5.65 16.25 6.7 17.3C7.75 18.35 9.08 19.07 10.54 19.36C11.99 19.65 13.5 19.5 14.87 18.93C16.24 18.36 17.41 17.4 18.24 16.17C19.06 14.93 19.5 13.48 19.5 12C19.5 10.01 18.71 8.1 17.3 6.7C15.9 5.29 13.99 4.5 12 4.5Z" fill="currentColor"/><path d="M14.5 8H9.5C8.67 8 8 8.67 8 9.5V14.5C8 15.33 8.67 16 9.5 16H14.5C15.33 16 16 15.33 16 14.5V9.5C16 8.67 15.33 8 14.5 8Z" fill="currentColor"/></svg></div><span class="expansion-item-name">暂停</span>';
-                }
-                if (!pauseBtn.dataset.boundTruePause) {
-                  pauseBtn.dataset.boundTruePause = '1';
-                  pauseBtn.addEventListener('click', function(e) { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); triggerTrueStopAi(); if (typeof showPanel === 'function') showPanel('none'); }, true);
-                }
                 var voteBtn = Array.from(grid.querySelectorAll('.expansion-item')).find(function(el) { return (el.textContent || '').trim() === '投票'; });
                 if (!voteBtn) { voteBtn = document.createElement('div'); voteBtn.className = 'expansion-item'; voteBtn.id = 'vote-btn'; voteBtn.innerHTML = '<div class="expansion-item-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M5 22q-.825 0-1.412-.587T3 20v-4.55l2.75-3.125l1.425 1.425l-2 2.25h13.65l-1.95-2.2l1.425-1.425L21 15.45V20q0 .825-.587 1.413T19 22zm5.6-7.6l-3.475-3.525Q6.55 10.3 6.55 9.45t.575-1.425l4.9-4.9q.575-.575 1.425-.575t1.425.575L18.4 6.6q.575.575.588 1.412t-.563 1.413l-5 5q-.575.575-1.412.563T10.6 14.4"/></svg></div><span class="expansion-item-name">投票</span>'; }
                 if (!voteBtn.dataset.boundTrueVote) { voteBtn.dataset.boundTrueVote = '1'; voteBtn.addEventListener('click', function(e) { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); openTrueVoteModal(); }, true); }
                 var qnBtn = Array.from(grid.querySelectorAll('.expansion-item')).find(function(el) { return (el.textContent || '').trim() === '问卷'; });
                 if (!qnBtn) { qnBtn = document.createElement('div'); qnBtn.className = 'expansion-item'; qnBtn.id = 'qn-btn'; qnBtn.innerHTML = '<div class="expansion-item-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M5 21q-.825 0-1.412-.587T3 19V5q0-.825.588-1.412T5 3h6.525q.5 0 .75.313t.25.687t-.262.688T11.5 5H5v14h14v-6.525q0-.5.313-.75t.687-.25t.688.25t.312.75V19q0 .825-.587 1.413T19 21zm4-7v-2.425q0-.4.15-.763t.425-.637l8.6-8.6q.3-.3.675-.45t.75-.15q.4 0 .763.15t.662.45L22.425 3q.275.3.425.663T23 4.4t-.137.738t-.438.662l-8.6 8.6q-.275.275-.637.438t-.763.162H10q-.425 0-.712-.288T9 14"/></svg></div><span class="expansion-item-name">问卷</span>'; }
                 if (!qnBtn.dataset.boundTrueQn) { qnBtn.dataset.boundTrueQn = '1'; qnBtn.addEventListener('click', function(e) { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); openTrueQnModal(); }, true); }
-                var arcBtn = Array.from(grid.querySelectorAll('.expansion-item')).find(function(el) { return (el.textContent || '').trim() === '存档'; });
-                if (arcBtn && arcBtn.parentElement === grid) arcBtn.insertAdjacentElement('afterend', pauseBtn); else grid.appendChild(pauseBtn);
                 grid.appendChild(voteBtn); grid.appendChild(qnBtn);
               }
 
@@ -1370,7 +1353,6 @@ jobs:
               }
 
               function bootAdapter() {
-                safeRun(hookShowApiError);
                 safeRun(hookWalletPromptText);
                 safeRun(hookMessageRendering);
 
@@ -1509,7 +1491,7 @@ jobs:
                   }).observe(document.body, { childList: true, subtree: true });
                 });
 
-                // C. 展开面板 + 头像库 + 偷看手机顶栏防重绘错位
+                // C. 展开面板 + 头像库 + 偷看手机顶栏与设置入口
                 safeRun(initExtraPanelBtns);
                 var expPanel = document.getElementById('chat-expansion-panel');
                 if (expPanel && !expPanel.dataset.extObs) { expPanel.dataset.extObs = '1'; new MutationObserver(function() { setTimeout(initExtraPanelBtns, 20); }).observe(expPanel, { childList: true, subtree: true }); }
