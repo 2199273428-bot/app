@@ -52,7 +52,7 @@ jobs:
               fi
             done
 
-            # 用 zip 里的商店直接替换原版商店（避免两套商店冲突）
+            # 用 zip 里的商店直接替换原版商店
             QQ_SHOP_JS=$(find temp_qq -name "shop.js" | head -n 1)
             if [ -n "$QQ_SHOP_JS" ]; then
               UWU_SHOP_JS=$(find www -name "shop.js" | head -n 1)
@@ -280,7 +280,7 @@ jobs:
               z-index: 60 !important;
             }
 
-            /* 聊天室内强制隐藏全局底栏，彻底防止底栏串台遮挡输入栏 */
+            /* 聊天室内强制隐藏全局底栏 */
             #chat-screen.active ~ .bottom-nav,
             #chat-room-screen.active ~ .bottom-nav,
             body.in-chat-room .bottom-nav {
@@ -572,7 +572,7 @@ jobs:
                 window.UmuWallet.promptText = wrapped;
               }
 
-              // 2) 实时感知提示词生成器（亲属卡、健康、日历、投票、问卷、礼物与商店区分规则）
+              // 2) 实时感知提示词生成器（亲属卡、礼物与商店边界、健康、日历、投票、问卷）
               function buildRealtimeAwarenessNote() {
                 if (typeof currentChatType === 'undefined' || currentChatType !== 'private' || typeof db === 'undefined') return '';
                 var chat = (db.characters || []).find(function(c) { return c.id === currentChatId; });
@@ -585,10 +585,10 @@ jobs:
                 }
 
                 notes.push(
-                  '【礼物与商店区分规则（严格遵守）】：\n' +
-                  '1. 「礼物」是在聊天中直接送给对方一件心意小物（用于表达心意、节日/日常惊喜、纯赠礼互动），请走普通送礼指令，不要误当成商店下单。\n' +
-                  '2. 「商店/商城」是具体的线上购物与商品下单场景（浏览商城、挑选商品、下单代付/帮买外卖商品、或用钱包/亲属卡在商店消费），请走商城购物逻辑，不要和普通送礼物混为一谈。\n' +
-                  '3. 当对方明确说“去商店买/逛商城/下单”时按商店购物处理；当对方说“送你个礼物/给你买了个小礼物”且未涉及商城订单时按礼物处理。'
+                  '【礼物与商店（外卖/快递）严格区分规则】：\n' +
+                  '1. 现做餐饮、热饭、外卖、奶茶咖啡、夜宵、急需日用品等「立刻/半小时送到」的即时消费：【严禁使用礼物功能】，必须走「商店」的外卖方式下单。\n' +
+                  '2. 「礼物」本质上是需要等物流快递送达的实物赠礼（哪怕送吃的喝的，也仅限零食礼盒、特产、茶叶咖啡豆等能走快递的商品，且需要等几天运送，绝不是秒到的外卖），仅用于专门挑来表达心意或制造惊喜。\n' +
+                  '3. 日常网购、挑商品、帮买东西或明确提到“去商店/商城买”时，按商品性质走「商店」的外卖（即时）或快递（物流）模式，不要与「礼物」混淆。'
                 );
 
                 if (typeof window.healthPromptText === 'function') {
@@ -627,7 +627,7 @@ jobs:
                       var extraNote = buildRealtimeAwarenessNote();
                       if (extraNote) {
                         var alreadyHas = val.messages.some(function(m) {
-                          return m && typeof m.content === 'string' && m.content.indexOf('【礼物与商店区分规则') >= 0;
+                          return m && typeof m.content === 'string' && m.content.indexOf('【礼物与商店（外卖/快递）严格区分规则】') >= 0;
                         });
                         if (!alreadyHas) {
                           var cloned = Object.assign({}, val, { messages: val.messages.slice() });
@@ -735,7 +735,7 @@ jobs:
                 '</div>';
               }
 
-              // 5) AI 指令解析（亲属卡、日历、健康、投票、问卷）
+              // 5) AI 指令解析（已修复历史亲属卡死循环）
               function applyAiFamilyCardControl(actionType, chat, charName, notices) {
                 var w = getWalletObj();
                 if (!w || !Array.isArray(w.cards)) return false;
@@ -769,13 +769,13 @@ jobs:
 
               function transformSingleMessage(msg, chat) {
                 if (!msg || !chat || typeof msg.content !== 'string') return false;
-                if (msg.role !== 'assistant' || msg.__actConvertedV6) return false;
+                if (msg.role !== 'assistant' || msg.__actConvertedV7) return false;
                 var raw = msg.content.trim();
                 var inner = raw.replace(/^\[[^\[\]：:]+?的消息[：:]\s*([\s\S]+?)\]$/, '$1').trim();
                 var charName = chat.remarkName || chat.realName || chat.name || 'TA';
 
                 if (raw === '[unknown的消息：]' || inner === ']') {
-                  msg.__actConvertedV6 = true;
+                  msg.__actConvertedV7 = true;
                   msg.role = 'system';
                   msg.content = '[system: ignored_fragment]';
                   msg.parts = [];
@@ -785,6 +785,7 @@ jobs:
                 var notices = [];
                 var cards = [];
                 var hasAction = false;
+                var fcInvited = false;
 
                 var cleaned = inner.replace(/[\[【［]\s*FAMILY_(PAUSE|FREEZE|RESUME|UNFREEZE|REMOVE|CANCEL|UNBIND|DEL)\s*(?:[:：|｜]\s*[^\]】］]*)?[\]】］]/gi, function(_, subCmd) {
                   hasAction = true;
@@ -821,7 +822,8 @@ jobs:
                       var fcParts = p.split('|');
                       var limitVal = parseFloat(fcParts[0]) || 1000;
                       var noteVal = (fcParts[1] || '').trim();
-                      msg.__actConvertedV6 = true;
+                      msg.__actConvertedV7 = true;
+                      fcInvited = true;
                       msg.content = '[亲属卡邀请：' + limitVal + '元；留言：' + noteVal + ']';
                       if (msg.parts) msg.parts = [{ type: 'text', text: msg.content }];
                       return '';
@@ -893,9 +895,9 @@ jobs:
                   return '';
                 }).trim();
 
-                if (msg.content.indexOf('[亲属卡邀请：') === 0) return true;
+                if (fcInvited) return true;
                 if (!hasAction) return false;
-                msg.__actConvertedV6 = true;
+                msg.__actConvertedV7 = true;
 
                 function insertSeparateNotices(beforeMsg, list) {
                   var idx = chat.history.indexOf(beforeMsg);
@@ -918,7 +920,7 @@ jobs:
                     return Object.assign({
                       id: 'msg_card_' + Date.now() + '_' + i + '_' + Math.random().toString(36).slice(2, 5),
                       role: 'assistant', content: '[' + (chat.realName || charName) + '的消息：互动卡片]', parts: [],
-                      timestamp: (anchorMsg.timestamp || Date.now()) + i + 1, __actConvertedV6: true
+                      timestamp: (anchorMsg.timestamp || Date.now()) + i + 1, __actConvertedV7: true
                     }, cardObj);
                   });
                   Array.prototype.splice.apply(chat.history, [idx + 1, 0].concat(newCardMsgs));
@@ -960,6 +962,12 @@ jobs:
               }
 
               // 6) 拦截消息渲染
+              var __upgradeTimer = null;
+              function scheduleUpgradeBubbles() {
+                if (__upgradeTimer) clearTimeout(__upgradeTimer);
+                __upgradeTimer = setTimeout(upgradeVoteAndQnBubbles, 60);
+              }
+
               function hookMessageRendering() {
                 if (typeof window.addMessageBubble === 'function' && !window.addMessageBubble.__actHooked) {
                   var origAdd = window.addMessageBubble;
@@ -974,7 +982,7 @@ jobs:
                       }
                     } catch (e) {}
                     var res = origAdd.apply(this, arguments);
-                    setTimeout(upgradeVoteAndQnBubbles, 10);
+                    scheduleUpgradeBubbles();
                     return res;
                   };
                   wrappedAdd.__actHooked = true;
@@ -1116,7 +1124,7 @@ jobs:
                     var msg = { id: 'msg_' + Date.now(), role: 'user', content: content, parts: [{ type: 'text', text: content }], timestamp: Date.now(), vote: vote };
                     chat.history.push(msg);
                     if (typeof addMessageBubble === 'function') addMessageBubble(msg, currentChatId, currentChatType);
-                    setTimeout(upgradeVoteAndQnBubbles, 30);
+                    scheduleUpgradeBubbles();
                     if (typeof saveData === 'function') await saveData();
                     if (typeof renderChatList === 'function') renderChatList();
                     close();
@@ -1153,7 +1161,7 @@ jobs:
                       var msg = { id: 'msg_' + Date.now(), role: 'user', content: content, parts: [{ type: 'text', text: content }], timestamp: Date.now(), qn: qn };
                       chat.history.push(msg);
                       if (typeof addMessageBubble === 'function') addMessageBubble(msg, currentChatId, currentChatType);
-                      setTimeout(upgradeVoteAndQnBubbles, 30);
+                      scheduleUpgradeBubbles();
                       if (typeof saveData === 'function') await saveData();
                       close();
                     });
@@ -1199,7 +1207,7 @@ jobs:
                       var msg = { id: 'msg_' + Date.now(), role: 'user', content: content, parts: [{ type: 'text', text: content }], timestamp: Date.now(), qn: qn };
                       chat.history.push(msg);
                       if (typeof addMessageBubble === 'function') addMessageBubble(msg, currentChatId, currentChatType);
-                      setTimeout(upgradeVoteAndQnBubbles, 30);
+                      scheduleUpgradeBubbles();
                       if (typeof saveData === 'function') await saveData();
                       if (typeof renderChatList === 'function') renderChatList();
                       close();
@@ -1208,7 +1216,7 @@ jobs:
                 });
               }
 
-              // 头像库弹窗（优先调用原生，若无则使用内置完整版）
+              // 头像库弹窗
               function getAvatarLib() {
                 if (typeof db !== 'undefined' && Array.isArray(db.avatarLibrary)) return db.avatarLibrary;
                 try {
@@ -1353,8 +1361,8 @@ jobs:
 
                 new MutationObserver(function() {
                   if (__upgradingBubbles) return;
-                  setTimeout(upgradeVoteAndQnBubbles, 20);
-                }).observe(area, { childList: true, subtree: true });
+                  scheduleUpgradeBubbles();
+                }).observe(area, { childList: true });
 
                 area.addEventListener('click', async function(e) {
                   if (typeof currentChatType === 'undefined' || currentChatType !== 'private' || typeof db === 'undefined') return;
@@ -1552,7 +1560,6 @@ jobs:
                 safeRun(hookWalletPromptText);
                 safeRun(hookMessageRendering);
 
-                // 监听聊天室激活状态，防止任何入口切进聊天时底栏残留
                 safeRun(function() {
                   ['chat-room-screen', 'chat-screen'].forEach(function(id) {
                     var el = document.getElementById(id);
