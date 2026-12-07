@@ -63,13 +63,14 @@ jobs:
               done
             done
 
-            # 完整覆盖单文件：商店、绘画工坊、锁脸、偷看手机、动态
+            # 完整覆盖单文件：商店、绘画工坊、锁脸、偷看手机、动态、chat_ai
             find "$QQ_ROOT" -type f \( \
               -name "*shop*.js" -o -name "*shop*.css" \
               -o -name "*workshop*.js" -o -name "*workshop*.css" \
               -o -name "*face*.js" -o -name "*face*.css" \
               -o -name "*peek*.js" -o -name "*peek*.css" \
               -o -name "*moment*.js" -o -name "*moment*.css" \
+              -o -name "chat_ai.js" \
             \) | while read -r QQ_FILE; do
               REL_FILE="${QQ_FILE#$QQ_ROOT/}"
               FNAME=$(basename "$QQ_FILE")
@@ -86,8 +87,8 @@ jobs:
               fi
             done
 
-            # 强制保存一份 qqdffumu 的 moments.css 到 www/ext/ 确保加载
-            QQ_MOMENTS_CSS=$(find "$QQ_ROOT" -type f -name "moments.css" | head -n 1)
+            # 保存 moments.css 到 www/ext/ 供内联注入
+            QQ_MOMENTS_CSS=$(find temp_qq -type f -name "moments.css" | head -n 1)
             [ -n "$QQ_MOMENTS_CSS" ] && cp "$QQ_MOMENTS_CSS" "www/ext/qq_moments.css"
 
             # 用 Node 完整迁移 HTML 骨架、依赖弹窗及缺失脚本
@@ -274,24 +275,14 @@ jobs:
           (async () => { await processHtml(path.join(WWW_DIR, 'index.html')); await processCssFiles(WWW_DIR); })();
           EOF
 
-          # 4. 定位扩展资源路径
-          OHNI_CSS=$([ -f www/ext/ohni.css ] && echo "ext/ohni.css" || (cd www && find . -name "ohni.css" | head -n 1 | sed 's|^\./||'))
-          OHNI_JS=$([ -f www/ext/ohni.js ] && echo "ext/ohni.js" || (cd www && find . -name "ohni.js" | head -n 1 | sed 's|^\./||'))
-          WALLET_CSS=$([ -f www/ext/wallet.css ] && echo "ext/wallet.css" || (cd www && find . -name "wallet.css" | head -n 1 | sed 's|^\./||'))
-          WALLET_JS=$([ -f www/ext/wallet.js ] && echo "ext/wallet.js" || (cd www && find . -name "wallet.js" | head -n 1 | sed 's|^\./||'))
-          CAL_JS=$([ -f www/ext/calendar.js ] && echo "ext/calendar.js" || (cd www && find . -name "calendar.js" | head -n 1 | sed 's|^\./||'))
-          HEALTH_JS=$([ -f www/ext/health.js ] && echo "ext/health.js" || (cd www && find . -name "health.js" | head -n 1 | sed 's|^\./||'))
-
-          # 5. 强制引入动态样式表 + 注入适配样式
-          [ -f www/ext/qq_moments.css ] && echo '<link rel="stylesheet" href="ext/qq_moments.css">' >> www/index.html
-
-          cat << 'EOF' >> www/index.html
-          <style>
+          # 4. 正确注入样式到 </head> 内部 + 注入适配脚本到 </body> 之前
+          cat << 'EOF' > /tmp/adapter_head.html
+          <style id="ext-adapter-styles">
             html, body { background-color: #1a1a1c !important; }
             * { -webkit-touch-callout: none !important; -webkit-user-select: none !important; user-select: none !important; }
             input, textarea, [contenteditable="true"] { -webkit-user-select: text !important; user-select: text !important; }
             img { pointer-events: none !important; }
-            img.message-avatar, .avlib-item img, #moments-screen img { pointer-events: auto !important; }
+            img.message-avatar, .avlib-item img, #moments-screen img, .moments-cover-img { pointer-events: auto !important; }
             #chat-screen .chat-header, #chat-room-screen .chat-header, #chat-screen .header, .chat-screen .chat-header { position: relative !important; z-index: 60 !important; }
             #chat-screen.active ~ .bottom-nav, #chat-room-screen.active ~ .bottom-nav, body.in-chat-room .bottom-nav { display: none !important; visibility: hidden !important; opacity: 0 !important; pointer-events: none !important; }
             body.uwu-comm-active:not(.in-chat-room) .bottom-nav { display: flex !important; visibility: visible !important; opacity: 1 !important; z-index: 9000 !important; }
@@ -301,6 +292,35 @@ jobs:
             #ohni-standalone-screen { position: fixed !important; inset: 0 !important; width: 100% !important; height: 100% !important; z-index: 9500 !important; background: var(--bg-color, #f8f9fa) !important; display: none !important; flex-direction: column !important; overflow: hidden !important; }
             #ohni-standalone-screen.active { display: flex !important; }
             html[data-ui="dark"] #ohni-standalone-screen { background: #141516 !important; }
+
+            /* 动态页面兜底样式，防止样式丢失或刘海屏遮挡 */
+            #moments-screen { background-color: #ffffff; flex-direction: column; height: 100%; overflow: hidden; }
+            #moments-screen.active { display: flex !important; }
+            #moments-screen .moments-header { position: absolute !important; top: 0 !important; left: 0 !important; right: 0 !important; height: calc(60px + env(safe-area-inset-top)) !important; display: flex !important; align-items: center !important; justify-content: space-between !important; padding: env(safe-area-inset-top) 15px 0 !important; z-index: 25 !important; box-sizing: border-box !important; }
+            #moments-screen .moments-header .back-btn,
+            #moments-screen .moments-header .action-btn { background: rgba(0, 0, 0, 0.32); color: #fff; border: 0; border-radius: 50%; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; flex: none; padding: 0; }
+            #moments-screen .moments-header.scrolled .back-btn,
+            #moments-screen .moments-header.scrolled .action-btn { background: transparent; color: #333; }
+            #moments-screen .moments-content { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+            #moments-screen .moments-cover-area { position: relative; width: 100%; height: 300px; background-color: #333; margin-bottom: 44px; }
+            #moments-screen .moments-cover-img { width: 100%; height: 100%; object-fit: cover; display: block; }
+            #moments-screen .moments-user-info { position: absolute; right: 15px; bottom: -25px; display: flex; align-items: flex-end; gap: 12px; z-index: 5; }
+            #moments-screen .moments-user-name { color: #fff; font-size: 18px; font-weight: 700; text-shadow: 0 1px 3px rgba(0,0,0,.5); margin-bottom: 30px; }
+            #moments-screen .moments-user-avatar { width: 70px; height: 70px; border-radius: 8px; border: 2px solid #fff; background: #fff; object-fit: cover; }
+            #moments-screen .moments-user-signature { position: absolute; right: 15px; bottom: -46px; color: #666; font-size: 13px; text-align: right; max-width: 72%; }
+
+            /* 偷看手机顶栏对齐修复 */
+            #peek-screen .app-header,
+            #peek-screen header { display: flex !important; align-items: center !important; justify-content: space-between !important; gap: 6px !important; padding-left: 10px !important; padding-right: 10px !important; box-sizing: border-box !important; }
+            #peek-screen .app-header .back-btn,
+            #peek-screen header .back-btn { position: static !important; transform: none !important; flex: none !important; }
+            #peek-screen .app-header .title-container,
+            #peek-screen header .title-container { position: static !important; transform: none !important; flex: 1 !important; min-width: 0 !important; display: flex !important; align-items: center !important; justify-content: center !important; gap: 4px !important; overflow: hidden !important; }
+            #peek-screen .app-header .title,
+            #peek-screen header .title { font-size: 16px !important; white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; margin: 0 !important; }
+            .ext-peek-right-wrap { display: flex; align-items: center; gap: 4px; flex: none; z-index: 10; }
+            .ext-peek-right-wrap > * { position: static !important; transform: none !important; }
+            .ext-peek-del-entry { border: 0; background: rgba(255,255,255,0.72); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); color: #222; font-size: 12px; font-weight: 600; padding: 4px 8px; border-radius: 12px; cursor: pointer; white-space: nowrap; }
 
             /* 投票 & 问卷卡片 */
             .vote-poll { width: 185px; padding: 11px 11px 9px; border: 0; border-radius: 16px; background: linear-gradient(160deg, color-mix(in srgb, var(--primary-color, #cee4f1) 34%, #fff) 0%, #fff 64%); box-shadow: 0 4px 14px rgba(0,0,0,.07), 0 0 0 1px rgba(0,0,0,.04); color: #2a3032; text-align: left; }
@@ -387,33 +407,17 @@ jobs:
             .ext-shop-clear-btn { border: 0; background: transparent; color: #888; font-size: 13px; padding: 4px 6px; cursor: pointer; white-space: nowrap; }
             .ext-wl-clear-btn { border: 0; background: #f1f3f4; color: #666; font-size: 11px; padding: 3px 9px; border-radius: 10px; margin-left: 8px; cursor: pointer; }
             .ext-wl-del-btn { flex: none; margin-left: 6px; width: 22px; height: 22px; border: 0; border-radius: 50%; background: rgba(0,0,0,0.06); color: #888; font-size: 14px; line-height: 20px; text-align: center; cursor: pointer; }
-            .ext-peek-del-entry { border: 0; background: transparent; color: inherit; font-size: 14px; padding: 4px 6px; cursor: pointer; opacity: .85; }
             .ext-pk-sec { margin-bottom: 12px; }
-            .ext-pk-sec-title { font-size: 11px; color: #8a9496; margin: 6px 0; font-weight: 600; }
+            .ext-pk-sec-head { display: flex; align-items: center; justify-content: space-between; margin: 6px 0; }
+            .ext-pk-sec-title { font-size: 11px; color: #8a9496; font-weight: 600; }
+            .ext-pk-sec-clr { border: 0; background: transparent; color: #9aa3a6; font-size: 11px; cursor: pointer; padding: 2px 4px; }
             .ext-pk-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: #fff; padding: 9px 11px; border-radius: 12px; margin-bottom: 6px; box-shadow: 0 0 0 1px rgba(0,0,0,.05); }
             .ext-pk-txt { flex: 1; min-width: 0; font-size: 12px; color: #222; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
             .ext-pk-del { flex: none; border: 0; background: #f6eaea; color: #c95a5a; border-radius: 10px; padding: 4px 9px; font-size: 11px; cursor: pointer; }
           </style>
           EOF
 
-          # 引入扩展文件
-          cat << EOF >> www/index.html
-          ${OHNI_CSS:+<link rel="stylesheet" href="$OHNI_CSS">}
-          ${WALLET_CSS:+<link rel="stylesheet" href="$WALLET_CSS">}
-          ${OHNI_JS:+<script src="$OHNI_JS"></script>}
-          ${WALLET_JS:+<script src="$WALLET_JS"></script>}
-          ${CAL_JS:+<script src="$CAL_JS"></script>}
-          ${HEALTH_JS:+<script src="$HEALTH_JS"></script>}
-          EOF
-          for f in www/ext/*shop*.css www/ext/*workshop*.css www/ext/*peek*.css www/ext/*moment*.css; do
-            [ -f "$f" ] && [ "$(basename "$f")" != "qq_moments.css" ] && echo "<link rel=\"stylesheet\" href=\"ext/$(basename "$f")\">" >> www/index.html
-          done
-          for f in www/ext/*shop*.js www/ext/*workshop*.js www/ext/*peek*.js www/ext/*moment*.js; do
-            [ -f "$f" ] && echo "<script src=\"ext/$(basename "$f")\"></script>" >> www/index.html
-          done
-
-          # 6. 注入适配脚本
-          cat << 'EOF' >> www/index.html
+          cat << 'EOF' > /tmp/adapter_body.html
           <script>
             document.addEventListener('contextmenu', function(e) {
               if (e.target.tagName !== 'INPUT' && e.target.tagName !== 'TEXTAREA') e.preventDefault();
@@ -546,7 +550,7 @@ jobs:
                 window.__stringifyHooked = true;
               }
 
-              // 3) 恢复稳定 fetch（走默认 CapacitorHttp 通路）+ 手动取消静音不弹超时框
+              // 3) API 暂停（含网络中断 + 逐条显示中断）+ 退出重进恢复「正在输入」
               if (!window.__fetchAbortHooked && typeof window.fetch === 'function') {
                 var origFetch = window.fetch;
                 window.__activeAiAborters = new Set();
@@ -592,18 +596,43 @@ jobs:
                 }
               }
 
+              function restoreTypingIndicatorIfActive() {
+                try {
+                  var tip = document.getElementById('typing-indicator');
+                  if (!tip) return;
+                  var gen = (typeof getActiveAiGeneration === 'function') ? getActiveAiGeneration() : null;
+                  if (gen && typeof currentChatId !== 'undefined' && gen.id === currentChatId && (typeof isGenerating === 'undefined' || isGenerating)) {
+                    tip.textContent = gen.text || '正在输入中...';
+                    tip.style.display = 'block';
+                    var area = document.getElementById('message-area');
+                    if (area) area.scrollTop = area.scrollHeight;
+                  }
+                } catch (e) {}
+              }
+
               function triggerTrueStopAi() {
-                window.__manualAiAbortUntil = Date.now() + 4000;
+                window.__manualAiAbortUntil = Date.now() + 4500;
+                var handledByNativeStop = false;
+                if (typeof stopAiReply === 'function') {
+                  try { handledByNativeStop = !!stopAiReply(); } catch (e) {}
+                }
                 var abortedCount = 0;
                 if (window.__activeAiAborters && window.__activeAiAborters.size > 0) {
                   window.__activeAiAborters.forEach(function(ctrl) { try { ctrl.abort(); abortedCount++; } catch (e) {} });
                   window.__activeAiAborters.clear();
                 }
-                if (typeof window.stopAiReply === 'function') try { window.stopAiReply(); } catch (e) {}
-                if (typeof window.isGenerating !== 'undefined') window.isGenerating = false;
+                try { if (typeof activeAiAbortController !== 'undefined' && activeAiAbortController) { activeAiAbortController.abort(); activeAiAbortController = null; abortedCount++; } } catch (e) {}
+                try { if (typeof aiDisplayingReply !== 'undefined' && aiDisplayingReply) { aiStopGeneration = (typeof aiStopGeneration === 'number' ? aiStopGeneration + 1 : 1); aiDisplayingReply = false; abortedCount++; } } catch (e) {}
+                try { if (typeof aiGenToken !== 'undefined') aiGenToken = null; } catch (e) {}
+                try { if (typeof isGenerating !== 'undefined') isGenerating = false; } catch (e) {}
+
                 var gBtn = document.getElementById('get-reply-btn'), rBtn = document.getElementById('regenerate-btn'), tip = document.getElementById('typing-indicator');
-                if (gBtn) gBtn.disabled = false; if (rBtn) rBtn.disabled = false; if (tip) tip.style.display = 'none';
-                if (typeof showToast === 'function') showToast(abortedCount > 0 ? '已停止本次回复调用' : '当前没有正在进行的回复');
+                if (gBtn) gBtn.disabled = false;
+                if (rBtn) rBtn.disabled = false;
+                if (tip) tip.style.display = 'none';
+                if (!handledByNativeStop && typeof showToast === 'function') {
+                  showToast(abortedCount > 0 ? '已停止本次回复调用' : '当前没有正在进行的回复调用');
+                }
               }
 
               // 4) 投票 & 问卷卡片构建
@@ -1010,14 +1039,13 @@ jobs:
                 groupCard.insertAdjacentElement('afterend', row);
               }
 
-              // 8) 钱包消费记录删除 & 清空 + 偷看手机全字段遍历删记录 + 商店清空订单
+              // 8) 钱包消费记录删除 & 清空 + 偷看手机管理/删除（修复数据结构与顶栏错位）+ 商店清空订单
               function injectWalletLedgerDeletes() {
                 var wlScr = document.getElementById('wallet-screen');
                 if (!wlScr) return;
                 var w = getWalletObj();
                 if (!w || !Array.isArray(w.ledger)) return;
 
-                // 在「消费记录」标题旁补「清空」按钮
                 var titleLeaf = Array.from(wlScr.querySelectorAll('div, span, h3, h4')).find(function(el) {
                   return el.children.length === 0 && el.textContent && el.textContent.trim() === '消费记录';
                 });
@@ -1035,7 +1063,6 @@ jobs:
                   titleLeaf.insertAdjacentElement('afterend', clrBtn);
                 }
 
-                // 不依赖猜类名，直接查找包含金额（+¥ / -¥）的流水行挂载 × 按钮
                 var amtNodes = Array.from(wlScr.querySelectorAll('div, span')).filter(function(el) {
                   return el.children.length === 0 && /^[+-]\s*¥\s*\d/.test((el.textContent || '').trim());
                 });
@@ -1087,47 +1114,62 @@ jobs:
                 var pd = chat.peekData;
 
                 var labelMap = {
-                  messages: '消息', memos: '备忘录', memosLocked: '加密备忘录',
+                  messages: '消息', memos: '备忘录',
                   cart: '购物车', browser: '浏览器', drafts: '草稿箱',
                   album: '相册', steps: '步数轨迹', bag: '翻包',
                   transfer: '中转站', unlock: '微博小号'
                 };
 
-                // 按 peek.js 真实结构提取可删除数组，并兜底扫描其他字段
-                function getModuleList(modKey) {
+                function getModuleArrayInfo(modKey) {
                   var val = pd[modKey];
                   if (!val) return null;
-                  if (Array.isArray(val)) return val;
+                  if (Array.isArray(val)) return { arr: val, clearWhole: function() { delete pd[modKey]; } };
                   if (typeof val === 'object') {
+                    // 兼容旧版单条草稿格式 { draft: { to, content } }
+                    if (modKey === 'drafts' && !Array.isArray(val.drafts) && val.draft && typeof val.draft === 'object') {
+                      val.drafts = [val.draft];
+                      delete val.draft;
+                    }
                     var knownKeys = ['conversations', 'memos', 'photos', 'items', 'entries', 'history', 'drafts', 'trajectory', 'posts', 'list', 'records'];
                     for (var i = 0; i < knownKeys.length; i++) {
-                      if (Array.isArray(val[knownKeys[i]])) return val[knownKeys[i]];
+                      if (Array.isArray(val[knownKeys[i]])) {
+                        return { arr: val[knownKeys[i]], clearWhole: function() { delete pd[modKey]; } };
+                      }
                     }
                     var anyKey = Object.keys(val).find(function(k) { return Array.isArray(val[k]); });
-                    if (anyKey) return val[anyKey];
+                    if (anyKey) return { arr: val[anyKey], clearWhole: function() { delete pd[modKey]; } };
                   }
                   return null;
                 }
 
-                function itemSummary(it) {
+                function itemSummary(modKey, it) {
                   if (typeof it === 'string') return it;
                   if (!it || typeof it !== 'object') return String(it || '');
+                  if (modKey === 'memos' && it.locked) return '🔒 ' + (it.title || '加密备忘录');
                   return it.partnerName || it.title || it.name || it.to || it.description || it.imageDescription || it.content || it.url || JSON.stringify(it).slice(0, 40);
+                }
+
+                async function syncPeekAfterChange() {
+                  if (typeof saveData === 'function') await saveData();
+                  if (typeof renderPeekScreen === 'function') try { renderPeekScreen(); } catch (e) {}
+                  if (window.PeekHome && typeof window.PeekHome.refreshWidgets === 'function') try { window.PeekHome.refreshWidgets(); } catch (e) {}
+                  setTimeout(injectPeekDeleteBtn, 40);
                 }
 
                 function render() {
                   var keys = Object.keys(pd);
                   var secs = keys.map(function(k) {
-                    var arr = getModuleList(k);
-                    if (!arr || !arr.length) return '';
+                    var info = getModuleArrayInfo(k);
+                    if (!info || !info.arr || !info.arr.length) return '';
                     var title = labelMap[k] || k;
-                    return '<div class="ext-pk-sec"><div class="ext-pk-sec-title">' + escHtml(title) + ' (' + arr.length + ')</div>' +
-                      arr.map(function(it, i) {
-                        return '<div class="ext-pk-row"><span class="ext-pk-txt">' + escHtml(itemSummary(it)) + '</span><button type="button" class="ext-pk-del" data-k="' + escHtml(k) + '" data-i="' + i + '">删除</button></div>';
+                    return '<div class="ext-pk-sec">' +
+                      '<div class="ext-pk-sec-head"><span class="ext-pk-sec-title">' + escHtml(title) + ' (' + info.arr.length + ')</span><button type="button" class="ext-pk-sec-clr" data-clr-mod="' + escHtml(k) + '">清空本栏</button></div>' +
+                      info.arr.map(function(it, i) {
+                        return '<div class="ext-pk-row"><span class="ext-pk-txt">' + escHtml(itemSummary(k, it)) + '</span><button type="button" class="ext-pk-del" data-k="' + escHtml(k) + '" data-i="' + i + '">删除</button></div>';
                       }).join('') + '</div>';
                   }).filter(Boolean).join('');
 
-                  var html = '<div class="ext-cmodal-head"><div><h3>管理 Ta 的手机记录</h3><div class="ext-cmodal-sub">可单条删除，或底部一键清空</div></div><button type="button" class="ext-cmodal-close" id="pkd-close">×</button></div>' +
+                  var html = '<div class="ext-cmodal-head"><div><h3>管理 Ta 的手机记录</h3><div class="ext-cmodal-sub">单条删除或清空后，重进应用将重新生成</div></div><button type="button" class="ext-cmodal-close" id="pkd-close">×</button></div>' +
                     '<div class="ext-cmodal-body">' + (secs || '<div class="ext-cempty">当前暂无已生成的手机记录</div>') + '</div>' +
                     '<div class="ext-cmodal-foot"><button type="button" class="ext-cbtn ghost" id="pkd-clear-all">全部清空</button><button type="button" class="ext-cbtn" id="pkd-done">完成</button></div>';
 
@@ -1137,18 +1179,29 @@ jobs:
                     ov.querySelector('#pkd-clear-all').addEventListener('click', async function() {
                       if (!confirm('确定清空当前角色「Ta 的手机」全部记录吗？')) return;
                       chat.peekData = {};
-                      if (typeof saveData === 'function') await saveData();
-                      if (typeof renderPeekScreen === 'function') try { renderPeekScreen(); } catch (e) {}
+                      await syncPeekAfterChange();
                       if (typeof showToast === 'function') showToast('已清空 Ta 的手机记录');
                       close();
                     });
+                    ov.querySelectorAll('[data-clr-mod]').forEach(function(btn) {
+                      btn.addEventListener('click', async function() {
+                        var modKey = btn.dataset.clrMod;
+                        delete pd[modKey];
+                        await syncPeekAfterChange();
+                        if (typeof showToast === 'function') showToast('已清空「' + (labelMap[modKey] || modKey) + '」');
+                        render();
+                      });
+                    });
                     ov.querySelectorAll('.ext-pk-del').forEach(function(btn) {
                       btn.addEventListener('click', async function() {
-                        var arr = getModuleList(btn.dataset.k), idx = Number(btn.dataset.i);
-                        if (arr && idx >= 0 && idx < arr.length) {
-                          arr.splice(idx, 1);
-                          if (typeof saveData === 'function') await saveData();
-                          if (typeof renderPeekScreen === 'function') try { renderPeekScreen(); } catch (e) {}
+                        var modKey = btn.dataset.k;
+                        var info = getModuleArrayInfo(modKey);
+                        var idx = Number(btn.dataset.i);
+                        if (info && info.arr && idx >= 0 && idx < info.arr.length) {
+                          info.arr.splice(idx, 1);
+                          if (info.arr.length === 0) info.clearWhole();
+                          await syncPeekAfterChange();
+                          if (typeof showToast === 'function') showToast('已删除该条记录');
                           render();
                         }
                       });
@@ -1160,13 +1213,35 @@ jobs:
 
               function injectPeekDeleteBtn() {
                 var peekScr = document.getElementById('peek-screen');
-                if (!peekScr || peekScr.querySelector('.ext-peek-del-entry')) return;
+                if (!peekScr) return;
                 var hdr = peekScr.querySelector('.header, .app-header, .peek-header, header');
                 if (!hdr) return;
-                var btn = document.createElement('button');
-                btn.type = 'button'; btn.className = 'ext-peek-del-entry'; btn.textContent = '删记录';
-                btn.addEventListener('click', function(e) { e.preventDefault(); e.stopPropagation(); openPeekDeleteModal(); });
-                hdr.appendChild(btn);
+
+                // 把顶栏右侧原有的按钮（如设置齿轮）与「删记录」放进同一个右侧 flex 容器，彻底避免与中间标题重叠
+                var rightWrap = hdr.querySelector('.ext-peek-right-wrap');
+                if (!rightWrap) {
+                  rightWrap = document.createElement('div');
+                  rightWrap.className = 'ext-peek-right-wrap';
+                  var delBtn = document.createElement('button');
+                  delBtn.type = 'button';
+                  delBtn.className = 'ext-peek-del-entry';
+                  delBtn.textContent = '删记录';
+                  delBtn.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    openPeekDeleteModal();
+                  });
+                  rightWrap.appendChild(delBtn);
+
+                  // 收集顶栏里非返回、非标题容器的右侧按钮放入 rightWrap
+                  Array.from(hdr.children).forEach(function(child) {
+                    if (child === rightWrap) return;
+                    if (child.classList.contains('back-btn') || child.classList.contains('title-container')) return;
+                    if (/back/i.test(child.id || '') || /title/i.test(child.className || '')) return;
+                    rightWrap.appendChild(child);
+                  });
+                  hdr.appendChild(rightWrap);
+                }
               }
 
               function injectShopClearOrdersBtn() {
@@ -1260,7 +1335,10 @@ jobs:
                 if (!pauseBtn) {
                   pauseBtn = document.createElement('div'); pauseBtn.className = 'expansion-item'; pauseBtn.id = 'pause-ai-btn';
                   pauseBtn.innerHTML = '<div class="expansion-item-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="none"><path d="M12 21C10.22 21 8.48 20.47 7 19.48C5.52 18.49 4.37 17.09 3.69 15.44C3 13.8 2.83 11.99 3.17 10.24C3.52 8.5 4.38 6.89 5.64 5.64C6.89 4.38 8.5 3.52 10.24 3.17C11.99 2.83 13.8 3 15.44 3.69C17.09 4.37 18.49 5.52 19.48 7C20.47 8.48 21 10.22 21 12C21 14.39 20.05 16.68 18.36 18.36C16.68 20.05 14.39 21 12 21ZM12 4.5C10.52 4.5 9.07 4.94 7.83 5.76C6.6 6.59 5.64 7.76 5.07 9.13C4.5 10.5 4.35 12.01 4.64 13.46C4.93 14.92 5.65 16.25 6.7 17.3C7.75 18.35 9.08 19.07 10.54 19.36C11.99 19.65 13.5 19.5 14.87 18.93C16.24 18.36 17.41 17.4 18.24 16.17C19.06 14.93 19.5 13.48 19.5 12C19.5 10.01 18.71 8.1 17.3 6.7C15.9 5.29 13.99 4.5 12 4.5Z" fill="currentColor"/><path d="M14.5 8H9.5C8.67 8 8 8.67 8 9.5V14.5C8 15.33 8.67 16 9.5 16H14.5C15.33 16 16 15.33 16 14.5V9.5C16 8.67 15.33 8 14.5 8Z" fill="currentColor"/></svg></div><span class="expansion-item-name">暂停</span>';
-                  pauseBtn.addEventListener('click', function(e) { e.preventDefault(); e.stopPropagation(); triggerTrueStopAi(); if (typeof showPanel === 'function') showPanel('none'); });
+                }
+                if (!pauseBtn.dataset.boundTruePause) {
+                  pauseBtn.dataset.boundTruePause = '1';
+                  pauseBtn.addEventListener('click', function(e) { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); triggerTrueStopAi(); if (typeof showPanel === 'function') showPanel('none'); }, true);
                 }
                 var voteBtn = Array.from(grid.querySelectorAll('.expansion-item')).find(function(el) { return (el.textContent || '').trim() === '投票'; });
                 if (!voteBtn) { voteBtn = document.createElement('div'); voteBtn.className = 'expansion-item'; voteBtn.id = 'vote-btn'; voteBtn.innerHTML = '<div class="expansion-item-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M5 22q-.825 0-1.412-.587T3 20v-4.55l2.75-3.125l1.425 1.425l-2 2.25h13.65l-1.95-2.2l1.425-1.425L21 15.45V20q0 .825-.587 1.413T19 22zm5.6-7.6l-3.475-3.525Q6.55 10.3 6.55 9.45t.575-1.425l4.9-4.9q.575-.575 1.425-.575t1.425.575L18.4 6.6q.575.575.588 1.412t-.563 1.413l-5 5q-.575.575-1.412.563T10.6 14.4"/></svg></div><span class="expansion-item-name">投票</span>'; }
@@ -1278,7 +1356,13 @@ jobs:
                 var chatScr = document.getElementById('chat-room-screen') || document.getElementById('chat-screen');
                 var inChat = (targetId === 'chat-room-screen' || targetId === 'chat-screen') || (chatScr && chatScr.classList.contains('active'));
                 var nav = document.querySelector('.bottom-nav');
-                if (inChat) { document.body.classList.add('in-chat-room'); document.body.classList.remove('uwu-comm-active'); if (nav) nav.style.display = 'none'; return; }
+                if (inChat) {
+                  document.body.classList.add('in-chat-room');
+                  document.body.classList.remove('uwu-comm-active');
+                  if (nav) nav.style.display = 'none';
+                  setTimeout(restoreTypingIndicatorIfActive, 40);
+                  return;
+                }
                 document.body.classList.remove('in-chat-room');
                 var isComm = (targetId === 'uwu-community-screen') || !!(document.getElementById('uwu-community-screen') && document.getElementById('uwu-community-screen').classList.contains('active'));
                 document.body.classList.toggle('uwu-comm-active', isComm);
@@ -1315,7 +1399,7 @@ jobs:
                       if (targetId === 'home-screen' && Date.now() < blockHomeJumpUntil) return;
                       if (targetId === 'phone-screen') { scr.classList.remove('active'); document.body.classList.remove('ohni-full'); var r = origSwitch.call(this, 'uwu-community-screen'); syncBottomNavState('uwu-community-screen'); return r; }
                       var res = origSwitch.apply(this, arguments); syncBottomNavState(targetId);
-                      if (targetId === 'peek-screen') setTimeout(injectPeekDeleteBtn, 60);
+                      if (targetId === 'peek-screen') setTimeout(injectPeekDeleteBtn, 30);
                       return res;
                     };
                     window.switchScreen.__ohniGuarded = true;
@@ -1425,12 +1509,17 @@ jobs:
                   }).observe(document.body, { childList: true, subtree: true });
                 });
 
-                // C. 展开面板 + 头像库 + 偷看手机删记录入口
+                // C. 展开面板 + 头像库 + 偷看手机顶栏防重绘错位
                 safeRun(initExtraPanelBtns);
                 var expPanel = document.getElementById('chat-expansion-panel');
                 if (expPanel && !expPanel.dataset.extObs) { expPanel.dataset.extObs = '1'; new MutationObserver(function() { setTimeout(initExtraPanelBtns, 20); }).observe(expPanel, { childList: true, subtree: true }); }
                 safeRun(injectAvatarLibSettingRow);
                 safeRun(injectPeekDeleteBtn);
+                var peekScrEl = document.getElementById('peek-screen');
+                if (peekScrEl && !peekScrEl.dataset.pkObs) {
+                  peekScrEl.dataset.pkObs = '1';
+                  new MutationObserver(function() { setTimeout(injectPeekDeleteBtn, 20); }).observe(peekScrEl, { childList: true, subtree: true });
+                }
                 var settingsBtn = document.getElementById('chat-settings-btn');
                 if (settingsBtn && !settingsBtn.dataset.avBound) { settingsBtn.dataset.avBound = '1'; settingsBtn.addEventListener('click', function() { setTimeout(injectAvatarLibSettingRow, 80); }); }
 
@@ -1472,6 +1561,56 @@ jobs:
             })();
           </script>
           EOF
+
+          node << 'NODE_INJECT'
+          const fs = require('fs');
+          let html = fs.readFileSync('www/index.html', 'utf8');
+
+          function findExt(name) {
+            if (fs.existsSync('www/ext/' + name)) return 'ext/' + name;
+            const walk = (d) => {
+              for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+                const p = d + '/' + e.name;
+                if (e.isDirectory()) { const r = walk(p); if (r) return r; }
+                else if (e.name === name) return p.replace(/^www\//, '');
+              }
+              return '';
+            };
+            return walk('www');
+          }
+
+          let headInject = '';
+          const momentsCssFile = fs.existsSync('www/ext/qq_moments.css') ? 'www/ext/qq_moments.css' : (fs.existsSync('www/css/modules/moments.css') ? 'www/css/modules/moments.css' : '');
+          if (momentsCssFile) {
+            headInject += `<style id="ext-moments-inline">\n${fs.readFileSync(momentsCssFile, 'utf8')}\n</style>\n`;
+          }
+          for (const cssName of ['ohni.css', 'wallet.css']) {
+            const rel = findExt(cssName);
+            if (rel && html.indexOf(rel) < 0) headInject += `<link rel="stylesheet" href="${rel}">\n`;
+          }
+          for (const f of fs.readdirSync('www/ext')) {
+            if (f.endsWith('.css') && f !== 'qq_moments.css' && html.indexOf('ext/' + f) < 0) {
+              headInject += `<link rel="stylesheet" href="ext/${f}">\n`;
+            }
+          }
+          headInject += fs.readFileSync('/tmp/adapter_head.html', 'utf8') + '\n';
+
+          let bodyInject = '';
+          for (const jsName of ['ohni.js', 'wallet.js', 'calendar.js', 'health.js']) {
+            const rel = findExt(jsName);
+            if (rel && html.indexOf(rel) < 0) bodyInject += `<script src="${rel}"></script>\n`;
+          }
+          for (const f of fs.readdirSync('www/ext')) {
+            if (f.endsWith('.js') && !['ohni.js', 'wallet.js', 'calendar.js', 'health.js'].includes(f) && html.indexOf('ext/' + f) < 0) {
+              bodyInject += `<script src="ext/${f}"></script>\n`;
+            }
+          }
+          bodyInject += fs.readFileSync('/tmp/adapter_body.html', 'utf8') + '\n';
+
+          html = /<\/head>/i.test(html) ? html.replace(/<\/head>/i, headInject + '</head>') : (headInject + html);
+          html = /<\/body>/i.test(html) ? html.replace(/<\/body>/i, bodyInject + '</body>') : (html + bodyInject);
+          fs.writeFileSync('www/index.html', html, 'utf8');
+          NODE_INJECT
 
       - name: Initialize Capacitor iOS Project
         run: |
