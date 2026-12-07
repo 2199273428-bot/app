@@ -184,7 +184,7 @@ jobs:
                 }
               }
 
-                            fs.writeFileSync(uwuPath, uwuHtml, 'utf8');
+              fs.writeFileSync(uwuPath, uwuHtml, 'utf8');
           NODE_MERGE
             fi
           fi
