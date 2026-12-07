@@ -30,7 +30,7 @@ jobs:
           rm -f www/sw.js www/_redirects www/manifest.json
           sed -i '' 's/serviceWorker/disabledServiceWorker/g' www/index.html
 
-          # 2. 解压 qqdffumu 功能包（自动处理套娃 zip）并按白名单提取/替换模块
+          # 2. 解压 qqdffumu 功能包（自动处理套娃 zip）并提取/替换模块
           QQ_ARCHIVE=$(ls *qqdffumu* *.zip 2>/dev/null | head -n 1)
           if [ -n "$QQ_ARCHIVE" ]; then
             echo "使用功能包: $QQ_ARCHIVE"
@@ -52,41 +52,103 @@ jobs:
               fi
             done
 
-            # 用 zip 里的商店直接替换原版商店
-            QQ_SHOP_JS=$(find temp_qq -name "shop.js" | head -n 1)
-            if [ -n "$QQ_SHOP_JS" ]; then
-              UWU_SHOP_JS=$(find www -name "shop.js" | head -n 1)
-              if [ -n "$UWU_SHOP_JS" ]; then
-                cp "$QQ_SHOP_JS" "$UWU_SHOP_JS"
-                echo "✅ 已替换原版商店 JS: $QQ_SHOP_JS -> $UWU_SHOP_JS"
+            # 完整替换所有商店 JS / CSS 文件
+            find temp_qq -type f \( -name "*shop*.js" -o -name "*shop*.css" \) | while read -r QQ_FILE; do
+              FNAME=$(basename "$QQ_FILE")
+              UWU_FILE=$(find www -name "$FNAME" | head -n 1)
+              if [ -n "$UWU_FILE" ]; then
+                cp "$QQ_FILE" "$UWU_FILE"
+                echo "✅ 已替换原版商店文件: $QQ_FILE -> $UWU_FILE"
               else
-                cp "$QQ_SHOP_JS" "www/ext/shop.js"
-                echo "✅ 已提取商店 JS: $QQ_SHOP_JS -> www/ext/shop.js"
+                cp "$QQ_FILE" "www/ext/$FNAME"
+                echo "✅ 已提取商店扩展文件: $QQ_FILE -> www/ext/$FNAME"
               fi
-            fi
+            done
 
-            QQ_SHOP_CSS=$(find temp_qq -name "shop.css" | head -n 1)
-            if [ -n "$QQ_SHOP_CSS" ]; then
-              UWU_SHOP_CSS=$(find www -name "shop.css" | head -n 1)
-              if [ -n "$UWU_SHOP_CSS" ]; then
-                cp "$QQ_SHOP_CSS" "$UWU_SHOP_CSS"
-                echo "✅ 已替换原版商店 CSS: $QQ_SHOP_CSS -> $UWU_SHOP_CSS"
-              else
-                cp "$QQ_SHOP_CSS" "www/ext/shop.css"
-                echo "✅ 已提取商店 CSS: $QQ_SHOP_CSS -> www/ext/shop.css"
-              fi
-            fi
+            # 用 Node 从 qqdffumu 的 index.html 完整迁移商城 HTML 骨架及所有商城弹窗
+            QQ_INDEX=$(find temp_qq -name "index.html" | head -n 1)
+            if [ -n "$QQ_INDEX" ]; then
+              QQ_INDEX_PATH="$QQ_INDEX" node << 'NODE_SHOP'
+              const fs = require('fs');
+              const qqPath = process.env.QQ_INDEX_PATH;
+              const uwuPath = 'www/index.html';
+              if (!fs.existsSync(qqPath) || !fs.existsSync(uwuPath)) process.exit(0);
 
-            # 如果功能包里有独立的头像库文件，一并提取
-            QQ_AVATAR_JS=$(find temp_qq -iname "*avatar*.js" | head -n 1)
-            if [ -n "$QQ_AVATAR_JS" ]; then
-              cp "$QQ_AVATAR_JS" "www/ext/avatar_lib.js"
-              echo "✅ 已提取头像库 JS: $QQ_AVATAR_JS -> www/ext/avatar_lib.js"
-            fi
-            QQ_AVATAR_CSS=$(find temp_qq -iname "*avatar*.css" | head -n 1)
-            if [ -n "$QQ_AVATAR_CSS" ]; then
-              cp "$QQ_AVATAR_CSS" "www/ext/avatar_lib.css"
-              echo "✅ 已提取头像库 CSS: $QQ_AVATAR_CSS -> www/ext/avatar_lib.css"
+              let qqHtml = fs.readFileSync(qqPath, 'utf8');
+              let uwuHtml = fs.readFileSync(uwuPath, 'utf8');
+
+              function extractBlockById(html, targetId) {
+                const escId = targetId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                const openRe = new RegExp('<([a-zA-Z0-9]+)\\b[^>]*\\bid\\s*=\\s*["\']' + escId + '["\'][^>]*>', 'i');
+                const m = openRe.exec(html);
+                if (!m) return null;
+                const tag = m[1].toLowerCase();
+                const start = m.index;
+                let pos = start + m[0].length;
+                if (/\/>\s*$/.test(m[0])) return { start, end: pos, html: html.slice(start, pos) };
+
+                const tagRe = new RegExp('<(\\/?)' + tag + '\\b[^>]*>', 'gi');
+                tagRe.lastIndex = pos;
+                let depth = 1;
+                let tm;
+                while ((tm = tagRe.exec(html)) !== null) {
+                  if (tm[1] === '/') {
+                    depth--;
+                    if (depth === 0) {
+                      const end = tm.index + tm[0].length;
+                      return { start, end, html: html.slice(start, end) };
+                    }
+                  } else if (!/\/>\s*$/.test(tm[0])) {
+                    depth++;
+                  }
+                }
+                return null;
+              }
+
+              // 1) 替换主商城界面 #shop-screen
+              const qqShopScr = extractBlockById(qqHtml, 'shop-screen');
+              const uwuShopScr = extractBlockById(uwuHtml, 'shop-screen');
+              if (qqShopScr && uwuShopScr) {
+                uwuHtml = uwuHtml.slice(0, uwuShopScr.start) + qqShopScr.html + uwuHtml.slice(uwuShopScr.end);
+                console.log('✅ 已完整替换 #shop-screen HTML');
+              } else if (qqShopScr && !uwuShopScr) {
+                uwuHtml = uwuHtml.replace(/<\/body>/i, qqShopScr.html + '\n</body>');
+                console.log('✅ 已注入 #shop-screen HTML');
+              } else {
+                console.log('⚠️ 未在 qqdffumu index.html 中找到 #shop-screen');
+              }
+
+              // 2) 移除已处理的 #shop-screen，再提取外部所有带 shop 的独立弹窗/抽屉
+              let remainQq = qqShopScr ? (qqHtml.slice(0, qqShopScr.start) + qqHtml.slice(qqShopScr.end)) : qqHtml;
+              const modalIds = new Set();
+              const idRe = /\bid\s*=\s*["']([^"']*shop[^"']*)["']/gi;
+              let im;
+              while ((im = idRe.exec(remainQq)) !== null) {
+                const id = im[1];
+                if (/modal|sheet|overlay|dialog|popup|drawer|panel|screen/i.test(id)) modalIds.add(id);
+              }
+
+              const processedRanges = [];
+              function inRanges(pos) {
+                return processedRanges.some(r => pos >= r.start && pos < r.end);
+              }
+
+              for (const mid of modalIds) {
+                const qqBlock = extractBlockById(remainQq, mid);
+                if (!qqBlock || inRanges(qqBlock.start)) continue;
+                processedRanges.push({ start: qqBlock.start, end: qqBlock.end });
+                const uwuBlock = extractBlockById(uwuHtml, mid);
+                if (uwuBlock) {
+                  uwuHtml = uwuHtml.slice(0, uwuBlock.start) + qqBlock.html + uwuHtml.slice(uwuBlock.end);
+                  console.log('✅ 已替换商城弹窗: #' + mid);
+                } else {
+                  uwuHtml = uwuHtml.replace(/<\/body>/i, qqBlock.html + '\n</body>');
+                  console.log('✅ 已新增商城弹窗: #' + mid);
+                }
+              }
+
+              fs.writeFileSync(uwuPath, uwuHtml, 'utf8');
+              NODE_SHOP
             fi
           fi
 
@@ -257,10 +319,6 @@ jobs:
           WALLET_JS=$([ -f www/ext/wallet.js ] && echo "ext/wallet.js" || (cd www && find . -name "wallet.js" | head -n 1 | sed 's|^\./||'))
           CAL_JS=$([ -f www/ext/calendar.js ] && echo "ext/calendar.js" || (cd www && find . -name "calendar.js" | head -n 1 | sed 's|^\./||'))
           HEALTH_JS=$([ -f www/ext/health.js ] && echo "ext/health.js" || (cd www && find . -name "health.js" | head -n 1 | sed 's|^\./||'))
-          EXT_SHOP_CSS=$([ -f www/ext/shop.css ] && echo "ext/shop.css" || echo "")
-          EXT_SHOP_JS=$([ -f www/ext/shop.js ] && echo "ext/shop.js" || echo "")
-          AVATAR_CSS=$([ -f www/ext/avatar_lib.css ] && echo "ext/avatar_lib.css" || echo "")
-          AVATAR_JS=$([ -f www/ext/avatar_lib.js ] && echo "ext/avatar_lib.js" || echo "")
 
           # 5. 注入适配样式
           cat << 'EOF' >> www/index.html
@@ -269,7 +327,7 @@ jobs:
             * { -webkit-touch-callout: none !important; -webkit-user-select: none !important; user-select: none !important; }
             input, textarea, [contenteditable="true"] { -webkit-user-select: text !important; user-select: text !important; }
             img { pointer-events: none !important; }
-            img.message-avatar, .ext-av-grid img { pointer-events: auto !important; }
+            img.message-avatar, .avlib-item img { pointer-events: auto !important; }
 
             /* 锁定聊天顶栏层级 */
             #chat-screen .chat-header,
@@ -412,29 +470,62 @@ jobs:
             .ext-qcard { background: #fff; border-radius: 14px; padding: 11px; margin-bottom: 10px; box-shadow: 0 0 0 1px rgba(0,0,0,0.05); }
             .ext-qcard textarea { width: 100%; box-sizing: border-box; border: 0; background: #f4f5f6; border-radius: 10px; padding: 9px; font-size: 12px; min-height: 56px; margin-top: 8px; }
 
-            /* 头像库网格样式 */
-            .ext-av-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 10px; }
-            .ext-av-card { background: #fff; border-radius: 12px; padding: 6px; box-shadow: 0 1px 6px rgba(0,0,0,0.06); display: flex; flex-direction: column; align-items: center; gap: 5px; position: relative; }
-            .ext-av-card img { width: 68px; height: 68px; border-radius: 10px; object-fit: cover; }
-            .ext-av-del { position: absolute; top: 2px; right: 4px; border: 0; background: rgba(0,0,0,0.45); color: #fff; width: 18px; height: 18px; border-radius: 50%; font-size: 11px; line-height: 18px; padding: 0; cursor: pointer; }
-            .ext-av-acts { display: flex; gap: 4px; width: 100%; }
-            .ext-av-acts button { flex: 1; border: 0; background: #f1f3f4; color: #333; border-radius: 7px; font-size: 10px; padding: 4px 2px; cursor: pointer; }
-            .ext-av-acts button:active { background: #2a3032; color: #fff; }
+            /* 1:1 复刻原版头像库样式 */
+            .avlib-tabs { display: flex; gap: 8px; margin-bottom: 10px; }
+            .avlib-tab {
+              flex: 1; height: 32px; border: 1px solid transparent; border-radius: 16px;
+              background: #f1f3f4; color: #7a8286; font-size: 13px; font-weight: 500; cursor: pointer;
+            }
+            .avlib-tab.active {
+              background: #fff; color: #222; font-weight: 600;
+              border-color: #dcdedf; box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+            }
+            .avlib-search {
+              width: 100%; height: 36px; box-sizing: border-box; border: 0; border-radius: 12px;
+              background: #f1f3f4; padding: 0 12px; font-size: 13px; color: #222; margin-bottom: 10px;
+            }
+            .avlib-list { max-height: 210px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+            .avlib-item {
+              display: flex; align-items: center; gap: 10px; padding: 6px 2px;
+            }
+            .avlib-imgs { display: flex; align-items: center; gap: 4px; flex: none; }
+            .avlib-imgs img { width: 38px; height: 38px; border-radius: 50%; object-fit: cover; background: #eee; }
+            .avlib-info { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; }
+            .avlib-name { font-size: 13px; color: #222; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+            .avlib-badge { font-size: 11px; color: #666; flex: none; }
+            .avlib-acts { display: flex; align-items: center; gap: 8px; flex: none; }
+            .avlib-act { border: 0; background: transparent; padding: 2px; font-size: 12px; color: #333; cursor: pointer; }
+            .avlib-act.muted { color: #8c9398; }
+            .avlib-act.del { color: #d97373; }
+            .avlib-form { border-top: 1px solid #f0f1f2; margin-top: 10px; padding-top: 12px; display: flex; flex-direction: column; gap: 8px; }
+            .avlib-form input {
+              width: 100%; height: 38px; box-sizing: border-box; border: 0; border-radius: 12px;
+              background: #f1f3f4; padding: 0 12px; font-size: 13px; color: #222;
+            }
+            .avlib-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+            .avlib-pill-btn {
+              border: 0; border-radius: 16px; padding: 7px 16px; font-size: 13px; font-weight: 500;
+              background: #f1f3f4; color: #222; cursor: pointer;
+            }
+            .avlib-pill-btn.primary { background: #eaecef; font-weight: 600; }
           </style>
           EOF
 
+          # 引入扩展文件（含可能新增到 www/ext/ 的 shop 扩展文件）
           cat << EOF >> www/index.html
           ${OHNI_CSS:+<link rel="stylesheet" href="$OHNI_CSS">}
           ${WALLET_CSS:+<link rel="stylesheet" href="$WALLET_CSS">}
-          ${EXT_SHOP_CSS:+<link rel="stylesheet" href="$EXT_SHOP_CSS">}
-          ${AVATAR_CSS:+<link rel="stylesheet" href="$AVATAR_CSS">}
           ${OHNI_JS:+<script src="$OHNI_JS"></script>}
           ${WALLET_JS:+<script src="$WALLET_JS"></script>}
           ${CAL_JS:+<script src="$CAL_JS"></script>}
           ${HEALTH_JS:+<script src="$HEALTH_JS"></script>}
-          ${EXT_SHOP_JS:+<script src="$EXT_SHOP_JS"></script>}
-          ${AVATAR_JS:+<script src="$AVATAR_JS"></script>}
           EOF
+          for f in www/ext/*shop*.css; do
+            [ -f "$f" ] && echo "<link rel=\"stylesheet\" href=\"ext/$(basename "$f")\">" >> www/index.html
+          done
+          for f in www/ext/*shop*.js; do
+            [ -f "$f" ] && echo "<script src=\"ext/$(basename "$f")\"></script>" >> www/index.html
+          done
 
           # 6. 注入适配脚本
           cat << 'EOF' >> www/index.html
@@ -616,7 +707,6 @@ jobs:
                 return notes.join('\n');
               }
 
-              // 底层请求体注入
               if (!window.__stringifyHooked) {
                 var origStringify = JSON.stringify;
                 var inHook = false;
@@ -735,7 +825,7 @@ jobs:
                 '</div>';
               }
 
-              // 5) AI 指令解析（已修复历史亲属卡死循环）
+              // 5) AI 指令解析
               function applyAiFamilyCardControl(actionType, chat, charName, notices) {
                 var w = getWalletObj();
                 if (!w || !Array.isArray(w.cards)) return false;
@@ -1068,7 +1158,7 @@ jobs:
                 }
               }
 
-              // 7) 居中弹窗 + 投票 / 问卷 / 头像库
+              // 7) 居中弹窗 + 投票 / 问卷 / 1:1 头像库
               function showCenterModal(innerHtml, onMount) {
                 var old = document.getElementById('ext-cmodal-ov');
                 if (old) old.remove();
@@ -1216,141 +1306,267 @@ jobs:
                 });
               }
 
-              // 头像库弹窗
-              function getAvatarLib() {
-                if (typeof db !== 'undefined' && Array.isArray(db.avatarLibrary)) return db.avatarLibrary;
+              // 1:1 复刻原版头像库（CHAR / USER / 情头 + 搜索 + 添加/编辑/互换/删除）
+              function getAvatarLibData() {
+                var def = { char: [], user: [], couple: [] };
+                if (typeof db !== 'undefined' && db.avatarLibraryV2 && typeof db.avatarLibraryV2 === 'object') {
+                  if (!Array.isArray(db.avatarLibraryV2.char)) db.avatarLibraryV2.char = [];
+                  if (!Array.isArray(db.avatarLibraryV2.user)) db.avatarLibraryV2.user = [];
+                  if (!Array.isArray(db.avatarLibraryV2.couple)) db.avatarLibraryV2.couple = [];
+                  return db.avatarLibraryV2;
+                }
                 try {
-                  var saved = JSON.parse(localStorage.getItem('uwu_avatar_library') || '[]');
-                  if (typeof db !== 'undefined') db.avatarLibrary = saved;
-                  return saved;
-                } catch (e) { return []; }
+                  var saved = JSON.parse(localStorage.getItem('uwu_avatar_lib_v2') || 'null');
+                  if (saved && typeof saved === 'object') {
+                    def.char = Array.isArray(saved.char) ? saved.char : [];
+                    def.user = Array.isArray(saved.user) ? saved.user : [];
+                    def.couple = Array.isArray(saved.couple) ? saved.couple : [];
+                  }
+                } catch (e) {}
+                if (typeof db !== 'undefined') db.avatarLibraryV2 = def;
+                return def;
               }
-              function saveAvatarLib(list) {
-                if (typeof db !== 'undefined') db.avatarLibrary = list;
-                try { localStorage.setItem('uwu_avatar_library', JSON.stringify(list)); } catch (e) {}
+
+              function saveAvatarLibData(data) {
+                if (typeof db !== 'undefined') db.avatarLibraryV2 = data;
+                try { localStorage.setItem('uwu_avatar_lib_v2', JSON.stringify(data)); } catch (e) {}
                 if (typeof saveData === 'function') try { saveData(); } catch (e) {}
               }
-              function applyAvatarToTarget(url, target) {
+
+              function updateChatAvatars(charUrl, userUrl) {
                 var chat = (typeof db !== 'undefined' && db.characters) ? db.characters.find(function(c) { return c.id === currentChatId; }) : null;
                 if (!chat) return;
-                if (target === 'user') {
-                  chat.myAvatar = url;
-                  var preview = document.querySelector('#setting-my-avatar-preview, .my-avatar-preview img, [id*="my-avatar"] img');
-                  if (preview) preview.src = url;
-                } else {
-                  chat.avatar = url;
-                  var cPreview = document.querySelector('#setting-char-avatar-preview, .char-avatar-preview img, [id*="char-avatar"] img');
-                  if (cPreview) cPreview.src = url;
+                if (charUrl) {
+                  chat.avatar = charUrl;
+                  document.querySelectorAll('#setting-char-avatar-preview, .char-avatar-preview img, [id*="char-avatar"] img').forEach(function(im) { im.src = charUrl; });
+                }
+                if (userUrl) {
+                  chat.myAvatar = userUrl;
+                  document.querySelectorAll('#setting-my-avatar-preview, .my-avatar-preview img, [id*="my-avatar"] img').forEach(function(im) { im.src = userUrl; });
                 }
                 if (typeof saveData === 'function') saveData();
                 if (typeof renderMessages === 'function') try { renderMessages(false, true); } catch (e) {}
                 if (typeof renderChatList === 'function') try { renderChatList(); } catch (e) {}
-                if (typeof showToast === 'function') showToast(target === 'user' ? '已设为我的头像' : '已设为 TA 的头像');
               }
-              function openAvatarLibraryModal() {
-                if (typeof window.openAvatarLibrary === 'function') return window.openAvatarLibrary();
-                if (typeof window.openAvatarLib === 'function') return window.openAvatarLib();
 
-                function renderModal() {
-                  var list = getAvatarLib();
-                  var gridHtml = list.length ? ('<div class="ext-av-grid">' + list.map(function(item, idx) {
-                    return '<div class="ext-av-card">' +
-                      '<button type="button" class="ext-av-del" data-av-del="' + idx + '">×</button>' +
-                      '<img src="' + escHtml(item.url) + '">' +
-                      '<div class="ext-av-acts">' +
-                        '<button type="button" data-av-use="user" data-av-idx="' + idx + '">设我</button>' +
-                        '<button type="button" data-av-use="char" data-av-idx="' + idx + '">设TA</button>' +
+              function openAvatarLibraryModal() {
+                var state = { tab: 'char', query: '', formOpen: false, editId: null };
+
+                function render() {
+                  var data = getAvatarLibData();
+                  var chat = (typeof db !== 'undefined' && db.characters) ? db.characters.find(function(c) { return c.id === currentChatId; }) : null;
+                  var curCharAv = chat ? (chat.avatar || '') : '';
+                  var curUserAv = chat ? (chat.myAvatar || '') : '';
+                  var rawList = data[state.tab] || [];
+                  var q = state.query.trim().toLowerCase();
+                  var list = q ? rawList.filter(function(it) { return String(it.name || '').toLowerCase().indexOf(q) >= 0; }) : rawList;
+
+                  var listHtml = list.length ? list.map(function(item) {
+                    var inUse = false;
+                    var imgsHtml = '';
+                    if (state.tab === 'couple') {
+                      inUse = (curCharAv && curUserAv && curCharAv === item.charUrl && curUserAv === item.userUrl);
+                      imgsHtml = '<div class="avlib-imgs"><img src="' + escHtml(item.charUrl) + '"><img src="' + escHtml(item.userUrl) + '"></div>';
+                    } else if (state.tab === 'char') {
+                      inUse = (curCharAv && curCharAv === item.url);
+                      imgsHtml = '<div class="avlib-imgs"><img src="' + escHtml(item.url) + '"></div>';
+                    } else {
+                      inUse = (curUserAv && curUserAv === item.url);
+                      imgsHtml = '<div class="avlib-imgs"><img src="' + escHtml(item.url) + '"></div>';
+                    }
+                    return '<div class="avlib-item" data-id="' + escHtml(item.id) + '">' +
+                      imgsHtml +
+                      '<div class="avlib-info">' +
+                        '<span class="avlib-name">' + escHtml(item.name || '未命名') + '</span>' +
+                        (inUse ? '<span class="avlib-badge">使用中</span>' : '') +
+                      '</div>' +
+                      '<div class="avlib-acts">' +
+                        '<button type="button" class="avlib-act" data-act="apply">应用</button>' +
+                        (state.tab === 'couple' ? '<button type="button" class="avlib-act" data-act="swap">互换</button>' : '') +
+                        '<button type="button" class="avlib-act muted" data-act="edit">编辑</button>' +
+                        '<button type="button" class="avlib-act del" data-act="del">删除</button>' +
                       '</div>' +
                     '</div>';
-                  }).join('') + '</div>') : '<div class="ext-cempty">头像库还是空的，点下方从相册上传或粘贴链接添加</div>';
+                  }).join('') : '<div class="ext-cempty" style="padding:18px 0;">还没有头像，点下面“添加”加入头像链接吧</div>';
+
+                  var editItem = state.editId ? rawList.find(function(x) { return x.id === state.editId; }) : null;
+                  var formHtml = '';
+                  if (state.formOpen) {
+                    if (state.tab === 'couple') {
+                      formHtml =
+                        '<div class="avlib-form">' +
+                          '<input type="text" id="avf-name" placeholder="名称（可不填）" value="' + escHtml(editItem ? editItem.name : '') + '">' +
+                          '<input type="text" id="avf-char" placeholder="给 CHAR 的头像链接 https://..." value="' + escHtml(editItem ? editItem.charUrl : '') + '">' +
+                          '<input type="text" id="avf-user" placeholder="给 USER 的头像链接 https://..." value="' + escHtml(editItem ? editItem.userUrl : '') + '">' +
+                          '<div class="avlib-foot" style="margin-top:4px;">' +
+                            '<button type="button" class="avlib-pill-btn primary" id="avf-submit">' + (editItem ? '保存' : '添加') + '</button>' +
+                            '<button type="button" class="avlib-pill-btn" id="avf-cancel">取消</button>' +
+                          '</div>' +
+                        '</div>';
+                    } else {
+                      formHtml =
+                        '<div class="avlib-form">' +
+                          '<input type="text" id="avf-name" placeholder="名称（可不填）" value="' + escHtml(editItem ? editItem.name : '') + '">' +
+                          '<input type="text" id="avf-url" placeholder="头像链接 https://..." value="' + escHtml(editItem ? editItem.url : '') + '">' +
+                          '<div class="avlib-foot" style="margin-top:4px;">' +
+                            '<button type="button" class="avlib-pill-btn primary" id="avf-submit">' + (editItem ? '保存' : '添加') + '</button>' +
+                            '<button type="button" class="avlib-pill-btn" id="avf-cancel">取消</button>' +
+                          '</div>' +
+                        '</div>';
+                    }
+                  } else {
+                    formHtml =
+                      '<div class="avlib-foot">' +
+                        '<button type="button" class="avlib-pill-btn primary" id="av-open-add">＋ 添加</button>' +
+                        '<button type="button" class="avlib-pill-btn" id="av-close">关闭</button>' +
+                      '</div>';
+                  }
 
                   var html =
-                    '<div class="ext-cmodal-head"><div><h3>头像库</h3><div class="ext-cmodal-sub">一键替换自己或 TA 的头像</div></div><button type="button" class="ext-cmodal-close" id="av-close">×</button></div>' +
-                    '<div class="ext-cmodal-body">' +
-                      '<div style="display:flex;gap:6px;">' +
-                        '<input type="text" id="av-url-inp" class="ext-cinp" placeholder="粘贴头像图片链接…" style="flex:1;">' +
-                        '<button type="button" id="av-url-add" style="border:0;border-radius:11px;background:#2a3032;color:#fff;padding:0 12px;font-size:12px;cursor:pointer;">添加</button>' +
+                    '<div class="ext-cmodal-head" style="padding-bottom:10px;"><h3>头像库</h3></div>' +
+                    '<div class="ext-cmodal-body" style="padding-top:4px;">' +
+                      '<div class="avlib-tabs">' +
+                        '<button type="button" class="avlib-tab' + (state.tab === 'char' ? ' active' : '') + '" data-tab="char">CHAR</button>' +
+                        '<button type="button" class="avlib-tab' + (state.tab === 'user' ? ' active' : '') + '" data-tab="user">USER</button>' +
+                        '<button type="button" class="avlib-tab' + (state.tab === 'couple' ? ' active' : '') + '" data-tab="couple">情头</button>' +
                       '</div>' +
-                      '<input type="file" id="av-file-inp" accept="image/*" style="display:none;">' +
-                      '<button type="button" id="av-file-btn" class="ext-cadd" style="margin-top:8px;">＋ 从相册上传头像</button>' +
-                      gridHtml +
+                      '<input type="text" id="av-search" class="avlib-search" placeholder="搜索..." value="' + escHtml(state.query) + '">' +
+                      '<div class="avlib-list">' + listHtml + '</div>' +
+                      formHtml +
                     '</div>';
 
                   showCenterModal(html, function(ov, close) {
-                    ov.querySelector('#av-close').addEventListener('click', close);
-                    ov.querySelector('#av-url-add').addEventListener('click', function() {
-                      var u = ov.querySelector('#av-url-inp').value.trim();
-                      if (!u) return;
-                      var next = getAvatarLib().slice();
-                      next.unshift({ id: 'av_' + Date.now(), url: u });
-                      saveAvatarLib(next);
-                      renderModal();
-                    });
-                    var fileInp = ov.querySelector('#av-file-inp');
-                    ov.querySelector('#av-file-btn').addEventListener('click', function() { fileInp.click(); });
-                    fileInp.addEventListener('change', function() {
-                      var f = fileInp.files && fileInp.files[0];
-                      if (!f) return;
-                      var reader = new FileReader();
-                      reader.onload = function(ev) {
-                        var img = new Image();
-                        img.onload = function() {
-                          var canvas = document.createElement('canvas');
-                          var maxSide = 320;
-                          var scale = Math.min(1, maxSide / Math.max(img.width, img.height));
-                          canvas.width = Math.round(img.width * scale);
-                          canvas.height = Math.round(img.height * scale);
-                          canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-                          var dataUrl = canvas.toDataURL('image/jpeg', 0.85);
-                          var next = getAvatarLib().slice();
-                          next.unshift({ id: 'av_' + Date.now(), url: dataUrl });
-                          saveAvatarLib(next);
-                          renderModal();
-                        };
-                        img.src = ev.target.result;
-                      };
-                      reader.readAsDataURL(f);
-                    });
-                    ov.querySelectorAll('[data-av-del]').forEach(function(btn) {
+                    ov.querySelectorAll('.avlib-tab').forEach(function(btn) {
                       btn.addEventListener('click', function() {
-                        var next = getAvatarLib().slice();
-                        next.splice(Number(btn.dataset.avDel), 1);
-                        saveAvatarLib(next);
-                        renderModal();
+                        state.tab = btn.dataset.tab;
+                        state.editId = null;
+                        render();
                       });
                     });
-                    ov.querySelectorAll('[data-av-use]').forEach(function(btn) {
-                      btn.addEventListener('click', function() {
-                        var item = getAvatarLib()[Number(btn.dataset.avIdx)];
-                        if (item) applyAvatarToTarget(item.url, btn.dataset.avUse);
-                        close();
+                    var searchInp = ov.querySelector('#av-search');
+                    if (searchInp) {
+                      searchInp.addEventListener('input', function() {
+                        state.query = searchInp.value;
+                        render();
+                        var nextInp = document.getElementById('av-search');
+                        if (nextInp) { nextInp.focus(); nextInp.selectionStart = nextInp.selectionEnd = nextInp.value.length; }
+                      });
+                    }
+                    var closeBtn = ov.querySelector('#av-close');
+                    if (closeBtn) closeBtn.addEventListener('click', close);
+                    var openAddBtn = ov.querySelector('#av-open-add');
+                    if (openAddBtn) openAddBtn.addEventListener('click', function() { state.formOpen = true; state.editId = null; render(); });
+                    var cancelBtn = ov.querySelector('#avf-cancel');
+                    if (cancelBtn) cancelBtn.addEventListener('click', function() { state.formOpen = false; state.editId = null; render(); });
+
+                    var submitBtn = ov.querySelector('#avf-submit');
+                    if (submitBtn) {
+                      submitBtn.addEventListener('click', function() {
+                        var d = getAvatarLibData();
+                        var arr = d[state.tab];
+                        var name = ov.querySelector('#avf-name').value.trim();
+                        if (state.tab === 'couple') {
+                          var cUrl = ov.querySelector('#avf-char').value.trim();
+                          var uUrl = ov.querySelector('#avf-user').value.trim();
+                          if (!cUrl || !uUrl) return showToast && showToast('请填写完整的 CHAR 和 USER 头像链接');
+                          if (state.editId) {
+                            var hit = arr.find(function(x) { return x.id === state.editId; });
+                            if (hit) { hit.name = name || hit.name; hit.charUrl = cUrl; hit.userUrl = uUrl; }
+                          } else {
+                            arr.unshift({ id: 'av_' + Date.now(), name: name || String(arr.length + 1), charUrl: cUrl, userUrl: uUrl });
+                          }
+                        } else {
+                          var url = ov.querySelector('#avf-url').value.trim();
+                          if (!url) return showToast && showToast('请填写头像链接');
+                          if (state.editId) {
+                            var hit2 = arr.find(function(x) { return x.id === state.editId; });
+                            if (hit2) { hit2.name = name || hit2.name; hit2.url = url; }
+                          } else {
+                            arr.unshift({ id: 'av_' + Date.now(), name: name || String(arr.length + 1), url: url });
+                          }
+                        }
+                        saveAvatarLibData(d);
+                        state.formOpen = false; state.editId = null;
+                        render();
+                      });
+                    }
+
+                    ov.querySelectorAll('.avlib-item').forEach(function(row) {
+                      var id = row.dataset.id;
+                      row.addEventListener('click', function(e) {
+                        var btn = e.target.closest('[data-act]');
+                        if (!btn) return;
+                        var act = btn.dataset.act;
+                        var d = getAvatarLibData();
+                        var arr = d[state.tab];
+                        var idx = arr.findIndex(function(x) { return x.id === id; });
+                        if (idx < 0) return;
+                        var it = arr[idx];
+
+                        if (act === 'apply') {
+                          if (state.tab === 'couple') updateChatAvatars(it.charUrl, it.userUrl);
+                          else if (state.tab === 'char') updateChatAvatars(it.url, null);
+                          else updateChatAvatars(null, it.url);
+                          if (typeof showToast === 'function') showToast('已应用头像');
+                          render();
+                        } else if (act === 'swap' && state.tab === 'couple') {
+                          var tmp = it.charUrl; it.charUrl = it.userUrl; it.userUrl = tmp;
+                          saveAvatarLibData(d);
+                          updateChatAvatars(it.charUrl, it.userUrl);
+                          if (typeof showToast === 'function') showToast('已互换情头');
+                          render();
+                        } else if (act === 'edit') {
+                          state.formOpen = true;
+                          state.editId = id;
+                          render();
+                        } else if (act === 'del') {
+                          arr.splice(idx, 1);
+                          saveAvatarLibData(d);
+                          render();
+                        }
                       });
                     });
                   });
                 }
-                renderModal();
+                render();
               }
 
+              // 精准插入到「设定」分页内的「人设预设」卡片下方，绝不出现在功能/美化/专属分页
               function injectAvatarLibSettingRow() {
                 if (document.getElementById('ext-avatar-lib-entry')) return;
-                var saveBtn = Array.from(document.querySelectorAll('#chat-settings-screen button, #chat-settings-form button')).find(function(b) {
-                  return (b.textContent || '').indexOf('保存所有更改') >= 0;
+
+                var root = document.getElementById('chat-settings-screen') || document.getElementById('chat-settings-form') || document.body;
+                var allEls = Array.from(root.querySelectorAll('div, label, span'));
+                var presetLeaf = allEls.find(function(el) {
+                  return el.children.length === 0 && el.textContent && el.textContent.trim() === '人设预设';
                 });
-                if (!saveBtn || !saveBtn.parentElement) return;
+                if (!presetLeaf) return;
+
+                var groupCard = presetLeaf.closest('.kkt-group, .settings-group, .setting-card');
+                if (!groupCard) {
+                  var cur = presetLeaf;
+                  while (cur && cur.parentElement && cur.parentElement !== root) {
+                    if (cur.parentElement.id && /tab/i.test(cur.parentElement.id)) { groupCard = cur; break; }
+                    if (cur.classList && cur.classList.contains('kkt-item') && cur.parentElement) { groupCard = cur.parentElement; break; }
+                    cur = cur.parentElement;
+                  }
+                }
+                if (!groupCard || !groupCard.parentElement) return;
+
                 var row = document.createElement('div');
                 row.id = 'ext-avatar-lib-entry';
                 row.className = 'kkt-group';
-                row.style.cssText = 'margin:12px 0;background:var(--card-bg,#fff);border-radius:14px;overflow:hidden;';
+                row.style.cssText = 'margin-top:12px;background:var(--card-bg,#fff);border-radius:14px;overflow:hidden;';
                 row.innerHTML =
                   '<div class="kkt-item" style="display:flex;align-items:center;justify-content:space-between;padding:13px 16px;cursor:pointer;">' +
                     '<div class="kkt-item-label" style="font-size:14px;">头像库</div>' +
-                    '<div class="kkt-item-control" style="font-size:13px;color:#888;">打开头像库 ›</div>' +
+                    '<div class="kkt-item-control" style="font-size:13px;color:#888;">打开头像库</div>' +
                   '</div>';
                 row.addEventListener('click', function(e) {
                   e.preventDefault(); e.stopPropagation();
                   openAvatarLibraryModal();
                 });
-                saveBtn.parentElement.insertBefore(row, saveBtn);
+                groupCard.insertAdjacentElement('afterend', row);
               }
 
               // 8) 消息区域卡片点击交互
@@ -1838,7 +2054,7 @@ jobs:
                   }
                 });
 
-                // C. 展开面板按钮 + 头像库入口
+                // C. 展开面板按钮 + 头像库入口（仅挂在设定分页内）
                 safeRun(initExtraPanelBtns);
                 var expPanel = document.getElementById('chat-expansion-panel');
                 if (expPanel && !expPanel.dataset.extObs) {
