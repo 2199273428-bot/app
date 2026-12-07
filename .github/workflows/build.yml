@@ -278,6 +278,11 @@ jobs:
           # 4. 正确注入样式到 </head> 内部 + 注入适配脚本到 </body> 之前
           cat << 'EOF' > /tmp/adapter_head.html
           <style id="ext-adapter-styles">
+            :root {
+              --svg-wx-loc-stick-pin: url("data:image/svg+xml;utf8,<svg viewBox='0 0 32 38' width='32' height='38' xmlns='http://www.w3.org/2000/svg'><line x1='16' y1='19' x2='16' y2='35' stroke='%2307c160' stroke-width='2.4' stroke-linecap='round' /><circle cx='16' cy='12' r='10.2' fill='%2307c160' /><circle cx='16' cy='12' r='5.6' fill='%23ffffff' /></svg>");
+              --img-wx-loc-corner: url("https://i.postimg.cc/SstH5ytQ/IMG-2094.png");
+              --svg-tencent-map-thumb: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 245 74' width='245' height='74'><rect width='245' height='74' rx='2' fill='%231F2329' /><path d='M-10,60 Q45,46 95,58 T195,38 L255,24 L255,80 L-10,80 Z' fill='%231E2E26' opacity='0.75' /><path d='M165,-5 Q180,28 212,46 T255,66' stroke='%231D3A54' stroke-width='8.5' fill='none' stroke-linecap='round' /><path d='M18,6 L52,3 L56,19 L34,22 L32,15 L16,16 Z' fill='%23282C34' /><path d='M72,2 L114,5 L111,21 L88,19 L86,28 L68,25 Z' fill='%23282C34' /><path d='M128,8 L158,2 L164,18 L142,24 L140,16 L126,19 Z' fill='%23282C34' /><path d='M8,36 L44,31 L49,51 L28,55 L25,45 L6,48 Z' fill='%23282C34' /><path d='M64,42 L96,36 L102,60 L78,64 L75,51 L61,53 Z' fill='%23282C34' /><path d='M118,39 L156,33 L162,49 L138,56 L134,47 L115,50 Z' fill='%23282C34' /><path d='M188,50 L228,40 L235,60 L206,68 L202,57 L185,62 Z' fill='%23282C34' /><path d='M202,5 L236,10 L231,27 L198,21 Z' fill='%231E2E26' /><path d='M-10,30 Q75,22 148,34 T255,19' stroke='%23333842' stroke-width='5' fill='none' /><path d='M52,-10 L68,84 M112,-10 L98,84 M174,-10 L152,84' stroke='%23333842' stroke-width='3.8' fill='none' /><path d='M-10,46 L118,24 L255,39' stroke='%23333842' stroke-width='2.8' fill='none' /><path d='M-10,14 Q88,32 172,15 T255,30' stroke='%236B582C' stroke-width='6' fill='none' /><path d='M-10,14 Q88,32 172,15 T255,30' stroke='%23856D37' stroke-width='3' fill='none' /></svg>");
+            }
             html, body { background-color: #1a1a1c !important; }
             * { -webkit-touch-callout: none !important; -webkit-user-select: none !important; user-select: none !important; }
             input, textarea, [contenteditable="true"] { -webkit-user-select: text !important; user-select: text !important; }
@@ -361,17 +366,14 @@ jobs:
             .ext-peek-right-wrap > * { position: static !important; transform: none !important; }
             .ext-peek-del-entry { border: 0; background: rgba(255,255,255,0.78); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); color: #222; font-size: 12px; font-weight: 600; padding: 4px 9px; border-radius: 12px; cursor: pointer; white-space: nowrap; }
 
-            /* 微信定位卡片（深/浅双色地图底图） */
-            .wx-loc-card { width: 228px; border-radius: 12px; overflow: hidden; background: #ffffff; box-shadow: 0 2px 8px rgba(0,0,0,0.08), 0 0 0 1px rgba(0,0,0,0.05); color: #191919; text-align: left; cursor: pointer; }
-            html[data-ui="dark"] .wx-loc-card { background: #262628; color: #f2f2f5; box-shadow: 0 2px 10px rgba(0,0,0,0.32), 0 0 0 1px rgba(255,255,255,0.07); }
-            .wx-loc-head { padding: 11px 13px 10px; }
-            .wx-loc-title { font-size: 14px; font-weight: 500; line-height: 1.38; color: inherit; word-break: break-word; }
-            .wx-loc-sub { font-size: 11px; color: #8c8c8c; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-            .wx-loc-map { position: relative; width: 100%; height: 86px; background: #eef1f5; overflow: hidden; }
-            html[data-ui="dark"] .wx-loc-map { background: #2d313a; }
-            .wx-loc-map svg { width: 100%; height: 100%; display: block; }
-            .wx-loc-pin { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -62%); width: 24px; height: 34px; pointer-events: none; }
-            .wx-loc-wm { position: absolute; right: 6px; bottom: 5px; font-size: 10px; font-weight: 600; color: #333; background: rgba(255,255,255,0.88); padding: 1px 5px; border-radius: 3px; display: inline-flex; align-items: center; gap: 3px; pointer-events: none; box-shadow: 0 1px 2px rgba(0,0,0,0.12); }
+            /* 微信定位卡片（严格使用你指定的地图底图、绿针与腾讯地图角标） */
+            .wx-loc-card { width: 236px; border-radius: 10px; overflow: hidden; background: #262628; box-shadow: 0 2px 10px rgba(0,0,0,0.28), 0 0 0 1px rgba(255,255,255,0.06); color: #f2f2f5; text-align: left; cursor: pointer; }
+            .wx-loc-head { padding: 11px 13px 10px; background: #262628; }
+            .wx-loc-title { font-size: 14px; font-weight: 500; line-height: 1.38; color: #f2f2f5; word-break: break-word; }
+            .wx-loc-sub { font-size: 11px; color: #9a9ea4; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+            .wx-loc-map { position: relative; width: 100%; height: 74px; background-color: #1F2329; background-image: var(--svg-tencent-map-thumb); background-size: cover; background-position: center; overflow: hidden; }
+            .wx-loc-pin { position: absolute; left: 50%; top: 50%; width: 32px; height: 38px; transform: translate(-50%, -74%); background-image: var(--svg-wx-loc-stick-pin); background-size: contain; background-repeat: no-repeat; background-position: center; pointer-events: none; }
+            .wx-loc-corner { position: absolute; right: 6px; bottom: 5px; width: 54px; height: 15px; background-image: var(--img-wx-loc-corner); background-size: contain; background-repeat: no-repeat; background-position: right bottom; pointer-events: none; }
 
             /* 微信极简个人名片卡片（头像 + 网名 + 个人名片） */
             .wx-card-bubble { width: 214px; border-radius: 10px; overflow: hidden; background: #ffffff; box-shadow: 0 1px 4px rgba(0,0,0,0.08), 0 0 0 1px rgba(0,0,0,0.05); color: #191919; text-align: left; cursor: pointer; }
@@ -381,6 +383,31 @@ jobs:
             .wx-card-name { flex: 1; min-width: 0; font-size: 15px; font-weight: 500; line-height: 1.35; color: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
             .wx-card-foot { padding: 5px 13px 6px; border-top: 1px solid rgba(0,0,0,0.06); font-size: 11px; color: #8c8c8c; }
             html[data-ui="dark"] .wx-card-foot { border-top-color: rgba(255,255,255,0.08); }
+
+            /* 表情包智能匹配候选条 */
+            #ext-sticker-suggest-bar { display: none; align-items: center; gap: 8px; padding: 7px 10px; background: rgba(255,255,255,0.96); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border-top: 1px solid rgba(0,0,0,0.06); overflow-x: auto; z-index: 45; }
+            html[data-ui="dark"] #ext-sticker-suggest-bar { background: rgba(34,34,38,0.96); border-top-color: rgba(255,255,255,0.08); }
+            #ext-sticker-suggest-bar.visible { display: flex; }
+            .ext-stk-chip { flex: none; width: 58px; display: flex; flex-direction: column; align-items: center; gap: 3px; cursor: pointer; }
+            .ext-stk-chip img { width: 46px; height: 46px; border-radius: 8px; object-fit: cover; background: #f1f3f4; pointer-events: auto !important; }
+            .ext-stk-chip span { width: 100%; font-size: 10px; color: #7a8286; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+            /* 月历选择器面板 */
+            .ext-cal-head { display: flex; align-items: center; justify-content: space-between; padding: 6px 2px 12px; }
+            .ext-cal-ym { border: 0; background: transparent; color: #1677ff; font-size: 16px; font-weight: 700; cursor: pointer; padding: 4px 6px; }
+            .ext-cal-nav { display: flex; gap: 10px; }
+            .ext-cal-nav button { border: 0; background: transparent; color: #1677ff; font-size: 18px; font-weight: 600; width: 30px; height: 30px; cursor: pointer; }
+            .ext-cal-week { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; font-size: 11px; color: #9aa3a6; margin-bottom: 6px; }
+            .ext-cal-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px 0; text-align: center; }
+            .ext-cal-day { height: 34px; display: flex; align-items: center; justify-content: center; font-size: 15px; color: #222; border-radius: 50%; width: 34px; margin: 0 auto; cursor: pointer; border: 0; background: transparent; }
+            .ext-cal-day.sel { background: #1677ff; color: #fff; font-weight: 700; }
+            .ext-cal-day.empty { cursor: default; }
+            .ext-cal-ym-grid { display: flex; gap: 10px; height: 190px; }
+            .ext-cal-col { flex: 1; overflow-y: auto; border-radius: 12px; background: #f4f5f7; padding: 6px; }
+            .ext-cal-opt { padding: 7px 6px; text-align: center; font-size: 14px; border-radius: 8px; cursor: pointer; color: #555; }
+            .ext-cal-opt.active { background: #fff; color: #111; font-weight: 700; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
+            .ext-cal-bar { display: flex; align-items: center; justify-content: space-between; border-top: 1px solid #eee; margin-top: 12px; padding-top: 10px; }
+            .ext-cal-link { border: 0; background: transparent; color: #1677ff; font-size: 14px; font-weight: 600; padding: 4px 8px; cursor: pointer; }
 
             /* 投票 & 问卷卡片 */
             .vote-poll { width: 185px; padding: 11px 11px 9px; border: 0; border-radius: 16px; background: linear-gradient(160deg, color-mix(in srgb, var(--primary-color, #cee4f1) 34%, #fff) 0%, #fff 64%); box-shadow: 0 4px 14px rgba(0,0,0,.07), 0 0 0 1px rgba(0,0,0,.04); color: #2a3032; text-align: left; }
@@ -445,6 +472,7 @@ jobs:
             /* 设置开关小样式 */
             .ext-toggle { position: relative; width: 44px; height: 26px; border-radius: 13px; background: #d5d7da; border: 0; padding: 0; cursor: pointer; transition: background .2s; flex: none; }
             .ext-toggle.on { background: #2a3032; }
+            .ext-toggle.yellow.on { background: #f5c518; }
             .ext-toggle::after { content: ''; position: absolute; left: 2px; top: 2px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.22); transition: transform .2s; }
             .ext-toggle.on::after { transform: translateX(18px); }
 
@@ -518,6 +546,57 @@ jobs:
                   age: age,
                   isToday: isToday
                 };
+              }
+
+              // 天气查询与缓存（Open-Meteo 免费免 Key）
+              var WMO_MAP = {
+                0: '晴', 1: '大部晴朗', 2: '多云', 3: '阴',
+                45: '雾', 48: '冻雾', 51: '毛毛雨', 53: '小雨', 55: '中雨',
+                61: '小雨', 63: '中雨', 65: '大雨', 71: '小雪', 73: '中雪', 75: '大雪',
+                80: '阵雨', 81: '中阵雨', 82: '强阵雨', 95: '雷阵雨', 96: '雷雨冰雹'
+              };
+              function fetchCityWeatherText(city) {
+                if (!city) return Promise.resolve('');
+                return fetch('https://geocoding-api.open-meteo.com/v1/search?name=' + encodeURIComponent(city) + '&count=1&language=zh')
+                  .then(function(r) { return r.json(); })
+                  .then(function(geo) {
+                    var hit = geo && geo.results && geo.results[0];
+                    if (!hit) return '';
+                    return fetch('https://api.open-meteo.com/v1/forecast?latitude=' + hit.latitude + '&longitude=' + hit.longitude + '&current_weather=true')
+                      .then(function(r2) { return r2.json(); })
+                      .then(function(wx) {
+                        var cw = wx && wx.current_weather;
+                        if (!cw) return '';
+                        var desc = WMO_MAP[cw.weathercode] || '多云';
+                        return city + '当前天气：' + desc + '，气温 ' + Math.round(cw.temperature) + '°C';
+                      });
+                  })
+                  .catch(function() { return ''; });
+              }
+              function refreshWeatherCacheForChat(chat) {
+                if (!chat) return;
+                if (chat.charWeatherEnabled && chat.charWeatherCity) {
+                  fetchCityWeatherText(chat.charWeatherCity).then(function(t) {
+                    if (t) { chat.charWeatherCache = t; chat.charWeatherAt = Date.now(); if (typeof saveData === 'function') saveData(); }
+                  });
+                }
+                if (chat.userWeatherEnabled && chat.userWeatherCity) {
+                  fetchCityWeatherText(chat.userWeatherCity).then(function(t) {
+                    if (t) { chat.userWeatherCache = t; chat.userWeatherAt = Date.now(); if (typeof saveData === 'function') saveData(); }
+                  });
+                }
+              }
+
+              // 获取所有表情包列表
+              function getAllStickersList(chat) {
+                var list = [];
+                if (typeof db !== 'undefined' && Array.isArray(db.stickers)) list = db.stickers.slice();
+                if (!list.length && typeof db !== 'undefined' && db.stickerGroups && typeof db.stickerGroups === 'object' && !Array.isArray(db.stickerGroups)) {
+                  Object.keys(db.stickerGroups).forEach(function(k) {
+                    if (Array.isArray(db.stickerGroups[k])) list = list.concat(db.stickerGroups[k]);
+                  });
+                }
+                return list.filter(function(s) { return s && (s.name || s.tag) && (s.url || s.data || s.src); });
               }
 
               function getWalletObj() {
@@ -596,30 +675,47 @@ jobs:
                 window.UmuWallet.promptText = wrapped;
               }
 
-              // 2) 实时感知提示词生成器（含网名、生日与动态年龄、定位、个人名片）
+              // 2) 实时感知提示词生成器（网名、生日动态年龄、天气感知、表情包智能匹配、定位、名片）
               function buildRealtimeAwarenessNote() {
                 if (typeof currentChatType === 'undefined' || currentChatType !== 'private' || typeof db === 'undefined') return '';
                 var chat = (db.characters || []).find(function(c) { return c.id === currentChatId; });
                 if (!chat) return '';
                 var notes = [], myN = chat.myName || '我', chN = chat.realName || chat.name || 'TA';
 
-                // 网名与动态年龄信息
+                // 网名与动态年龄
                 var profileLines = [];
                 if (chat.charNickname) profileLines.push('• 你的聊天网名是「' + chat.charNickname + '」。');
                 if (chat.userNicknameVisible && chat.userNickname) profileLines.push('• ' + myN + '的聊天网名是「' + chat.userNickname + '」。');
                 if (chat.charDynamicAgeEnabled && chat.charBirthday) {
                   var cAge = computeAgeInfo(chat.charBirthday);
-                  if (cAge) {
-                    profileLines.push('• 你的生日是 ' + cAge.formatted + (cAge.age !== null ? ('，当前实际年龄为 ' + cAge.age + ' 岁') : '') + (cAge.isToday ? '（今天正是你的生日！）' : '') + '。');
-                  }
+                  if (cAge) profileLines.push('• 你的生日是 ' + cAge.formatted + (cAge.age !== null ? ('，当前实际年龄为 ' + cAge.age + ' 岁') : '') + (cAge.isToday ? '（今天正是你的生日！）' : '') + '。');
                 }
                 if (chat.userDynamicAgeEnabled && chat.userBirthday) {
                   var uAge = computeAgeInfo(chat.userBirthday);
-                  if (uAge) {
-                    profileLines.push('• ' + myN + '的生日是 ' + uAge.formatted + (uAge.age !== null ? ('，当前实际年龄为 ' + uAge.age + ' 岁') : '') + (uAge.isToday ? '（今天正是' + myN + '的生日，记得自然送上祝福！）' : '') + '。');
-                  }
+                  if (uAge) profileLines.push('• ' + myN + '的生日是 ' + uAge.formatted + (uAge.age !== null ? ('，当前实际年龄为 ' + uAge.age + ' 岁') : '') + (uAge.isToday ? '（今天正是' + myN + '的生日，记得自然送上祝福！）' : '') + '。');
                 }
                 if (profileLines.length) notes.push('【双方资料与年龄感知】：\n' + profileLines.join('\n'));
+
+                // 天气感知
+                var wxLines = [];
+                if (chat.charWeatherEnabled && chat.charWeatherCity) {
+                  if (!chat.charWeatherAt || Date.now() - chat.charWeatherAt > 1800000) refreshWeatherCacheForChat(chat);
+                  wxLines.push('• ' + (chat.charWeatherCache || ('你所在城市：' + chat.charWeatherCity)));
+                }
+                if (chat.userWeatherEnabled && chat.userWeatherCity) {
+                  if (!chat.userWeatherAt || Date.now() - chat.userWeatherAt > 1800000) refreshWeatherCacheForChat(chat);
+                  wxLines.push('• ' + (chat.userWeatherCache || (myN + '所在城市：' + chat.userWeatherCity)));
+                }
+                if (wxLines.length) notes.push('【实时环境与天气感知】：\n' + wxLines.join('\n') + '\n请在聊天中自然感知天气冷暖变化，切勿生硬播报。');
+
+                // 表情包智能匹配
+                if (chat.smartStickerMatchEnabled) {
+                  var stks = getAllStickersList(chat);
+                  if (stks.length) {
+                    var names = stks.slice(0, 60).map(function(s) { return s.name || s.tag; }).join('、');
+                    notes.push('【表情包智能匹配已开启】：当情绪合适时，请优先从以下可用表情包名称中精准挑选最贴合语境的一个发送（格式：[' + chN + '的表情包：表情名称]）：' + names);
+                  }
+                }
 
                 if (window.UmuWallet && typeof window.UmuWallet.promptText === 'function') { var wt = window.UmuWallet.promptText(chat); if (wt) notes.push(wt); }
                 notes.push(
@@ -689,7 +785,7 @@ jobs:
                 } catch (e) {}
               }
 
-              // 4) 微信定位卡片（含深/浅色道路底图） + 极简个人名片 + 投票 + 问卷
+              // 4) 微信定位卡片 + 极简个人名片 + 投票 + 问卷
               function buildLocationCardHtml(msg) {
                 var loc = msg.location || {};
                 var rawName = (loc.name || '').trim();
@@ -702,39 +798,12 @@ jobs:
                 var subLine = addr ? (dist ? (addr + ' · ' + dist) : addr) : '';
                 var subHtml = subLine ? '<div class="wx-loc-sub">' + escHtml(subLine) + '</div>' : '';
 
-                var isDark = document.documentElement.getAttribute('data-ui') === 'dark';
-                var bgFill = isDark ? '#252930' : '#eef1f5';
-                var blockFill = isDark ? '#2c313b' : '#e2e6ec';
-                var waterFill = isDark ? '#233847' : '#cbe3f7';
-                var roadMinor = isDark ? '#3a404c' : '#ffffff';
-                var roadMain = isDark ? '#7d6936' : '#f7d57c';
-
-                var mapSvg = '<svg viewBox="0 0 240 90" preserveAspectRatio="xMidYMid slice">' +
-                  '<rect width="240" height="90" fill="' + bgFill + '"/>' +
-                  '<polygon points="12,8 66,8 58,36 8,32" fill="' + blockFill + '"/>' +
-                  '<polygon points="82,10 138,10 132,34 78,34" fill="' + blockFill + '"/>' +
-                  '<polygon points="158,54 232,48 236,86 154,86" fill="' + blockFill + '"/>' +
-                  '<polygon points="16,58 76,54 82,86 12,86" fill="' + blockFill + '"/>' +
-                  '<path d="M168,-5 L196,95" stroke="' + waterFill + '" stroke-width="8" fill="none"/>' +
-                  '<path d="M-10,20 L250,15 M68,-5 L76,95 M144,-5 L136,95 M-10,72 L250,78" stroke="' + roadMinor + '" stroke-width="4" fill="none"/>' +
-                  '<path d="M-10,44 Q92,34 140,42 T250,32" stroke="' + roadMain + '" stroke-width="6.5" fill="none"/>' +
-                  '<path d="M108,-5 Q114,45 104,95" stroke="' + roadMain + '" stroke-width="5" fill="none"/>' +
-                  '</svg>';
-
-                var pinSvg = '<svg class="wx-loc-pin" viewBox="0 0 24 34">' +
-                  '<circle cx="12" cy="11" r="8.5" fill="#07c160"/>' +
-                  '<circle cx="12" cy="11" r="3.4" fill="#ffffff"/>' +
-                  '<rect x="10.7" y="19" width="2.6" height="12" rx="1.3" fill="#07c160"/>' +
-                  '</svg>';
-
                 return '<div class="wx-loc-card" data-loc-card="1">' +
                   '<div class="wx-loc-head"><div class="wx-loc-title">' + escHtml(titleText) + '</div>' + subHtml + '</div>' +
-                  '<div class="wx-loc-map">' + mapSvg + pinSvg +
-                  '<span class="wx-loc-wm"><svg viewBox="0 0 12 12" width="10" height="10"><path d="M2 9 L6 2 L10 9 L6 7 Z" fill="#2b85e4"/></svg>腾讯地图</span>' +
-                  '</div></div>';
+                  '<div class="wx-loc-map"><span class="wx-loc-pin"></span><span class="wx-loc-corner"></span></div>' +
+                  '</div>';
               }
 
-              // 极简个人名片：头像 + （网名） + 个人名片，无多余简介
               function buildContactCardHtml(msg) {
                 var c = msg.contactCard || {};
                 var name = c.name || '未命名';
@@ -835,7 +904,6 @@ jobs:
                 });
               }
 
-              // 跳转到指定好友的私聊界面（兼容底包各种入口）
               function navigateToPrivateChat(targetChar) {
                 if (!targetChar) return;
                 var cid = targetChar.id;
@@ -844,7 +912,6 @@ jobs:
                 if (typeof currentChatId !== 'undefined') try { currentChatId = cid; } catch (e) {}
                 if (typeof currentChatType !== 'undefined') try { currentChatType = 'private'; } catch (e) {}
 
-                // 优先尝试底包列表项原生点击（会自动绑定顶栏、头像、消息与已读状态）
                 var listItem = document.querySelector('#chat-list-container .chat-item[data-id="' + cid + '"], .chat-list-item[data-id="' + cid + '"]');
                 if (listItem) {
                   listItem.click();
@@ -870,7 +937,6 @@ jobs:
                 });
                 var curChat = db.characters.find(function(c) { return c.id === currentChatId; });
 
-                // 点进去不要简介，仅展示头像 + 网名
                 var html = '<div class="ext-cmodal-head"><div><h3>个人名片</h3><div class="ext-cmodal-sub">' + (existing ? '已在你的通讯录中' : '点击下方添加到通讯录') + '</div></div><button type="button" class="ext-cmodal-close" id="ccd-close">×</button></div>' +
                   '<div class="ext-cmodal-body">' +
                   '<div style="display:flex;align-items:center;gap:12px;background:#fff;padding:12px;border-radius:14px;box-shadow:0 0 0 1px rgba(0,0,0,0.05);">' +
@@ -930,6 +996,127 @@ jobs:
                 });
               }
 
+              // 月历日期选择器弹窗（支持左右切月 + 年月选择 + 重置 + 完成）
+              function openBirthdayCalendarModal(initialVal, onConfirm) {
+                var now = new Date();
+                var selY = now.getFullYear(), selM = now.getMonth() + 1, selD = now.getDate();
+                var m = String(initialVal || '').trim().match(/^(?:(\d{4})[-/.年])?(\d{1,2})[-/.月](\d{1,2})日?$/);
+                if (m) {
+                  if (m[1]) selY = parseInt(m[1], 10);
+                  selM = parseInt(m[2], 10);
+                  selD = parseInt(m[3], 10);
+                }
+                var viewY = selY, viewM = selM, ymMode = false;
+
+                function renderCal() {
+                  var bodyHtml = '';
+                  if (ymMode) {
+                    var yearsHtml = '';
+                    for (var y = 1975; y <= now.getFullYear() + 2; y++) {
+                      yearsHtml += '<div class="ext-cal-opt' + (y === viewY ? ' active' : '') + '" data-cy="' + y + '">' + y + '年</div>';
+                    }
+                    var monthsHtml = '';
+                    for (var mo = 1; mo <= 12; mo++) {
+                      monthsHtml += '<div class="ext-cal-opt' + (mo === viewM ? ' active' : '') + '" data-cm="' + mo + '">' + mo + '月</div>';
+                    }
+                    bodyHtml = '<div class="ext-cal-ym-grid"><div class="ext-cal-col" id="cal-y-col">' + yearsHtml + '</div><div class="ext-cal-col" id="cal-m-col">' + monthsHtml + '</div></div>';
+                  } else {
+                    var firstDow = new Date(viewY, viewM - 1, 1).getDay();
+                    var daysInMonth = new Date(viewY, viewM, 0).getDate();
+                    var cells = '';
+                    for (var i = 0; i < firstDow; i++) cells += '<span class="ext-cal-day empty"></span>';
+                    for (var d = 1; d <= daysInMonth; d++) {
+                      var isSel = (viewY === selY && viewM === selM && d === selD);
+                      cells += '<button type="button" class="ext-cal-day' + (isSel ? ' sel' : '') + '" data-cd="' + d + '">' + d + '</button>';
+                    }
+                    bodyHtml = '<div class="ext-cal-week"><span>週日</span><span>週一</span><span>週二</span><span>週三</span><span>週四</span><span>週五</span><span>週六</span></div>' +
+                      '<div class="ext-cal-days">' + cells + '</div>';
+                  }
+
+                  var html = '<div class="ext-cmodal-body" style="padding-top:14px;">' +
+                    '<div class="ext-cal-head"><button type="button" class="ext-cal-ym" id="cal-ym-toggle">' + viewY + '年' + viewM + '月 ' + (ymMode ? '⌄' : '›') + '</button>' +
+                    (ymMode ? '' : '<div class="ext-cal-nav"><button type="button" id="cal-prev">‹</button><button type="button" id="cal-next">›</button></div>') +
+                    '</div>' + bodyHtml +
+                    '<div class="ext-cal-bar"><button type="button" class="ext-cal-link" id="cal-reset">重置</button><button type="button" class="ext-cal-link" id="cal-done">完成</button></div>' +
+                    '</div>';
+
+                  showCenterModal(html, function(ov, close) {
+                    ov.querySelector('#cal-ym-toggle').addEventListener('click', function() { ymMode = !ymMode; renderCal(); });
+                    var prev = ov.querySelector('#cal-prev');
+                    if (prev) prev.addEventListener('click', function() { viewM--; if (viewM < 1) { viewM = 12; viewY--; } renderCal(); });
+                    var next = ov.querySelector('#cal-next');
+                    if (next) next.addEventListener('click', function() { viewM++; if (viewM > 12) { viewM = 1; viewY++; } renderCal(); });
+                    ov.querySelectorAll('[data-cd]').forEach(function(btn) {
+                      btn.addEventListener('click', function() { selY = viewY; selM = viewM; selD = Number(btn.dataset.cd); renderCal(); });
+                    });
+                    ov.querySelectorAll('[data-cy]').forEach(function(el) {
+                      el.addEventListener('click', function() { viewY = Number(el.dataset.cy); selY = viewY; renderCal(); });
+                    });
+                    ov.querySelectorAll('[data-cm]').forEach(function(el) {
+                      el.addEventListener('click', function() { viewM = Number(el.dataset.cm); selM = viewM; ymMode = false; renderCal(); });
+                    });
+                    var yCol = ov.querySelector('#cal-y-col');
+                    if (yCol) { var actY = yCol.querySelector('.active'); if (actY) yCol.scrollTop = Math.max(0, actY.offsetTop - 70); }
+                    ov.querySelector('#cal-reset').addEventListener('click', function() { onConfirm(''); close(); });
+                    ov.querySelector('#cal-done').addEventListener('click', function() {
+                      var res = selY + '-' + String(selM).padStart(2, '0') + '-' + String(selD).padStart(2, '0');
+                      onConfirm(res); close();
+                    });
+                  });
+                }
+                renderCal();
+              }
+
+              // 表情包智能匹配输入栏候选条
+              function initSmartStickerSuggestBar() {
+                var inputEl = document.getElementById('message-input');
+                if (!inputEl || inputEl.dataset.stkSuggestBound) return;
+                inputEl.dataset.stkSuggestBound = '1';
+                var inputBar = inputEl.closest('.chat-input-container, .chat-input-wrapper, .chat-input-bar, .input-area') || inputEl.parentElement;
+                if (!inputBar || !inputBar.parentElement) return;
+
+                var bar = document.getElementById('ext-sticker-suggest-bar');
+                if (!bar) {
+                  bar = document.createElement('div');
+                  bar.id = 'ext-sticker-suggest-bar';
+                  inputBar.insertAdjacentElement('beforebegin', bar);
+                }
+
+                function updateSuggest() {
+                  if (typeof currentChatType === 'undefined' || currentChatType !== 'private' || typeof db === 'undefined') { bar.classList.remove('visible'); return; }
+                  var chat = (db.characters || []).find(function(c) { return c.id === currentChatId; });
+                  if (!chat || !chat.smartStickerMatchEnabled) { bar.classList.remove('visible'); return; }
+                  var q = (inputEl.value || '').trim().toLowerCase();
+                  if (!q) { bar.classList.remove('visible'); return; }
+                  var all = getAllStickersList(chat);
+                  var hits = all.filter(function(s) {
+                    var nm = String(s.name || s.tag || '').toLowerCase();
+                    return nm && (nm.indexOf(q) >= 0 || q.indexOf(nm) >= 0);
+                  }).slice(0, 12);
+                  if (!hits.length) { bar.classList.remove('visible'); return; }
+                  bar.innerHTML = hits.map(function(s, i) {
+                    var src = s.url || s.data || s.src;
+                    var nm = s.name || s.tag || '表情';
+                    return '<div class="ext-stk-chip" data-idx="' + i + '"><img src="' + escHtml(src) + '"><span>' + escHtml(nm) + '</span></div>';
+                  }).join('');
+                  bar.classList.add('visible');
+                  bar.querySelectorAll('.ext-stk-chip').forEach(function(chip) {
+                    chip.addEventListener('click', function() {
+                      var s = hits[Number(chip.dataset.idx)];
+                      if (!s) return;
+                      var nm = s.name || s.tag || '表情';
+                      inputEl.value = '[' + (chat.myName || '我') + '的表情包：' + nm + ']';
+                      bar.classList.remove('visible');
+                      var sendBtn = document.getElementById('send-message-btn');
+                      if (sendBtn) sendBtn.click();
+                    });
+                  });
+                }
+
+                inputEl.addEventListener('input', updateSuggest);
+                inputEl.addEventListener('blur', function() { setTimeout(function() { bar.classList.remove('visible'); }, 220); });
+              }
+
               function buildVoteCardHtml(msg, chat) {
                 var vote = msg.vote, charName = chat.remarkName || chat.realName || chat.name || 'TA';
                 var creatorName = vote.creator === 'user' ? '我' : charName, voterSet = {};
@@ -951,7 +1138,7 @@ jobs:
                 return '<div class="qn-card"><span class="qn-quote">”</span><div class="qn-top"><span class="qn-tag">问卷</span><span class="qn-modepill">' + (qn.mode === 'one' ? '单向' : '双向') + '</span></div><div class="qn-title">' + escHtml(qn.title) + '</div><div class="qn-meta"><span>' + qn.questions.length + ' 道题</span></div><div class="qn-action-row">' + actionHtml + '</div></div>';
               }
 
-              // 5) AI 指令解析（含定位与个人名片解析）
+              // 5) AI 指令解析
               function applyAiFamilyCardControl(actionType, chat, charName, notices) {
                 var w = getWalletObj();
                 if (!w || !Array.isArray(w.cards)) return false;
@@ -969,19 +1156,18 @@ jobs:
               }
 
               function transformSingleMessage(msg, chat) {
-                if (!msg || !chat || typeof msg.content !== 'string' || msg.role !== 'assistant' || msg.__actConvertedV10) return false;
+                if (!msg || !chat || typeof msg.content !== 'string' || msg.role !== 'assistant' || msg.__actConvertedV11) return false;
                 var raw = msg.content.trim(), inner = raw.replace(/^\[[^\[\]：:]+?的消息[：:]\s*([\s\S]+?)\]$/, '$1').trim();
                 var charName = chat.remarkName || chat.realName || chat.name || 'TA';
-                if (raw === '[unknown的消息：]' || inner === ']') { msg.__actConvertedV10 = true; msg.role = 'system'; msg.content = '[system: ignored_fragment]'; msg.parts = []; return true; }
+                if (raw === '[unknown的消息：]' || inner === ']') { msg.__actConvertedV11 = true; msg.role = 'system'; msg.content = '[system: ignored_fragment]'; msg.parts = []; return true; }
                 var shopOrderInWrap = inner.match(/^(\[[^\[\]]+?为[^\[\]]+?下单了[：:][^\[\]]+\]|\[[^\[\]]+?向[^\[\]]+?发起了代付请求[：:][^\[\]]+\])$/);
-                if (shopOrderInWrap && raw !== shopOrderInWrap[1]) { msg.__actConvertedV10 = true; msg.content = shopOrderInWrap[1]; if (msg.parts) msg.parts = [{ type: 'text', text: msg.content }]; return true; }
+                if (shopOrderInWrap && raw !== shopOrderInWrap[1]) { msg.__actConvertedV11 = true; msg.content = shopOrderInWrap[1]; if (msg.parts) msg.parts = [{ type: 'text', text: msg.content }]; return true; }
 
-                // 识别 AI 发送位置：[角色发送了位置：地点|地址|距离]
                 var locBracketMatch = inner.match(/^\[?[^\[\]：:]{1,40}?(?:发送了位置|分享了位置|发送了定位)[：:]\s*([^\[\]]+?)\]?$/);
                 if (locBracketMatch) {
                   var lp = locBracketMatch[1].split(/[|｜]/).map(function(s) { return s.trim(); }).filter(Boolean);
                   if (lp.length >= 1) {
-                    msg.__actConvertedV10 = true;
+                    msg.__actConvertedV11 = true;
                     msg.location = { name: lp[0], address: lp[1] || '', distance: lp[2] || '' };
                     msg.content = '[' + charName + '发送了位置：' + lp.join('|') + ']';
                     if (msg.parts) msg.parts = [{ type: 'text', text: msg.content }];
@@ -989,12 +1175,11 @@ jobs:
                   }
                 }
 
-                // 识别 AI 分享名片：[角色分享了个人名片：网名|简介]
                 var cardBracketMatch = inner.match(/^\[?[^\[\]：:]{1,40}?(?:分享了个人名片|分享了名片|推荐了名片)[：:]\s*([^\[\]]+?)\]?$/);
                 if (cardBracketMatch) {
                   var cp = cardBracketMatch[1].split(/[|｜]/).map(function(s) { return s.trim(); }).filter(Boolean);
                   if (cp.length >= 1) {
-                    msg.__actConvertedV10 = true;
+                    msg.__actConvertedV11 = true;
                     msg.contactCard = { charId: '', name: cp[0], avatar: DEFAULT_AVATAR, persona: cp[1] || '', greeting: cp[2] || '' };
                     msg.content = '[' + charName + '分享了个人名片：' + cp[0] + ']';
                     if (msg.parts) msg.parts = [{ type: 'text', text: msg.content }];
@@ -1027,7 +1212,7 @@ jobs:
                     if (/^(暂停|冻结|PAUSE|FREEZE)/i.test(p)) applyAiFamilyCardControl('pause', chat, charName, notices);
                     else if (/^(恢复|解冻|RESUME|UNFREEZE)/i.test(p)) applyAiFamilyCardControl('resume', chat, charName, notices);
                     else if (/^(解除|取消|解绑|收回|删除|REMOVE|CANCEL|UNBIND|DEL)/i.test(p)) applyAiFamilyCardControl('remove', chat, charName, notices);
-                    else if (p) { var fcParts = p.split('|'); msg.__actConvertedV10 = true; fcInvited = true; msg.content = '[亲属卡邀请：' + (parseFloat(fcParts[0]) || 1000) + '元；留言：' + (fcParts[1] || '').trim() + ']'; if (msg.parts) msg.parts = [{ type: 'text', text: msg.content }]; return ''; }
+                    else if (p) { var fcParts = p.split('|'); msg.__actConvertedV11 = true; fcInvited = true; msg.content = '[亲属卡邀请：' + (parseFloat(fcParts[0]) || 1000) + '元；留言：' + (fcParts[1] || '').trim() + ']'; if (msg.parts) msg.parts = [{ type: 'text', text: msg.content }]; return ''; }
                   } else if (type === 'VOTE_NEW' && p) {
                     var vP = p.split('|').map(function(s) { return s.trim(); }).filter(Boolean);
                     if (vP.length >= 3) cards.push({ vote: { title: vP[0], creator: 'char', options: vP.slice(1).map(function(t, i) { return { id: 'opt_' + Date.now() + '_' + i, text: t, voters: [] }; }) } });
@@ -1052,7 +1237,7 @@ jobs:
 
                 if (fcInvited) return true;
                 if (!hasAction) return false;
-                msg.__actConvertedV10 = true;
+                msg.__actConvertedV11 = true;
 
                 function insertNotices(bm, list) {
                   var idx = chat.history.indexOf(bm); if (idx < 0 || !list.length) return;
@@ -1064,7 +1249,7 @@ jobs:
                   Array.prototype.splice.apply(chat.history, [idx + 1, 0].concat(list.map(function(c, i) {
                     var cText = c._customContent || ('[' + (chat.realName || charName) + '的消息：互动卡片]');
                     var copy = Object.assign({}, c); delete copy._customContent;
-                    return Object.assign({ id: 'msg_card_' + Date.now() + '_' + i + '_' + Math.random().toString(36).slice(2, 5), role: 'assistant', content: cText, parts: [{ type: 'text', text: cText }], timestamp: (am.timestamp || Date.now()) + i + 1, __actConvertedV10: true }, copy);
+                    return Object.assign({ id: 'msg_card_' + Date.now() + '_' + i + '_' + Math.random().toString(36).slice(2, 5), role: 'assistant', content: cText, parts: [{ type: 'text', text: cText }], timestamp: (am.timestamp || Date.now()) + i + 1, __actConvertedV11: true }, copy);
                   })));
                 }
 
@@ -1363,7 +1548,12 @@ jobs:
                 render();
               }
 
-              // 聊天设置页注入：CHAR 网名/生日/动态年龄 + USER 网名/生日/动态年龄 + 头像库
+              // 聊天设置页注入：
+              // 1) 角色真名下方：角色网名 + 角色生日（月历选择器）+ 开启动态年龄
+              // 2) 我的昵称下方：我的网名 + 角色可见网名 + 我的生日（月历选择器）+ 开启动态年龄
+              // 3) 专属模型/API 绑定卡片下方：环境与天气增强（角色天气/用户天气/独立天气API/服务商）
+              // 4) 功能页「自定义回复条数」下方：开启表情包智能匹配
+              // 5) 人设预设下方：头像库
               function injectChatSettingsEnhancements() {
                 var root = document.getElementById('chat-settings-screen') || document.getElementById('chat-settings-form');
                 if (!root || typeof db === 'undefined' || !Array.isArray(db.characters)) return;
@@ -1376,7 +1566,7 @@ jobs:
                   row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 16px;border-top:1px solid rgba(0,0,0,0.05);cursor:pointer;';
                   row.innerHTML = '<div style="flex:1;min-width:0;"><div class="kkt-item-label" style="font-size:14px;">' + escHtml(label) + '</div>' +
                     (sub ? '<div style="font-size:11px;color:#8c9398;margin-top:2px;">' + escHtml(sub) + '</div>' : '') + '</div>' +
-                    '<div class="kkt-item-control" style="font-size:13px;color:#8c9398;max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + escHtml(val || '尚未设置') + '</div>';
+                    '<div class="kkt-item-control" style="font-size:13px;color:#8c9398;max-width:48%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + escHtml(val || '尚未设置') + '</div>';
                   row.addEventListener('click', function(e) {
                     e.preventDefault(); e.stopPropagation();
                     var inp = prompt('设置' + label + (placeholder ? '（' + placeholder + '）' : ''), val || '');
@@ -1388,13 +1578,31 @@ jobs:
                   return row;
                 }
 
-                function makeSwitchRow(id, label, sub, checked, onToggle) {
+                function makeCalendarRow(id, label, sub, val, onSave) {
+                  var row = document.createElement('div');
+                  row.id = id; row.className = 'kkt-item';
+                  row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 16px;border-top:1px solid rgba(0,0,0,0.05);cursor:pointer;';
+                  row.innerHTML = '<div style="flex:1;min-width:0;"><div class="kkt-item-label" style="font-size:14px;">' + escHtml(label) + '</div>' +
+                    (sub ? '<div style="font-size:11px;color:#8c9398;margin-top:2px;">' + escHtml(sub) + '</div>' : '') + '</div>' +
+                    '<div class="kkt-item-control" style="font-size:13px;color:#8c9398;">' + escHtml(val || '尚未设置') + '</div>';
+                  row.addEventListener('click', function(e) {
+                    e.preventDefault(); e.stopPropagation();
+                    openBirthdayCalendarModal(val, function(picked) {
+                      val = picked;
+                      row.querySelector('.kkt-item-control').textContent = val || '尚未设置';
+                      onSave(val);
+                    });
+                  });
+                  return row;
+                }
+
+                function makeSwitchRow(id, label, sub, checked, yellowStyle, onToggle) {
                   var row = document.createElement('div');
                   row.id = id; row.className = 'kkt-item';
                   row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 16px;border-top:1px solid rgba(0,0,0,0.05);';
                   row.innerHTML = '<div style="flex:1;min-width:0;"><div class="kkt-item-label" style="font-size:14px;">' + escHtml(label) + '</div>' +
                     (sub ? '<div style="font-size:11px;color:#8c9398;margin-top:2px;">' + escHtml(sub) + '</div>' : '') + '</div>' +
-                    '<button type="button" class="ext-toggle' + (checked ? ' on' : '') + '"></button>';
+                    '<button type="button" class="ext-toggle' + (yellowStyle ? ' yellow' : '') + (checked ? ' on' : '') + '"></button>';
                   var btn = row.querySelector('.ext-toggle');
                   btn.addEventListener('click', function(e) {
                     e.preventDefault(); e.stopPropagation();
@@ -1405,7 +1613,7 @@ jobs:
                   return row;
                 }
 
-                // 1) 在「角色真名」行下方插入：角色网名、角色生日、开启动态年龄
+                // 1) 在「角色真名」下方插入：角色网名、角色生日（日历选时间）、开启动态年龄
                 if (!document.getElementById('ext-char-profile-rows')) {
                   var charNameLeaf = Array.from(root.querySelectorAll('div, label, span')).find(function(el) {
                     return el.children.length === 0 && el.textContent && el.textContent.trim() === '角色真名';
@@ -1418,11 +1626,11 @@ jobs:
                       chat.charNickname = v;
                       if (typeof saveData === 'function') await saveData();
                     }));
-                    wrapC.appendChild(makeTextRow('ext-char-bday-row', '角色生日', '格式如 2002-08-15 或 08-15', chat.charBirthday || '', 'YYYY-MM-DD 或 MM-DD', async function(v) {
+                    wrapC.appendChild(makeCalendarRow('ext-char-bday-row', '角色生日', '点击用日历选择日期', chat.charBirthday || '', async function(v) {
                       chat.charBirthday = v;
                       if (typeof saveData === 'function') await saveData();
                     }));
-                    wrapC.appendChild(makeSwitchRow('ext-char-age-row', '开启动态年龄', '根据当前系统时间自动计算岁数并注入提示词', !!chat.charDynamicAgeEnabled, async function(on) {
+                    wrapC.appendChild(makeSwitchRow('ext-char-age-row', '开启动态年龄', '根据当前系统时间自动计算岁数并注入提示词', !!chat.charDynamicAgeEnabled, false, async function(on) {
                       chat.charDynamicAgeEnabled = on;
                       if (typeof saveData === 'function') await saveData();
                     }));
@@ -1430,41 +1638,126 @@ jobs:
                   }
                 }
 
-                // 2) 在「我的人设」或「人设预设」上方插入：我的网名、角色可见网名、我的生日、开启动态年龄
-                if (!document.getElementById('ext-user-profile-group')) {
-                  var myPersonaLeaf = Array.from(root.querySelectorAll('div, label, span')).find(function(el) {
+                // 2) 在「我的昵称」下方插入：我的网名、角色可见网名、我的生日、开启动态年龄
+                if (!document.getElementById('ext-user-profile-rows')) {
+                  var myNickLeaf = Array.from(root.querySelectorAll('div, label, span')).find(function(el) {
                     var t = el.textContent ? el.textContent.trim() : '';
-                    return el.children.length === 0 && (t === '我的人设' || t === '人设预设');
+                    return el.children.length === 0 && (t === '我的昵称' || t === '我的名字');
                   });
-                  var myGroupCard = myPersonaLeaf ? (myPersonaLeaf.closest('.kkt-group, .settings-group, .setting-card') || myPersonaLeaf.closest('.kkt-item') || myPersonaLeaf.parentElement) : null;
-                  if (myGroupCard && myGroupCard.parentElement) {
-                    var userGroup = document.createElement('div');
-                    userGroup.id = 'ext-user-profile-group';
-                    userGroup.className = 'kkt-group';
-                    userGroup.style.cssText = 'margin-bottom:12px;background:var(--card-bg,#fff);border-radius:14px;overflow:hidden;';
-                    var rNick = makeTextRow('ext-user-nick-row', '我的网名', '美化变量 {{user_nickname}}', chat.userNickname || '', '输入你的网名', async function(v) {
+                  var myNickItem = myNickLeaf ? (myNickLeaf.closest('.kkt-item') || myNickLeaf.parentElement) : null;
+                  if (myNickItem && myNickItem.parentElement) {
+                    var wrapU = document.createElement('div');
+                    wrapU.id = 'ext-user-profile-rows';
+                    wrapU.appendChild(makeTextRow('ext-user-nick-row', '我的网名', '美化变量 {{user_nickname}}', chat.userNickname || '', '输入你的网名', async function(v) {
                       chat.userNickname = v;
                       if (typeof saveData === 'function') await saveData();
-                    });
-                    rNick.style.borderTop = '0';
-                    userGroup.appendChild(rNick);
-                    userGroup.appendChild(makeSwitchRow('ext-user-nick-vis-row', '角色可见网名', '开启后角色在回复时会获知你的网名', !!chat.userNicknameVisible, async function(on) {
+                    }));
+                    wrapU.appendChild(makeSwitchRow('ext-user-nick-vis-row', '角色可见网名', '开启后角色在回复时会获知你的网名', !!chat.userNicknameVisible, false, async function(on) {
                       chat.userNicknameVisible = on;
                       if (typeof saveData === 'function') await saveData();
                     }));
-                    userGroup.appendChild(makeTextRow('ext-user-bday-row', '我的生日', '格式如 2004-05-20 或 05-20', chat.userBirthday || '', 'YYYY-MM-DD 或 MM-DD', async function(v) {
+                    wrapU.appendChild(makeCalendarRow('ext-user-bday-row', '我的生日', '点击用日历选择日期', chat.userBirthday || '', async function(v) {
                       chat.userBirthday = v;
                       if (typeof saveData === 'function') await saveData();
                     }));
-                    userGroup.appendChild(makeSwitchRow('ext-user-age-row', '开启动态年龄', '让角色知道你的当前年龄和生日', !!chat.userDynamicAgeEnabled, async function(on) {
+                    wrapU.appendChild(makeSwitchRow('ext-user-age-row', '开启动态年龄', '让角色知道你的当前年龄和生日', !!chat.userDynamicAgeEnabled, false, async function(on) {
                       chat.userDynamicAgeEnabled = on;
                       if (typeof saveData === 'function') await saveData();
                     }));
-                    myGroupCard.insertAdjacentElement('beforebegin', userGroup);
+                    myNickItem.insertAdjacentElement('afterend', wrapU);
                   }
                 }
 
-                // 3) 头像库入口
+                // 3) 在专属模型（API 绑定 / 专属模型）卡片下方插入「环境与天气增强」
+                if (!document.getElementById('ext-weather-enhance-card')) {
+                  var apiLeaf = Array.from(root.querySelectorAll('div, label, span')).find(function(el) {
+                    var t = el.textContent ? el.textContent.trim() : '';
+                    return el.children.length === 0 && (t === 'API 绑定' || t === '专属模型' || t === '专属API');
+                  });
+                  var apiCard = apiLeaf ? (apiLeaf.closest('.kkt-group, .settings-group, .setting-card') || apiLeaf.closest('.kkt-item') || apiLeaf.parentElement) : null;
+                  if (apiCard && apiCard.parentElement) {
+                    var wxCard = document.createElement('div');
+                    wxCard.id = 'ext-weather-enhance-card';
+                    wxCard.className = 'kkt-group';
+                    wxCard.style.cssText = 'margin:12px 0;background:var(--card-bg,#fff);border-radius:14px;overflow:hidden;';
+
+                    var wxHead = document.createElement('div');
+                    wxHead.style.cssText = 'padding:13px 16px 6px;';
+                    wxHead.innerHTML = '<div style="font-size:15px;font-weight:700;color:#4a89dc;">环境与天气增强</div>' +
+                      '<div style="font-size:11px;color:#8c9398;margin-top:2px;">让角色感知所在地区的天气变化</div>';
+                    wxCard.appendChild(wxHead);
+
+                    var rCharWx = makeSwitchRow('ext-w-char-row', '开启角色所在地天气', chat.charWeatherCity ? ('当前城市：' + chat.charWeatherCity) : '开启后设置角色所在城市', !!chat.charWeatherEnabled, false, async function(on) {
+                      chat.charWeatherEnabled = on;
+                      if (on) {
+                        var city = prompt('请输入角色所在城市（如：北京、上海、东京）', chat.charWeatherCity || '');
+                        if (city && city.trim()) {
+                          chat.charWeatherCity = city.trim();
+                          rCharWx.querySelector('div div:last-child').textContent = '当前城市：' + chat.charWeatherCity;
+                          refreshWeatherCacheForChat(chat);
+                        }
+                      }
+                      if (typeof saveData === 'function') await saveData();
+                    });
+                    rCharWx.style.borderTop = '0';
+                    wxCard.appendChild(rCharWx);
+
+                    var rUserWx = makeSwitchRow('ext-w-user-row', '开启用户所在地天气', chat.userWeatherCity ? ('当前城市：' + chat.userWeatherCity) : '开启后设置你的所在城市', !!chat.userWeatherEnabled, false, async function(on) {
+                      chat.userWeatherEnabled = on;
+                      if (on) {
+                        var city2 = prompt('请输入你的所在城市（如：成都、广州、伦敦）', chat.userWeatherCity || '');
+                        if (city2 && city2.trim()) {
+                          chat.userWeatherCity = city2.trim();
+                          rUserWx.querySelector('div div:last-child').textContent = '当前城市：' + chat.userWeatherCity;
+                          refreshWeatherCacheForChat(chat);
+                        }
+                      }
+                      if (typeof saveData === 'function') await saveData();
+                    });
+                    wxCard.appendChild(rUserWx);
+
+                    wxCard.appendChild(makeSwitchRow('ext-w-indep-row', '使用独立天气 API', '不占用主模型额度自动获取实时气象', chat.independentWeatherApi !== false, true, async function(on) {
+                      chat.independentWeatherApi = on;
+                      if (typeof saveData === 'function') await saveData();
+                    }));
+
+                    var providerRow = makeTextRow('ext-w-provider-row', '服务商', '点击可修改城市设置', chat.weatherProvider || 'Open-Meteo (免费免Key推荐)', 'Open-Meteo', async function(v) {
+                      chat.weatherProvider = v || 'Open-Meteo (免费免Key推荐)';
+                      if (typeof saveData === 'function') await saveData();
+                    });
+                    providerRow.addEventListener('click', function() {
+                      if (chat.charWeatherEnabled) {
+                        var nc = prompt('修改角色所在城市（留空保持不变）', chat.charWeatherCity || '');
+                        if (nc !== null && nc.trim()) { chat.charWeatherCity = nc.trim(); refreshWeatherCacheForChat(chat); if (typeof saveData === 'function') saveData(); }
+                      }
+                      if (chat.userWeatherEnabled) {
+                        var nu = prompt('修改你的所在城市（留空保持不变）', chat.userWeatherCity || '');
+                        if (nu !== null && nu.trim()) { chat.userWeatherCity = nu.trim(); refreshWeatherCacheForChat(chat); if (typeof saveData === 'function') saveData(); }
+                      }
+                    });
+                    wxCard.appendChild(providerRow);
+
+                    apiCard.insertAdjacentElement('afterend', wxCard);
+                  }
+                }
+
+                // 4) 在「自定义回复条数」下方插入「开启表情包智能匹配」
+                if (!document.getElementById('ext-smart-sticker-row')) {
+                  var replyCountLeaf = Array.from(root.querySelectorAll('div, label, span')).find(function(el) {
+                    var t = el.textContent ? el.textContent.trim() : '';
+                    return el.children.length === 0 && (t === '自定义回复条数' || t === '单次回复条数');
+                  });
+                  var replyCountItem = replyCountLeaf ? (replyCountLeaf.closest('.kkt-item') || replyCountLeaf.parentElement) : null;
+                  if (replyCountItem && replyCountItem.parentElement) {
+                    var stkRow = makeSwitchRow('ext-smart-sticker-row', '开启表情包智能匹配', '输入文字自动联想匹配表情包，并让角色优先精准调用', !!chat.smartStickerMatchEnabled, false, async function(on) {
+                      chat.smartStickerMatchEnabled = on;
+                      if (typeof saveData === 'function') await saveData();
+                    });
+                    replyCountItem.insertAdjacentElement('afterend', stkRow);
+                  }
+                }
+
+                // 5) 头像库入口
                 if (!document.getElementById('ext-avatar-lib-entry')) {
                   var presetLeaf = Array.from(root.querySelectorAll('div, label, span')).find(function(el) { return el.children.length === 0 && el.textContent && el.textContent.trim() === '人设预设'; });
                   if (!presetLeaf) return;
@@ -1889,6 +2182,7 @@ jobs:
               // 10) 展开面板补齐（发送定位 + 名片 + 健康 + 投票 + 问卷）
               function initExtraPanelBtns() {
                 initCardInteractions();
+                initSmartStickerSuggestBar();
                 if (typeof window.setupCalendarFeature === 'function') try { window.setupCalendarFeature(); } catch (e) {}
                 if (typeof window.setupHealthFeature === 'function') try { window.setupHealthFeature(); } catch (e) {}
                 var grid = document.querySelector('#chat-expansion-panel .expansion-grid'); if (!grid) return;
@@ -2099,7 +2393,7 @@ jobs:
                 if (settingsBtn && !settingsBtn.dataset.avBound) {
                   settingsBtn.dataset.avBound = '1';
                   settingsBtn.addEventListener('click', function() {
-                    ['ext-char-profile-rows', 'ext-user-profile-group', 'ext-avatar-lib-entry'].forEach(function(id) { var el = document.getElementById(id); if (el) el.remove(); });
+                    ['ext-char-profile-rows', 'ext-user-profile-rows', 'ext-weather-enhance-card', 'ext-smart-sticker-row', 'ext-avatar-lib-entry'].forEach(function(id) { var el = document.getElementById(id); if (el) el.remove(); });
                     setTimeout(injectChatSettingsEnhancements, 80);
                   });
                 }
@@ -2114,8 +2408,10 @@ jobs:
                     var area = document.getElementById('message-area'), inputEl = document.getElementById('message-input');
                     var inputBar = inputEl ? (inputEl.closest('.chat-input-container, .chat-input-wrapper, .chat-input-bar, .input-area') || inputEl.parentElement) : null;
                     var panel = document.getElementById('chat-expansion-panel');
+                    var suggestBar = document.getElementById('ext-sticker-suggest-bar');
                     var val = nextH > 0 ? 'translateY(-' + nextH + 'px)' : '';
                     if (inputBar) { inputBar.style.transition = 'transform 0.22s cubic-bezier(0.2, 0.9, 0.3, 1)'; inputBar.style.transform = val; }
+                    if (suggestBar) { suggestBar.style.transition = 'transform 0.22s cubic-bezier(0.2, 0.9, 0.3, 1)'; suggestBar.style.transform = val; }
                     if (panel) panel.style.transform = val;
                     if (area) {
                       if (!area.dataset.origPadBottom) area.dataset.origPadBottom = parseFloat(window.getComputedStyle(area).paddingBottom) || 12;
