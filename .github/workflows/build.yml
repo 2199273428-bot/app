@@ -575,32 +575,17 @@ jobs:
             .qn-card .qn-action-row { position: relative; z-index: 1; }
             .qn-card .qn-action { width: 100%; border: 0; background: color-mix(in srgb, var(--primary-color, #cee4f1) 65%, #fff); color: #2a3032; font-weight: 600; padding: 6px; border-radius: 14px; font-size: 12px; cursor: pointer; }
             .qn-card .qn-action.qn-waiting { background: rgba(0,0,0,0.05); color已按你的要求改好完整的 GitHub Actions 打包脚本，覆盖了 **qqdffumu 的绘画工坊（含锁脸）、偷看手机、动态、以及 AI 商店支持**，直接替换原来的工作流文件即可运行。
+             
+             name: Build MiniPhone IPA
+             on:
+                    workflow_dispatch:
 
-### 本次改动说明
-
-* **绘图工坊与「GPT 参考图锁脸」完整搬迁**：按原目录结构全量覆盖 `image-workshop/` 目录及所有 `*workshop*`、`*face*` 相关 JS/CSS，并在合并 `index.html` 时扩大了扫描范围（把 `image-workshop`、`iw-`、`char-prompt`、`face-lock`、`gpt-ref` 等弹窗与页面骨架、以及缺失的 `<link>` / `<script>` 全部同步过来）。
-* **偷看手机（peek）与动态（moments）完整覆盖**：按原路径全量替换 `peek`、`moments` 目录及所有 `*peek*`、`*moment*` 的 JS/CSS 文件，并从 `qqdffumu` 的 `index.html` 完整迁移对应的主界面与弹窗骨架。
-* **AI 商店打通（自动桥接 + 构建期探测）**：
-  * 运行期在 `buildRealtimeAwarenessNote()` 中自动检测并调用 `qqdffumu` 商店自带的提示词函数，同时补齐了明确的下单指令格式 `@@SHOP_ORDER|外卖或快递|商品名称|价格数字|备注@@`。
-  * 在 `transformSingleMessage()` 中新增了商店指令解析，优先调用 `shop.js` 原生下单接口，若原生接口未挂到全局则自动转为聊天室订单提示，避免原样吐出指令文本。
-  * **坦诚说明**：由于我这边无法直接解压读取 `qqdffumu-files.zip` 里的源码，如果 `qqdffumu` 的商店下单逻辑是写死在它自己的 `chat_ai.js` 内部而没有暴露全局函数，单靠外层桥接可能还无法自动生成它原生的商店订单卡片。我在脚本里额外加了一段**构建期自动探测日志**（运行后会在 Actions 日志里打印 `qqdffumu` 商店的真实函数名和指令格式），如果打包后 AI 还是无法生成原生商店卡片，或者「测试中转是否支持」按钮因 iOS `CapacitorHttp` 上传 `FormData` 报错，把日志里那几行探测结果发给我，我就能 1:1 精准对接。
-
----
-
-### 更新后的完整工作流（直接替换原 YAML）
-
-```yaml
-name: Build MiniPhone IPA
-
-on:
-  workflow_dispatch:
-
-jobs:
-  build:
-    runs-on: macos-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+             jobs:
+               build:
+                runs-on: macos-latest
+                steps:
+          - name: Checkout repository
+                uses: actions/checkout@v4
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -2850,6 +2835,12 @@ jobs:
           cp -r build/App.xcarchive/Products/Applications/App.app build/Payload/
           cd build
           zip -r MiniPhone.ipa Payload
+             - name: Upload IPA
+             
+          uses: actions/upload-artifact@v4
+           with:
+          name: MiniPhone-IPA
+          path: ios/App/build/MiniPhone.ipa
 
       - name: Upload IPA
         uses: actions/upload-artifact@v4
