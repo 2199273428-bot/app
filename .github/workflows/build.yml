@@ -491,17 +491,38 @@ jobs:
             (function() {
               function safeRun(fn) { try { fn(); } catch (e) { console.warn('[SafePatch]', e); } }
 
-              // 触摸时长记录：区分“轻点”与“真实长按”，杜绝轻点屏幕误弹出长按菜单
+              // 实时触摸状态锁：区分“真实持续长按”与“iOS抬手后补发的虚拟mousedown”，杜绝轻点误弹菜单
+              var __hadAnyTouch = false;
+              var __isTouching = false;
+              var __touchMoved = false;
               var __touchStartAt = 0;
-              var __lastTapAt = 0;
-              document.addEventListener('touchstart', function() {
+              var __touchStartX = 0;
+              var __touchStartY = 0;
+
+              document.addEventListener('touchstart', function(e) {
+                __hadAnyTouch = true;
+                __isTouching = true;
+                __touchMoved = false;
                 __touchStartAt = Date.now();
-              }, { capture: true, passive: true });
-              document.addEventListener('touchend', function() {
-                if (__touchStartAt && (Date.now() - __touchStartAt < 420)) {
-                  __lastTapAt = Date.now();
+                if (e.touches && e.touches[0]) {
+                  __touchStartX = e.touches[0].clientX;
+                  __touchStartY = e.touches[0].clientY;
                 }
-                __touchStartAt = 0;
+              }, { capture: true, passive: true });
+
+              document.addEventListener('touchmove', function(e) {
+                if (!__isTouching || !e.touches || !e.touches[0]) return;
+                if (Math.hypot(e.touches[0].clientX - __touchStartX, e.touches[0].clientY - __touchStartY) > 10) {
+                  __touchMoved = true;
+                }
+              }, { capture: true, passive: true });
+
+              document.addEventListener('touchend', function() {
+                __isTouching = false;
+              }, { capture: true, passive: true });
+
+              document.addEventListener('touchcancel', function() {
+                __isTouching = false;
               }, { capture: true, passive: true });
 
               // 正在输入状态跟踪集合（退出聊天列表再进入仍保持“xx正在输入中...”，直到该角色整轮回复结束）
@@ -667,7 +688,7 @@ jobs:
                 }
               }
 
-              // 增强 UmuWallet.promptText：让 AI 清楚知道自己给对方开的亲属卡可以暂停、恢复、解除
+              // 增强 UmuWallet.promptText：让 AI 清楚知道自己给对方开的亲属卡可以暂停、恢复、解除，并防止暂停期间误发新卡
               function hookWalletPromptText() {
                 if (!window.UmuWallet || typeof window.UmuWallet.promptText !== 'function' || window.UmuWallet.promptText.__extWrapped) return;
                 var origPromptText = window.UmuWallet.promptText;
@@ -682,8 +703,10 @@ jobs:
                       var c = fam[0];
                       var extra = '';
                       if (c.frozen) {
+                        // 过滤掉原版因 !c.frozen 误生成的“你可以给对方开亲属卡”提示，防止 AI 想恢复时误发重复新卡
+                        base = base.replace(/\n若按人设和关系，你想主动给[^\n]*\[FAMILY_CARD:[^\n]*/g, '');
                         extra = '\n你之前给' + me + '开的亲属卡（每月额度 ' + (c.monthlyLimit || 0) + ' 元）目前处于【已暂停使用】状态，' + me + '暂时无法刷卡。' +
-                          '如果你想恢复这张亲属卡让' + me + '继续用，单独发一条 [FAMILY_RESUME]；如果你想彻底解除/收回这张亲属卡，单独发一条 [FAMILY_REMOVE]。';
+                          '如果你想恢复这张亲属卡让' + me + '继续用，单独发一条 [FAMILY_RESUME]；如果你想彻底解除/收回这张亲属卡，单独发一条 [FAMILY_REMOVE]（一条指令单独占一条消息，不要和正文写在同一条，也不要重复发 [FAMILY_CARD]）。';
                       } else {
                         extra = '\n你作为开通人，随时可以控制给' + me + '开的这张亲属卡：' +
                           '如果想暂时冻结/暂停使用（比如闹别扭、惩罚或预算不够），单独发一条 [FAMILY_PAUSE]；' +
@@ -779,14 +802,11 @@ jobs:
                 window.__stringifyHooked = true;
               }
 
-              // 彻底接管 fetch 与 XMLHttpRequest，并在点击暂停后静默拦截超时错误弹窗
+              // 优先调用 WKWebView 原生网络栈（window.CapacitorWebFetch）并绑定 AbortController，
+              // 点击暂停时直接由 WebKit 在系统底层掐断与本地反代的 TCP 连接，反代日志立刻显示「取消」
               window.__activeAiAborters = window.__activeAiAborters || new Set();
               window.__activeAiXhrs = window.__activeAiXhrs || new Set();
-              window.__aiForceStoppedAt = 0;
-
-              function isPausedRecently() {
-                return !!(window.__aiForceStoppedAt && (Date.now() - window.__aiForceStoppedAt < 5000));
-              }
+              window.__aiForceStopped = false;
 
               function isLikelyAiRequest(url, bodyStr) {
                 var u = String(url || '').toLowerCase();
@@ -808,7 +828,7 @@ jobs:
                     return origFetch.apply(this, arguments);
                   }
 
-                  if (isPausedRecently()) {
+                  if (window.__aiForceStopped) {
                     return Promise.reject(new DOMException('Aborted by user pause', 'AbortError'));
                   }
 
@@ -826,9 +846,22 @@ jobs:
 
                   window.__activeAiAborters.add(ctrl);
                   var nextInit = Object.assign({}, opts, { signal: ctrl.signal });
-                  var fetchPromise = origFetch.call(this, input, nextInit);
+                  var webFetch = (typeof window.CapacitorWebFetch === 'function') ? window.CapacitorWebFetch : null;
 
-                  return Promise.race([fetchPromise, abortPromise]).finally(function() {
+                  var reqPromise;
+                  if (webFetch) {
+                    reqPromise = webFetch.call(window, input, nextInit).catch(function(err) {
+                      if (ctrl.signal.aborted || window.__aiForceStopped || (err && err.name === 'AbortError')) {
+                        throw err;
+                      }
+                      // 遇到无 CORS 头的远端中转自动回退到 CapacitorHttp 原生栈保证兼容性
+                      return origFetch.call(window, input, nextInit);
+                    });
+                  } else {
+                    reqPromise = origFetch.call(window, input, nextInit);
+                  }
+
+                  return Promise.race([reqPromise, abortPromise]).finally(function() {
                     window.__activeAiAborters.delete(ctrl);
                   });
                 };
@@ -845,7 +878,7 @@ jobs:
                 XMLHttpRequest.prototype.send = function(body) {
                   var bodyStr = typeof body === 'string' ? body : '';
                   if (isLikelyAiRequest(this.__reqUrl, bodyStr)) {
-                    if (isPausedRecently()) {
+                    if (window.__aiForceStopped) {
                       try { this.abort(); } catch (e) {}
                       return;
                     }
@@ -860,13 +893,13 @@ jobs:
                 window.__xhrAbortHooked = true;
               }
 
-              // 拦截错误弹窗：如果刚点了暂停，绝不弹出“请求超时了，请检查您的网络或稍后再试”
+              // 拦截错误弹窗：暂停状态下绝不弹出“请求超时了，请检查您的网络或稍后再试”
               function installSilentPauseErrorGuard() {
                 if (typeof window.showApiError === 'function' && !window.showApiError.__pauseGuarded) {
                   var origShowErr = window.showApiError;
                   window.showApiError = function(err) {
                     var msg = String((err && err.message) || err || '');
-                    if (isPausedRecently() || msg.indexOf('Aborted by user pause') >= 0) {
+                    if (window.__aiForceStopped || msg.indexOf('Aborted') >= 0 || msg.indexOf('abort') >= 0) {
                       return;
                     }
                     return origShowErr.apply(this, arguments);
@@ -877,12 +910,12 @@ jobs:
                 if (!document.body.dataset.pauseModalGuard) {
                   document.body.dataset.pauseModalGuard = '1';
                   new MutationObserver(function(mutations) {
-                    if (!isPausedRecently()) return;
+                    if (!window.__aiForceStopped) return;
                     mutations.forEach(function(m) {
                       m.addedNodes.forEach(function(node) {
                         if (!node || node.nodeType !== 1) return;
                         var txt = node.textContent || '';
-                        if (txt.indexOf('请求超时') >= 0 || txt.indexOf('Aborted by user pause') >= 0) {
+                        if (txt.indexOf('请求超时') >= 0 || txt.indexOf('Aborted') >= 0) {
                           node.style.display = 'none';
                           setTimeout(function() { try { node.remove(); } catch (e) {} }, 0);
                         }
@@ -893,7 +926,7 @@ jobs:
               }
 
               function triggerTrueStopAi() {
-                window.__aiForceStoppedAt = Date.now();
+                window.__aiForceStopped = true;
                 if (window.__activeAiAborters && window.__activeAiAborters.size > 0) {
                   window.__activeAiAborters.forEach(function(ctrl) {
                     try { ctrl.abort(); } catch (e) {}
@@ -913,27 +946,27 @@ jobs:
                 }
                 if (typeof window.isGenerating !== 'undefined') window.isGenerating = false;
                 if (typeof showToast === 'function') {
-                  showToast('已暂停回复');
+                  showToast('已取消生成');
                 }
               }
 
-              // 用户手动发送消息或点击AI回复按钮时，立即解除暂停熔断锁
+              // 用户主动发送消息或点击AI回复按钮时，立即解除暂停锁
               function bindResumeOnUserAction() {
                 var sendBtn = document.getElementById('send-btn') || document.querySelector('.send-btn');
                 if (sendBtn && !sendBtn.dataset.resumeBound) {
                   sendBtn.dataset.resumeBound = '1';
-                  sendBtn.addEventListener('click', function() { window.__aiForceStoppedAt = 0; }, true);
+                  sendBtn.addEventListener('click', function() { window.__aiForceStopped = false; }, true);
                 }
                 var aiBtn = document.getElementById('ai-reply-btn') || document.querySelector('[data-action="ai-reply"]');
                 if (aiBtn && !aiBtn.dataset.resumeBound) {
                   aiBtn.dataset.resumeBound = '1';
-                  aiBtn.addEventListener('click', function() { window.__aiForceStoppedAt = 0; }, true);
+                  aiBtn.addEventListener('click', function() { window.__aiForceStopped = false; }, true);
                 }
                 var msgInput = document.getElementById('message-input');
                 if (msgInput && !msgInput.dataset.resumeBound) {
                   msgInput.dataset.resumeBound = '1';
                   msgInput.addEventListener('keydown', function(e) {
-                    if (e.key === 'Enter') window.__aiForceStoppedAt = 0;
+                    if (e.key === 'Enter') window.__aiForceStopped = false;
                   }, true);
                 }
               }
@@ -1189,14 +1222,14 @@ jobs:
               // 全局解析一条消息内的所有指令（兼容 @@...@@ 与 [FAMILY_...]），每条动作、每张卡片均独立成气泡
               function transformSingleMessage(msg, chat) {
                 if (!msg || !chat || typeof msg.content !== 'string') return false;
-                if (msg.role !== 'assistant' || msg.__actConvertedV7) return false;
+                if (msg.role !== 'assistant' || msg.__actConvertedV8) return false;
                 var raw = msg.content.trim();
-                var inner = raw.replace(/^\[[^\[\]：:]+?的消息[：:]\s*([\s\S]+?)\]$/, '$1').trim();
+                var inner = raw.replace(/^\[[^\[\]：:]+?(?:的消息)?[：:]\s*([\s\S]+?)\]$/, '$1').trim();
                 var charName = chat.remarkName || chat.realName || chat.name || 'TA';
                 var mySuffix = chat.patMySuffix || '';
 
                 if (raw === '[unknown的消息：]' || inner === ']') {
-                  msg.__actConvertedV7 = true;
+                  msg.__actConvertedV8 = true;
                   msg.role = 'system';
                   msg.content = '[system: ignored_fragment]';
                   msg.parts = [];
@@ -1204,7 +1237,7 @@ jobs:
                 }
 
                 if (/^\[([^\[\]]+?)拍了拍([^\[\]]+?)\]$/.test(inner)) {
-                  msg.__actConvertedV7 = true;
+                  msg.__actConvertedV8 = true;
                   msg.role = 'system';
                   msg.content = '[system-display:' + charName + '拍了拍我' + mySuffix + ']';
                   msg.parts = [];
@@ -1285,7 +1318,7 @@ jobs:
                       var fcParts = p.split('|');
                       var limitVal = parseFloat(fcParts[0]) || 1000;
                       var noteVal = (fcParts[1] || '').trim();
-                      msg.__actConvertedV7 = true;
+                      msg.__actConvertedV8 = true;
                       msg.content = '[亲属卡邀请：' + limitVal + '元；留言：' + noteVal + ']';
                       if (msg.parts) msg.parts = [{ type: 'text', text: msg.content }];
                       return '';
@@ -1360,7 +1393,7 @@ jobs:
 
                 if (msg.content.indexOf('[亲属卡邀请：') === 0) return true;
                 if (!hasAction) return false;
-                msg.__actConvertedV7 = true;
+                msg.__actConvertedV8 = true;
 
                 function insertSeparateNotices(beforeMsg, list) {
                   var idx = chat.history.indexOf(beforeMsg);
@@ -1390,7 +1423,7 @@ jobs:
                       content: '[' + (chat.realName || charName) + '的消息：互动卡片]',
                       parts: [],
                       timestamp: (anchorMsg.timestamp || Date.now()) + i + 1,
-                      __actConvertedV7: true
+                      __actConvertedV8: true
                     }, cardObj);
                   });
                   Array.prototype.splice.apply(chat.history, [idx + 1, 0].concat(newCardMsgs));
@@ -1454,6 +1487,7 @@ jobs:
                 if (typeof window.getAiReply !== 'function' || window.getAiReply.__typingHooked) return;
                 var origGetAiReply = window.getAiReply;
                 var wrapped = async function(chatId, chatType) {
+                  if (window.__aiForceStopped) return;
                   var targetId = chatId || (typeof currentChatId !== 'undefined' ? currentChatId : '');
                   var targetType = chatType || (typeof currentChatType !== 'undefined' ? currentChatType : '');
                   var isPrivate = (targetType === 'private' && targetId);
@@ -1556,7 +1590,7 @@ jobs:
                         content: '[' + (chat.realName || 'TA') + '的消息：问卷卡片]',
                         parts: [],
                         timestamp: (msg.timestamp || Date.now()) + 1,
-                        __actConvertedV7: true,
+                        __actConvertedV8: true,
                         qn: qnCopy
                       });
                     }
@@ -2189,7 +2223,7 @@ jobs:
                     '</div>' +
                   '</div>' +
 
-                                    '<div class="kkt-group kkt-cluster" style="margin-top:12px;margin-bottom:12px;">' +
+                  '<div class="kkt-group kkt-cluster" style="margin-top:12px;margin-bottom:12px;">' +
                     '<div class="kkt-item">' +
                       '<div><div class="kkt-item-label">置顶消息</div><div style="font-size:11px;color:#999;margin-top:2px;">长按气泡置顶（所有消息均可置顶）</div></div>' +
                       '<div class="kkt-item-control" style="gap:10px;">' +
@@ -2691,8 +2725,10 @@ jobs:
                     var origMenu = window.createContextMenu;
                     window.createContextMenu = function(items, x, y) {
                       try {
-                        // 短按（非长按）直接拦截，杜绝轻点屏幕任意位置误弹出操作菜单
-                        if (__lastTapAt && (Date.now() - __lastTapAt < 650)) return;
+                        // 实时触摸状态锁：如果手指已经抬起、发生滑动或未按满 450ms，一律拦截（防止 iOS 虚拟 mousedown 误弹菜单）
+                        if (__hadAnyTouch) {
+                          if (!__isTouching || __touchMoved || (Date.now() - __touchStartAt < 450)) return;
+                        }
                         var el = document.elementFromPoint(x, y);
                         if (el && el.closest && el.closest('.wl-invite')) return;
                         var c = (typeof db !== 'undefined' && db.characters) ? db.characters.find(function(ch) { return ch.id === currentChatId; }) : null;
