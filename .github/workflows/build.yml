@@ -30,8 +30,12 @@ jobs:
           rm -f www/sw.js www/_redirects www/manifest.json
           sed -i '' 's/serviceWorker/disabledServiceWorker/g' www/index.html
 
-          # 2. 解压 qqdffumu 功能包（自动处理套娃 zip）并提取/替换模块
-          QQ_ARCHIVE=$(ls *qqdffumu* *.zip 2>/dev/null | head -n 1)
+          # 2. 解压 qqdffumu 功能包（优先锁定 qqdffumu，避免误抓其他 zip；自动处理套娃 zip）
+          QQ_ARCHIVE=$(ls *qqdffumu*.zip 2>/dev/null | head -n 1)
+          if [ -z "$QQ_ARCHIVE" ]; then
+            QQ_ARCHIVE=$(ls *.zip 2>/dev/null | grep -vi 'xinovo' | head -n 1)
+          fi
+
           if [ -n "$QQ_ARCHIVE" ]; then
             echo "使用功能包: $QQ_ARCHIVE"
             unar -f -o temp_qq "$QQ_ARCHIVE"
@@ -53,9 +57,9 @@ jobs:
             done
 
             # 完整替换所有商店 JS / CSS 文件
-            find temp_qq -type f \( -name "*shop*.js" -o -name "*shop*.css" \) | while read -r QQ_FILE; do
+            find temp_qq -type f \( -name "*shop*.js" -o -name "*shop*.css" \) ! -name "*workshop*" | while read -r QQ_FILE; do
               FNAME=$(basename "$QQ_FILE")
-              UWU_FILE=$(find www -name "$FNAME" | head -n 1)
+              UWU_FILE=$(find www -name "$FNAME" ! -name "*workshop*" | head -n 1)
               if [ -n "$UWU_FILE" ]; then
                 cp "$QQ_FILE" "$UWU_FILE"
                 echo "✅ 已替换原版商店文件: $QQ_FILE -> $UWU_FILE"
@@ -65,10 +69,38 @@ jobs:
               fi
             done
 
-            # 用 Node 从 qqdffumu 的 index.html 完整迁移商城 HTML 骨架及所有商城弹窗
+            # 完整覆盖绘画工坊目录（image-workshop/）
+            QQ_IW_DIR=$(find temp_qq -type d -name "image-workshop" | head -n 1)
+            if [ -n "$QQ_IW_DIR" ]; then
+              UWU_IW_DIR=$(find www -type d -name "image-workshop" | head -n 1)
+              if [ -n "$UWU_IW_DIR" ]; then
+                rm -rf "$UWU_IW_DIR"/*
+                cp -r "$QQ_IW_DIR"/* "$UWU_IW_DIR"/
+                echo "✅ 已覆盖绘画工坊目录: $QQ_IW_DIR -> $UWU_IW_DIR"
+              else
+                mkdir -p www/js/modules/image-workshop
+                cp -r "$QQ_IW_DIR"/* www/js/modules/image-workshop/
+                echo "✅ 已提取绘画工坊目录: $QQ_IW_DIR -> www/js/modules/image-workshop"
+              fi
+            fi
+
+            # 完整替换所有绘画工坊单文件（*workshop*.js / *workshop*.css）
+            find temp_qq -type f \( -name "*workshop*.js" -o -name "*workshop*.css" \) ! -path "*/image-workshop/*" | while read -r QQ_FILE; do
+              FNAME=$(basename "$QQ_FILE")
+              UWU_FILE=$(find www -name "$FNAME" ! -path "*/image-workshop/*" | head -n 1)
+              if [ -n "$UWU_FILE" ]; then
+                cp "$QQ_FILE" "$UWU_FILE"
+                echo "✅ 已替换绘画工坊文件: $QQ_FILE -> $UWU_FILE"
+              else
+                cp "$QQ_FILE" "www/ext/$FNAME"
+                echo "✅ 已提取绘画工坊扩展文件: $QQ_FILE -> www/ext/$FNAME"
+              fi
+            done
+
+            # 用 Node 从 qqdffumu 的 index.html 完整迁移商城 + 绘画工坊 HTML 骨架、弹窗及缺失的工坊子脚本
             QQ_INDEX=$(find temp_qq -name "index.html" | head -n 1)
             if [ -n "$QQ_INDEX" ]; then
-              QQ_INDEX_PATH="$QQ_INDEX" node << 'NODE_SHOP'
+              QQ_INDEX_PATH="$QQ_INDEX" node << 'NODE_MERGE'
               const fs = require('fs');
               const qqPath = process.env.QQ_INDEX_PATH;
               const uwuPath = 'www/index.html';
@@ -105,50 +137,55 @@ jobs:
                 return null;
               }
 
-              // 1) 替换主商城界面 #shop-screen
-              const qqShopScr = extractBlockById(qqHtml, 'shop-screen');
-              const uwuShopScr = extractBlockById(uwuHtml, 'shop-screen');
-              if (qqShopScr && uwuShopScr) {
-                uwuHtml = uwuHtml.slice(0, uwuShopScr.start) + qqShopScr.html + uwuHtml.slice(uwuShopScr.end);
-                console.log('✅ 已完整替换 #shop-screen HTML');
-              } else if (qqShopScr && !uwuShopScr) {
-                uwuHtml = uwuHtml.replace(/<\/body>/i, qqShopScr.html + '\n</body>');
-                console.log('✅ 已注入 #shop-screen HTML');
-              } else {
-                console.log('⚠️ 未在 qqdffumu index.html 中找到 #shop-screen');
-              }
-
-              // 2) 移除已处理的 #shop-screen，再提取外部所有带 shop 的独立弹窗/抽屉
-              let remainQq = qqShopScr ? (qqHtml.slice(0, qqShopScr.start) + qqHtml.slice(qqShopScr.end)) : qqHtml;
-              const modalIds = new Set();
-              const idRe = /\bid\s*=\s*["']([^"']*shop[^"']*)["']/gi;
+              // 1) 扫描 qqdffumu 中所有带 shop / workshop 的主页面与独立弹窗
+              const candidates = [];
+              const idRe = /\bid\s*=\s*["']([^"']*(?:shop|workshop)[^"']*)["']/gi;
               let im;
-              while ((im = idRe.exec(remainQq)) !== null) {
+              while ((im = idRe.exec(qqHtml)) !== null) {
                 const id = im[1];
-                if (/modal|sheet|overlay|dialog|popup|drawer|panel|screen/i.test(id)) modalIds.add(id);
+                if (/screen|modal|sheet|overlay|dialog|popup|drawer|panel/i.test(id)) {
+                  if (!candidates.includes(id)) candidates.push(id);
+                }
               }
 
-              const processedRanges = [];
-              function inRanges(pos) {
-                return processedRanges.some(r => pos >= r.start && pos < r.end);
+              // 提取块并过滤掉已被父容器覆盖的子块
+              const blocks = [];
+              for (const id of candidates) {
+                const blk = extractBlockById(qqHtml, id);
+                if (blk) blocks.push({ id, ...blk });
+              }
+              blocks.sort((a, b) => a.start - b.start);
+
+              const topBlocks = [];
+              for (const b of blocks) {
+                const nested = topBlocks.some(p => b.start >= p.start && b.end <= p.end);
+                if (!nested) topBlocks.push(b);
               }
 
-              for (const mid of modalIds) {
-                const qqBlock = extractBlockById(remainQq, mid);
-                if (!qqBlock || inRanges(qqBlock.start)) continue;
-                processedRanges.push({ start: qqBlock.start, end: qqBlock.end });
-                const uwuBlock = extractBlockById(uwuHtml, mid);
+              for (const b of topBlocks) {
+                const uwuBlock = extractBlockById(uwuHtml, b.id);
                 if (uwuBlock) {
-                  uwuHtml = uwuHtml.slice(0, uwuBlock.start) + qqBlock.html + uwuHtml.slice(uwuBlock.end);
-                  console.log('✅ 已替换商城弹窗: #' + mid);
+                  uwuHtml = uwuHtml.slice(0, uwuBlock.start) + b.html + uwuHtml.slice(uwuBlock.end);
+                  console.log('✅ 已替换 HTML 模块: #' + b.id);
                 } else {
-                  uwuHtml = uwuHtml.replace(/<\/body>/i, qqBlock.html + '\n</body>');
-                  console.log('✅ 已新增商城弹窗: #' + mid);
+                  uwuHtml = uwuHtml.replace(/<\/body>/i, b.html + '\n</body>');
+                  console.log('✅ 已新增 HTML 模块: #' + b.id);
+                }
+              }
+
+              // 2) 检查 qqdffumu index.html 里引用的 image-workshop 子脚本，若有新增则自动补齐
+              const iwScripts = [...qqHtml.matchAll(/<script\b[^>]*src\s*=\s*["']([^"']*image-workshop\/[^"']+)["'][^>]*>\s*<\/script>/gi)];
+              for (const m of iwScripts) {
+                const src = m[1];
+                const fname = src.split('/').pop();
+                if (uwuHtml.indexOf(fname) < 0) {
+                  uwuHtml = uwuHtml.replace(/<\/body>/i, `<script src="${src}"></script>\n</body>`);
+                  console.log('✅ 已补齐绘画工坊子脚本引入: ' + src);
                 }
               }
 
               fs.writeFileSync(uwuPath, uwuHtml, 'utf8');
-              NODE_SHOP
+              NODE_MERGE
             fi
           fi
 
@@ -485,9 +522,7 @@ jobs:
               background: #f1f3f4; padding: 0 12px; font-size: 13px; color: #222; margin-bottom: 10px;
             }
             .avlib-list { max-height: 210px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
-            .avlib-item {
-              display: flex; align-items: center; gap: 10px; padding: 6px 2px;
-            }
+            .avlib-item { display: flex; align-items: center; gap: 10px; padding: 6px 2px; }
             .avlib-imgs { display: flex; align-items: center; gap: 4px; flex: none; }
             .avlib-imgs img { width: 38px; height: 38px; border-radius: 50%; object-fit: cover; background: #eee; }
             .avlib-info { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; }
@@ -511,7 +546,7 @@ jobs:
           </style>
           EOF
 
-          # 引入扩展文件（含可能新增到 www/ext/ 的 shop 扩展文件）
+          # 引入扩展文件（含可能新增到 www/ext/ 的 shop 与 workshop 扩展文件）
           cat << EOF >> www/index.html
           ${OHNI_CSS:+<link rel="stylesheet" href="$OHNI_CSS">}
           ${WALLET_CSS:+<link rel="stylesheet" href="$WALLET_CSS">}
@@ -520,10 +555,10 @@ jobs:
           ${CAL_JS:+<script src="$CAL_JS"></script>}
           ${HEALTH_JS:+<script src="$HEALTH_JS"></script>}
           EOF
-          for f in www/ext/*shop*.css; do
+          for f in www/ext/*shop*.css www/ext/*workshop*.css; do
             [ -f "$f" ] && echo "<link rel=\"stylesheet\" href=\"ext/$(basename "$f")\">" >> www/index.html
           done
-          for f in www/ext/*shop*.js; do
+          for f in www/ext/*shop*.js www/ext/*workshop*.js; do
             [ -f "$f" ] && echo "<script src=\"ext/$(basename "$f")\"></script>" >> www/index.html
           done
 
