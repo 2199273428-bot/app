@@ -219,10 +219,45 @@ jobs:
               scroll-behavior: auto !important;
             }
 
-            /* 修复 user 送出亲属卡重复渲染两张卡片的问题，并确保亲属卡弹窗置顶显示 */
+            /* 底部正在输入提示条（与底包一致的居中灰色斜体样式） */
+            #ext-typing-indicator {
+              text-align: center;
+              font-size: 12px;
+              color: #9aa0a6;
+              font-style: italic;
+              padding: 4px 12px 6px;
+              pointer-events: none;
+              user-select: none;
+              flex: none;
+            }
+
+            /* 修复 user 送出亲属卡重复渲染两张卡片的问题，并兜底亲属卡弹窗布局与层级 */
             .message-bubble-row .wl-invite + .wl-invite { display: none !important; }
             .wl-invite { pointer-events: auto !important; cursor: pointer !important; }
-            .wl-overlay { z-index: 9998 !important; }
+            .wl-overlay {
+              position: fixed !important; inset: 0 !important; z-index: 9998 !important;
+              background: rgba(0, 0, 0, 0.42) !important;
+              display: flex !important; align-items: flex-end !important; justify-content: center !important;
+            }
+            .wl-overlay.center { align-items: center !important; padding: 18px !important; }
+            .wl-dialog {
+              width: 88% !important; max-width: 320px !important; background: #fff !important;
+              border-radius: 22px !important; padding: 22px 18px 16px !important; text-align: center !important;
+              box-shadow: 0 18px 46px rgba(0, 0, 0, 0.22) !important; color: #222 !important;
+            }
+            .wl-dialog-ic {
+              width: 48px; height: 48px; margin: 0 auto 10px; border-radius: 50%;
+              background: #f3e4e6; color: #b0707e; display: flex; align-items: center; justify-content: center;
+            }
+            .wl-dialog-t { font-size: 15px; font-weight: 700; color: #222; }
+            .wl-dialog-amt { font-size: 28px; font-weight: 800; color: #222; margin: 8px 0 4px; }
+            .wl-dialog-amt small { display: block; font-size: 11px; font-weight: 400; color: #888; }
+            .wl-dialog-note { font-size: 12px; color: #666; background: #f6f7f8; border-radius: 10px; padding: 7px 10px; margin: 8px 0; }
+            .wl-dialog-d { font-size: 11px; color: #999; line-height: 1.45; margin: 8px 0 14px; }
+            .wl-sheet-btns { display: flex; gap: 10px; }
+            .wl-btn { flex: 1; height: 38px; border: 0; border-radius: 19px; font-size: 13px; font-weight: 600; cursor: pointer; }
+            .wl-btn.ghost { background: #eff1f2; color: #555; }
+            .wl-btn.dark, .wl-btn.primary { background: #2a3032; color: #fff; }
 
             /* 确保钱包卡堆在 iOS 上纵向可滚动、横向跟手滑动不丢帧 */
             .wl-deck-wrap, .wl-deck, .wl-card {
@@ -456,7 +491,20 @@ jobs:
             (function() {
               function safeRun(fn) { try { fn(); } catch (e) { console.warn('[SafePatch]', e); } }
 
-              // 正在输入状态跟踪集合（退出聊天列表再进入仍保持，直到该角色整轮回复结束）
+              // 触摸时长记录：区分“轻点”与“真实长按”，杜绝轻点屏幕误弹出长按菜单
+              var __touchStartAt = 0;
+              var __lastTapAt = 0;
+              document.addEventListener('touchstart', function() {
+                __touchStartAt = Date.now();
+              }, { capture: true, passive: true });
+              document.addEventListener('touchend', function() {
+                if (__touchStartAt && (Date.now() - __touchStartAt < 420)) {
+                  __lastTapAt = Date.now();
+                }
+                __touchStartAt = 0;
+              }, { capture: true, passive: true });
+
+              // 正在输入状态跟踪集合（退出聊天列表再进入仍保持“xx正在输入中...”，直到该角色整轮回复结束）
               window.__typingChatIds = window.__typingChatIds || new Set();
 
               function getChatDisplayName(chatId) {
@@ -465,38 +513,60 @@ jobs:
                 return c ? (c.remarkName || c.realName || c.name || '对方') : '对方';
               }
 
-              function syncChatTypingHeader() {
-                if (typeof currentChatType === 'undefined' || currentChatType !== 'private') return;
-                if (!currentChatId || !window.__typingChatIds.has(String(currentChatId))) return;
-                var typingTxt = getChatDisplayName(currentChatId) + '正在输入中...';
-                var header = document.querySelector('#chat-screen .chat-header, #chat-room-screen .chat-header, .chat-screen .chat-header');
-                if (!header) return;
-                var candidates = header.querySelectorAll('#chat-status, #chat-header-status, .chat-status, .status-text, .subtitle, .header-subtitle, span, div');
-                for (var i = 0; i < candidates.length; i++) {
-                  var el = candidates[i];
-                  if (el.children.length === 0) {
-                    var t = (el.textContent || '').trim();
-                    if (t === '在线' || t === '离线' || t === 'online' || t.indexOf('正在输入') >= 0) {
-                      if (t !== typingTxt) el.textContent = typingTxt;
+              function syncBottomTypingIndicator() {
+                var old = document.getElementById('ext-typing-indicator');
+                var isTypingHere = (
+                  typeof currentChatType !== 'undefined' &&
+                  currentChatType === 'private' &&
+                  currentChatId &&
+                  window.__typingChatIds.has(String(currentChatId))
+                );
+
+                if (!isTypingHere) {
+                  if (old) old.remove();
+                  return;
+                }
+
+                var chatScr = document.getElementById('chat-screen') || document.getElementById('chat-room-screen') || document.querySelector('.chat-screen');
+                if (!chatScr) return;
+
+                // 检查底包原生的“正在输入中...”提示是否已经存在
+                var nativeVisible = false;
+                var allDivs = chatScr.querySelectorAll('div, span, p');
+                for (var i = 0; i < allDivs.length; i++) {
+                  var el = allDivs[i];
+                  if (el.id === 'ext-typing-indicator' || el.children.length > 0) continue;
+                  var txt = (el.textContent || '').trim();
+                  if (txt.indexOf('正在输入中') >= 0) {
+                    if (el.style.display === 'none' || el.style.visibility === 'hidden') {
+                      el.style.display = 'block';
+                      el.style.visibility = 'visible';
+                    }
+                    if (el.offsetParent !== null) {
+                      nativeVisible = true;
                       break;
                     }
                   }
                 }
-              }
 
-              function restoreChatOnlineHeader(chatId) {
-                if (typeof currentChatType === 'undefined' || currentChatType !== 'private') return;
-                if (chatId && String(currentChatId) !== String(chatId)) return;
-                var header = document.querySelector('#chat-screen .chat-header, #chat-room-screen .chat-header, .chat-screen .chat-header');
-                if (!header) return;
-                var candidates = header.querySelectorAll('#chat-status, #chat-header-status, .chat-status, .status-text, .subtitle, .header-subtitle, span, div');
-                for (var i = 0; i < candidates.length; i++) {
-                  var el = candidates[i];
-                  if (el.children.length === 0 && (el.textContent || '').indexOf('正在输入') >= 0) {
-                    el.textContent = '在线';
-                    break;
+                if (nativeVisible) {
+                  if (old) old.remove();
+                  return;
+                }
+
+                var label = '“' + getChatDisplayName(currentChatId) + '”正在输入中...';
+                if (!old) {
+                  old = document.createElement('div');
+                  old.id = 'ext-typing-indicator';
+                  var inputEl = document.getElementById('message-input');
+                  var inputBar = inputEl ? (inputEl.closest('.chat-input-container, .chat-input-wrapper, .chat-input-bar, .input-area') || inputEl.parentElement) : null;
+                  if (inputBar && inputBar.parentElement) {
+                    inputBar.parentElement.insertBefore(old, inputBar);
+                  } else {
+                    chatScr.appendChild(old);
                   }
                 }
+                if (old.textContent !== label) old.textContent = label;
               }
 
               function pushHiddenContext(chat, text, displayText) {
@@ -709,10 +779,14 @@ jobs:
                 window.__stringifyHooked = true;
               }
 
-              // 彻底接管 fetch 与 XMLHttpRequest（兼容 CapacitorHttp 原生层，实现真正的即时暂停中断）
+              // 彻底接管 fetch 与 XMLHttpRequest，并在点击暂停后静默拦截超时错误弹窗
               window.__activeAiAborters = window.__activeAiAborters || new Set();
               window.__activeAiXhrs = window.__activeAiXhrs || new Set();
               window.__aiForceStoppedAt = 0;
+
+              function isPausedRecently() {
+                return !!(window.__aiForceStoppedAt && (Date.now() - window.__aiForceStoppedAt < 5000));
+              }
 
               function isLikelyAiRequest(url, bodyStr) {
                 var u = String(url || '').toLowerCase();
@@ -734,8 +808,7 @@ jobs:
                     return origFetch.apply(this, arguments);
                   }
 
-                  // 若刚刚点击了暂停（2.5 秒内），直接熔断拦截后续连发/重试请求
-                  if (window.__aiForceStoppedAt && (Date.now() - window.__aiForceStoppedAt < 2500)) {
+                  if (isPausedRecently()) {
                     return Promise.reject(new DOMException('Aborted by user pause', 'AbortError'));
                   }
 
@@ -772,7 +845,7 @@ jobs:
                 XMLHttpRequest.prototype.send = function(body) {
                   var bodyStr = typeof body === 'string' ? body : '';
                   if (isLikelyAiRequest(this.__reqUrl, bodyStr)) {
-                    if (window.__aiForceStoppedAt && (Date.now() - window.__aiForceStoppedAt < 2500)) {
+                    if (isPausedRecently()) {
                       try { this.abort(); } catch (e) {}
                       return;
                     }
@@ -787,29 +860,60 @@ jobs:
                 window.__xhrAbortHooked = true;
               }
 
+              // 拦截错误弹窗：如果刚点了暂停，绝不弹出“请求超时了，请检查您的网络或稍后再试”
+              function installSilentPauseErrorGuard() {
+                if (typeof window.showApiError === 'function' && !window.showApiError.__pauseGuarded) {
+                  var origShowErr = window.showApiError;
+                  window.showApiError = function(err) {
+                    var msg = String((err && err.message) || err || '');
+                    if (isPausedRecently() || msg.indexOf('Aborted by user pause') >= 0) {
+                      return;
+                    }
+                    return origShowErr.apply(this, arguments);
+                  };
+                  window.showApiError.__pauseGuarded = true;
+                }
+
+                if (!document.body.dataset.pauseModalGuard) {
+                  document.body.dataset.pauseModalGuard = '1';
+                  new MutationObserver(function(mutations) {
+                    if (!isPausedRecently()) return;
+                    mutations.forEach(function(m) {
+                      m.addedNodes.forEach(function(node) {
+                        if (!node || node.nodeType !== 1) return;
+                        var txt = node.textContent || '';
+                        if (txt.indexOf('请求超时') >= 0 || txt.indexOf('Aborted by user pause') >= 0) {
+                          node.style.display = 'none';
+                          setTimeout(function() { try { node.remove(); } catch (e) {} }, 0);
+                        }
+                      });
+                    });
+                  }).observe(document.body, { childList: true, subtree: true });
+                }
+              }
+
               function triggerTrueStopAi() {
                 window.__aiForceStoppedAt = Date.now();
-                var abortedCount = 0;
                 if (window.__activeAiAborters && window.__activeAiAborters.size > 0) {
                   window.__activeAiAborters.forEach(function(ctrl) {
-                    try { ctrl.abort(); abortedCount++; } catch (e) {}
+                    try { ctrl.abort(); } catch (e) {}
                   });
                   window.__activeAiAborters.clear();
                 }
                 if (window.__activeAiXhrs && window.__activeAiXhrs.size > 0) {
                   window.__activeAiXhrs.forEach(function(xhr) {
-                    try { xhr.abort(); abortedCount++; } catch (e) {}
+                    try { xhr.abort(); } catch (e) {}
                   });
                   window.__activeAiXhrs.clear();
                 }
                 if (window.__typingChatIds) window.__typingChatIds.clear();
-                restoreChatOnlineHeader();
+                syncBottomTypingIndicator();
                 if (typeof window.stopAiReply === 'function') {
                   try { window.stopAiReply(); } catch (e) {}
                 }
                 if (typeof window.isGenerating !== 'undefined') window.isGenerating = false;
                 if (typeof showToast === 'function') {
-                  showToast('已暂停 API 调用');
+                  showToast('已暂停回复');
                 }
               }
 
@@ -1085,14 +1189,14 @@ jobs:
               // 全局解析一条消息内的所有指令（兼容 @@...@@ 与 [FAMILY_...]），每条动作、每张卡片均独立成气泡
               function transformSingleMessage(msg, chat) {
                 if (!msg || !chat || typeof msg.content !== 'string') return false;
-                if (msg.role !== 'assistant' || msg.__actConvertedV6) return false;
+                if (msg.role !== 'assistant' || msg.__actConvertedV7) return false;
                 var raw = msg.content.trim();
                 var inner = raw.replace(/^\[[^\[\]：:]+?的消息[：:]\s*([\s\S]+?)\]$/, '$1').trim();
                 var charName = chat.remarkName || chat.realName || chat.name || 'TA';
                 var mySuffix = chat.patMySuffix || '';
 
                 if (raw === '[unknown的消息：]' || inner === ']') {
-                  msg.__actConvertedV6 = true;
+                  msg.__actConvertedV7 = true;
                   msg.role = 'system';
                   msg.content = '[system: ignored_fragment]';
                   msg.parts = [];
@@ -1100,7 +1204,7 @@ jobs:
                 }
 
                 if (/^\[([^\[\]]+?)拍了拍([^\[\]]+?)\]$/.test(inner)) {
-                  msg.__actConvertedV6 = true;
+                  msg.__actConvertedV7 = true;
                   msg.role = 'system';
                   msg.content = '[system-display:' + charName + '拍了拍我' + mySuffix + ']';
                   msg.parts = [];
@@ -1111,7 +1215,6 @@ jobs:
                 var cards = [];
                 var hasAction = false;
 
-                // 1) 解析方括号亲属卡指令：[FAMILY_PAUSE]、[FAMILY_RESUME]、[FAMILY_REMOVE]
                 var cleaned = inner.replace(/[\[【［]\s*FAMILY_(PAUSE|FREEZE|RESUME|UNFREEZE|REMOVE|CANCEL|UNBIND|DEL)\s*(?:[:：|｜]\s*[^\]】］]*)?[\]】］]/gi, function(_, subCmd) {
                   hasAction = true;
                   var sc = String(subCmd || '').toUpperCase();
@@ -1121,7 +1224,6 @@ jobs:
                   return '';
                 });
 
-                // 2) 解析 @@...@@ 指令
                 cleaned = cleaned.replace(/@@([A-Z_]+)(?:\|([^@]*))?@@/gi, function(_, cmd, paramStr) {
                   hasAction = true;
                   var type = String(cmd || '').toUpperCase();
@@ -1183,7 +1285,7 @@ jobs:
                       var fcParts = p.split('|');
                       var limitVal = parseFloat(fcParts[0]) || 1000;
                       var noteVal = (fcParts[1] || '').trim();
-                      msg.__actConvertedV6 = true;
+                      msg.__actConvertedV7 = true;
                       msg.content = '[亲属卡邀请：' + limitVal + '元；留言：' + noteVal + ']';
                       if (msg.parts) msg.parts = [{ type: 'text', text: msg.content }];
                       return '';
@@ -1258,7 +1360,7 @@ jobs:
 
                 if (msg.content.indexOf('[亲属卡邀请：') === 0) return true;
                 if (!hasAction) return false;
-                msg.__actConvertedV6 = true;
+                msg.__actConvertedV7 = true;
 
                 function insertSeparateNotices(beforeMsg, list) {
                   var idx = chat.history.indexOf(beforeMsg);
@@ -1288,7 +1390,7 @@ jobs:
                       content: '[' + (chat.realName || charName) + '的消息：互动卡片]',
                       parts: [],
                       timestamp: (anchorMsg.timestamp || Date.now()) + i + 1,
-                      __actConvertedV6: true
+                      __actConvertedV7: true
                     }, cardObj);
                   });
                   Array.prototype.splice.apply(chat.history, [idx + 1, 0].concat(newCardMsgs));
@@ -1335,7 +1437,7 @@ jobs:
                 return true;
               }
 
-              // 保持滚动位置的无闪烁重绘（不再触发从早期聊天记录往下滑）
+              // 保持滚动位置的无闪烁重绘
               function softRenderMessagesPreserveScroll() {
                 if (typeof renderMessages !== 'function') return;
                 var area = document.getElementById('message-area');
@@ -1347,23 +1449,25 @@ jobs:
                 }
               }
 
-              // 包装 getAiReply，追踪“正在输入中”状态，确保退出再进聊天框仍保持直到回复结束
+              // 包装 getAiReply，追踪底部“正在输入中...”状态，确保退出再进聊天框仍保持直到回复结束（兼容无参调用）
               function hookAiReplyTypingState() {
                 if (typeof window.getAiReply !== 'function' || window.getAiReply.__typingHooked) return;
                 var origGetAiReply = window.getAiReply;
                 var wrapped = async function(chatId, chatType) {
-                  var isPrivate = (chatType === 'private' && chatId);
+                  var targetId = chatId || (typeof currentChatId !== 'undefined' ? currentChatId : '');
+                  var targetType = chatType || (typeof currentChatType !== 'undefined' ? currentChatType : '');
+                  var isPrivate = (targetType === 'private' && targetId);
                   if (isPrivate) {
-                    window.__typingChatIds.add(String(chatId));
-                    setTimeout(syncChatTypingHeader, 0);
-                    setTimeout(syncChatTypingHeader, 60);
+                    window.__typingChatIds.add(String(targetId));
+                    setTimeout(syncBottomTypingIndicator, 0);
+                    setTimeout(syncBottomTypingIndicator, 80);
                   }
                   try {
                     return await origGetAiReply.apply(this, arguments);
                   } finally {
                     if (isPrivate) {
-                      window.__typingChatIds.delete(String(chatId));
-                      restoreChatOnlineHeader(chatId);
+                      window.__typingChatIds.delete(String(targetId));
+                      syncBottomTypingIndicator();
                     }
                   }
                 };
@@ -1452,7 +1556,7 @@ jobs:
                         content: '[' + (chat.realName || 'TA') + '的消息：问卷卡片]',
                         parts: [],
                         timestamp: (msg.timestamp || Date.now()) + 1,
-                        __actConvertedV6: true,
+                        __actConvertedV7: true,
                         qn: qnCopy
                       });
                     }
@@ -1772,6 +1876,17 @@ jobs:
                   var msg = chat.history.find(function(m) { return m.id === wrapper.dataset.id; });
                   if (!msg) return;
 
+                  // 兜底处理点击“送你一张亲属卡”卡片，确保弹窗必现
+                  var inviteCard = e.target.closest && e.target.closest('.wl-invite[data-wl-invite-open]');
+                  if (inviteCard) {
+                    setTimeout(function() {
+                      if (!document.querySelector('.wl-overlay') && window.UmuWallet && typeof window.UmuWallet._inviteDialog === 'function') {
+                        window.UmuWallet._inviteDialog(msg, chat);
+                      }
+                    }, 30);
+                    return;
+                  }
+
                   if (msg.vote) {
                     var optEl = e.target.closest('.vote-option');
                     if (optEl) {
@@ -2074,7 +2189,7 @@ jobs:
                     '</div>' +
                   '</div>' +
 
-                  '<div class="kkt-group kkt-cluster" style="margin-top:12px;margin-bottom:12px;">' +
+                                    '<div class="kkt-group kkt-cluster" style="margin-top:12px;margin-bottom:12px;">' +
                     '<div class="kkt-item">' +
                       '<div><div class="kkt-item-label">置顶消息</div><div style="font-size:11px;color:#999;margin-top:2px;">长按气泡置顶（所有消息均可置顶）</div></div>' +
                       '<div class="kkt-item-control" style="gap:10px;">' +
@@ -2230,18 +2345,21 @@ jobs:
               }
 
               function bootSafeFeatures() {
+                safeRun(installSilentPauseErrorGuard);
                 safeRun(hookAiReplyTypingState);
                 safeRun(hookMessageRendering);
                 safeRun(hookWalletPromptText);
 
-                // 监听聊天顶栏状态变化，确保“xx正在输入中...”退出再进聊天框仍保持直到回复结束
+                // 监听聊天容器变化，确保退出再进聊天时底部“xxx正在输入中...”一直保持到回复完成
                 safeRun(function() {
-                  var chatHeader = document.querySelector('#chat-screen .chat-header, #chat-room-screen .chat-header, .chat-screen .chat-header');
-                  if (chatHeader && !chatHeader.dataset.typingObs) {
-                    chatHeader.dataset.typingObs = '1';
+                  var chatScr = document.getElementById('chat-screen') || document.getElementById('chat-room-screen') || document.querySelector('.chat-screen');
+                  if (chatScr && !chatScr.dataset.typingObs) {
+                    chatScr.dataset.typingObs = '1';
+                    var typingTimer = null;
                     new MutationObserver(function() {
-                      syncChatTypingHeader();
-                    }).observe(chatHeader, { childList: true, subtree: true, characterData: true });
+                      clearTimeout(typingTimer);
+                      typingTimer = setTimeout(syncBottomTypingIndicator, 25);
+                    }).observe(chatScr, { childList: true, subtree: true });
                   }
                 });
 
@@ -2302,10 +2420,13 @@ jobs:
                       var res = origSwitch.apply(this, arguments);
                       updateBottomNavVisibility(targetId);
                       if (targetId === 'chat-screen' || targetId === 'chat-room-screen') {
-                        setTimeout(syncChatTypingHeader, 10);
-                        setTimeout(syncChatTypingHeader, 80);
+                        setTimeout(syncBottomTypingIndicator, 10);
+                        setTimeout(syncBottomTypingIndicator, 90);
                         var area = document.getElementById('message-area');
                         if (area) area.scrollTop = area.scrollHeight;
+                      } else {
+                        var oldTip = document.getElementById('ext-typing-indicator');
+                        if (oldTip) oldTip.remove();
                       }
                       return res;
                     };
@@ -2457,7 +2578,7 @@ jobs:
                   }
                 });
 
-                // 2. 钱包原生按钮同步（不重复调用 UmuWallet._init，避免卡堆双监听器跳卡）
+                // 2. 钱包原生按钮同步
                 safeRun(function() {
                   var wlScr = document.getElementById('wallet-screen');
                   if (wlScr && !wlScr.dataset.extWlSyncBound) {
@@ -2570,8 +2691,9 @@ jobs:
                     var origMenu = window.createContextMenu;
                     window.createContextMenu = function(items, x, y) {
                       try {
+                        // 短按（非长按）直接拦截，杜绝轻点屏幕任意位置误弹出操作菜单
+                        if (__lastTapAt && (Date.now() - __lastTapAt < 650)) return;
                         var el = document.elementFromPoint(x, y);
-                        // 亲属卡卡片不弹出消息长按菜单，防止误触卡死
                         if (el && el.closest && el.closest('.wl-invite')) return;
                         var c = (typeof db !== 'undefined' && db.characters) ? db.characters.find(function(ch) { return ch.id === currentChatId; }) : null;
                         var selWrapper = el && el.closest ? el.closest('.message-wrapper') : null;
@@ -2633,11 +2755,15 @@ jobs:
                     var inputEl = document.getElementById('message-input');
                     var inputBar = inputEl ? (inputEl.closest('.chat-input-container, .chat-input-wrapper, .chat-input-bar, .input-area') || inputEl.parentElement) : null;
                     var panel = document.getElementById('chat-expansion-panel');
+                    var typingTip = document.getElementById('ext-typing-indicator');
 
                     var val = nextH > 0 ? 'translateY(-' + nextH + 'px)' : '';
                     if (inputBar) {
                       inputBar.style.transition = 'transform 0.22s cubic-bezier(0.2, 0.9, 0.3, 1)';
                       inputBar.style.transform = val;
+                    }
+                    if (typingTip) {
+                      typingTip.style.transform = val;
                     }
                     if (panel) {
                       panel.style.transform = val;
