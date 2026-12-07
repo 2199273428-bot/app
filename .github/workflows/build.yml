@@ -282,7 +282,7 @@ jobs:
             * { -webkit-touch-callout: none !important; -webkit-user-select: none !important; user-select: none !important; }
             input, textarea, [contenteditable="true"] { -webkit-user-select: text !important; user-select: text !important; }
             img { pointer-events: none !important; }
-            img.message-avatar, .avlib-item img, #moments-screen img, .moments-cover-img { pointer-events: auto !important; }
+            img.message-avatar, .avlib-item img, #moments-screen img, .moments-cover-img, .wx-card-avatar { pointer-events: auto !important; }
             #chat-screen .chat-header, #chat-room-screen .chat-header, #chat-screen .header, .chat-screen .chat-header { position: relative !important; z-index: 60 !important; }
             #chat-screen.active ~ .bottom-nav, #chat-room-screen.active ~ .bottom-nav, body.in-chat-room .bottom-nav { display: none !important; visibility: hidden !important; opacity: 0 !important; pointer-events: none !important; }
             body.uwu-comm-active:not(.in-chat-room) .bottom-nav { display: flex !important; visibility: visible !important; opacity: 1 !important; z-index: 9000 !important; }
@@ -361,16 +361,29 @@ jobs:
             .ext-peek-right-wrap > * { position: static !important; transform: none !important; }
             .ext-peek-del-entry { border: 0; background: rgba(255,255,255,0.78); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); color: #222; font-size: 12px; font-weight: 600; padding: 4px 9px; border-radius: 12px; cursor: pointer; white-space: nowrap; }
 
-            /* OVO 定位卡片样式 */
-            .ovo-loc-card { width: 226px; border-radius: 14px; overflow: hidden; background: #fff; box-shadow: 0 2px 10px rgba(0,0,0,0.08), 0 0 0 1px rgba(0,0,0,0.05); color: #222; text-align: left; cursor: pointer; }
-            html[data-ui="dark"] .ovo-loc-card { background: #262629; color: #f2f2f5; box-shadow: 0 2px 10px rgba(0,0,0,0.28), 0 0 0 1px rgba(255,255,255,0.06); }
-            .ovo-loc-head { padding: 10px 12px 9px; }
-            .ovo-loc-title { font-size: 14px; font-weight: 600; line-height: 1.35; color: inherit; word-break: break-word; }
-            .ovo-loc-sub { font-size: 11px; color: #8c9398; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-            .ovo-loc-map { position: relative; width: 100%; height: 92px; background: #eef1f5; overflow: hidden; }
-            html[data-ui="dark"] .ovo-loc-map { background: #2e323b; }
-            .ovo-loc-map svg { width: 100%; height: 100%; display: block; }
-            .ovo-loc-pin { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 16px; height: 16px; border-radius: 50%; background: #07c160; border: 2.5px solid #fff; box-shadow: 0 0 0 5px rgba(7,193,96,0.24), 0 2px 6px rgba(0,0,0,0.3); }
+            /* 微信同款定位卡片 */
+            .wx-loc-card { width: 224px; border-radius: 10px; overflow: hidden; background: #ffffff; box-shadow: 0 1px 4px rgba(0,0,0,0.08), 0 0 0 1px rgba(0,0,0,0.05); color: #191919; text-align: left; cursor: pointer; }
+            html[data-ui="dark"] .wx-loc-card { background: #2c2c2e; color: #f2f2f7; box-shadow: 0 2px 8px rgba(0,0,0,0.28), 0 0 0 1px rgba(255,255,255,0.07); }
+            .wx-loc-head { padding: 10px 12px 8px; }
+            .wx-loc-title { font-size: 15px; font-weight: 500; line-height: 1.35; color: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+            .wx-loc-sub { font-size: 11px; color: #8c8c8c; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+            .wx-loc-map { position: relative; width: 100%; height: 96px; background: #f2efe9; overflow: hidden; }
+            html[data-ui="dark"] .wx-loc-map { background: #25282e; }
+            .wx-loc-map svg { width: 100%; height: 100%; display: block; }
+            .wx-loc-pin { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -68%); width: 22px; height: 32px; pointer-events: none; }
+            .wx-loc-wm { position: absolute; right: 6px; bottom: 4px; font-size: 9px; color: #7a828a; background: rgba(255,255,255,0.72); padding: 1px 4px; border-radius: 3px; display: inline-flex; align-items: center; gap: 2px; pointer-events: none; }
+            html[data-ui="dark"] .wx-loc-wm { background: rgba(28,30,36,0.75); color: #9aa2aa; }
+
+            /* 微信同款个人名片卡片 */
+            .wx-card-bubble { width: 218px; border-radius: 10px; overflow: hidden; background: #ffffff; box-shadow: 0 1px 4px rgba(0,0,0,0.08), 0 0 0 1px rgba(0,0,0,0.05); color: #191919; text-align: left; cursor: pointer; }
+            html[data-ui="dark"] .wx-card-bubble { background: #2c2c2e; color: #f2f2f7; box-shadow: 0 2px 8px rgba(0,0,0,0.28), 0 0 0 1px rgba(255,255,255,0.07); }
+            .wx-card-top { display: flex; align-items: center; gap: 10px; padding: 12px 12px 10px; }
+            .wx-card-avatar { width: 42px; height: 42px; border-radius: 6px; object-fit: cover; flex: none; background: #eee; }
+            .wx-card-meta { flex: 1; min-width: 0; }
+            .wx-card-name { font-size: 15px; font-weight: 600; line-height: 1.3; color: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+            .wx-card-bio { font-size: 11px; color: #8c8c8c; margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+            .wx-card-foot { padding: 5px 12px 6px; border-top: 1px solid rgba(0,0,0,0.06); font-size: 11px; color: #8c8c8c; display: flex; align-items: center; justify-content: space-between; }
+            html[data-ui="dark"] .wx-card-foot { border-top-color: rgba(255,255,255,0.08); }
 
             /* 投票 & 问卷卡片 */
             .vote-poll { width: 185px; padding: 11px 11px 9px; border: 0; border-radius: 16px; background: linear-gradient(160deg, color-mix(in srgb, var(--primary-color, #cee4f1) 34%, #fff) 0%, #fff 64%); box-shadow: 0 4px 14px rgba(0,0,0,.07), 0 0 0 1px rgba(0,0,0,.04); color: #2a3032; text-align: left; }
@@ -416,6 +429,7 @@ jobs:
             .ext-cmodal-foot { flex: none; display: flex; gap: 8px; padding: 8px 16px 14px; background: #fbfbfc; }
             .ext-cbtn { flex: 1; height: 38px; border: 0; border-radius: 19px; background: #2a3032; color: #fff; font-size: 13px; font-weight: 600; cursor: pointer; }
             .ext-cbtn.ghost { background: #eceff0; color: #5b6568; }
+            .ext-cbtn.wxgreen { background: #07c160; color: #fff; }
             .ext-cinp { width: 100%; height: 38px; box-sizing: border-box; padding: 0 12px; border: 0; border-radius: 11px; background: #f1f3f4; font-size: 13px; color: #2f383b; }
             .ext-clbl { display: block; font-size: 11px; color: #8a9496; margin: 12px 0 6px; }
             .ext-crow { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
@@ -476,6 +490,8 @@ jobs:
             (function() {
               function safeRun(fn) { try { fn(); } catch (e) { console.warn('[Adapter]', e); } }
               function escHtml(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function(c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+
+              var DEFAULT_AVATAR = 'https://i.postimg.cc/Y96LPskq/o-o-2.jpg';
 
               function getWalletObj() {
                 if (window.UmuWallet && typeof window.UmuWallet._W === 'function') { try { return window.UmuWallet._W(); } catch (e) {} }
@@ -553,7 +569,7 @@ jobs:
                 window.UmuWallet.promptText = wrapped;
               }
 
-              // 2) 实时感知提示词生成器（含位置发送指令）
+              // 2) 实时感知提示词生成器（含微信定位 & 推荐个人名片指令）
               function buildRealtimeAwarenessNote() {
                 if (typeof currentChatType === 'undefined' || currentChatType !== 'private' || typeof db === 'undefined') return '';
                 var chat = (db.characters || []).find(function(c) { return c.id === currentChatId; });
@@ -571,7 +587,8 @@ jobs:
                   '• 门店自提：[' + chN + '为' + myN + '下单了：自提口令: 口令内容|金额数字|商品名称 x1]\n' +
                   '• 发起代付：[' + chN + '向' + myN + '发起了代付请求:金额数字|商品名称 x1]'
                 );
-                notes.push('【发送位置/定位指令】：想分享当前位置或打卡地点时，单独发一条消息：[' + chN + '发送了位置：地点名称|距你约 XX 千米或详细地址] 或 @@LOC|地点名称|距你约 XX 千米@@');
+                notes.push('【发送位置指令】：想分享当前位置或地点给对方时，单独发一条：@@LOC|地点名称|详细地址或距你约 XX 千米@@');
+                notes.push('【分享个人名片指令】：想把认识的朋友、同事或新角色推荐给对方加好友时，单独发一条：@@CARD|对方名字|性格与身份简介|开场招呼语@@');
                 if (typeof window.healthPromptText === 'function') { var ht = window.healthPromptText(chat); if (ht) notes.push(ht); }
                 notes.push('【健康记录指令】：单独发 @@HEALTH|经期开始|YYYY-MM-DD@@ 或 @@HEALTH|经期结束|YYYY-MM-DD@@ 或 @@HEALTH|吃药|药名@@');
                 if (typeof window.calendarPromptText === 'function') { var ct = window.calendarPromptText(chat); if (ct) notes.push(ct); }
@@ -616,55 +633,95 @@ jobs:
                 } catch (e) {}
               }
 
-              // 4) OVO 定位卡片 + 投票 + 问卷卡片构建
+              // 4) 微信同款定位卡片 + 个人名片 + 投票 + 问卷卡片构建
               function buildLocationCardHtml(msg) {
                 var loc = msg.location || {};
-                var name = loc.name || '未知位置';
-                var dist = loc.distance || '';
-                var headText = '位置 ' + escHtml(name) + (dist ? ' ' + escHtml(dist) : '');
-                var subHtml = loc.address ? '<div class="ovo-loc-sub">' + escHtml(loc.address) + '</div>' : '';
+                var rawName = (loc.name || '').trim();
+                var addr = (loc.address || '').trim();
+                var dist = (loc.distance || '').trim();
+                var hasDetail = !!(rawName && rawName !== '[位置]' && (addr || dist));
+                var titleText = hasDetail ? rawName : (rawName || '[位置]');
+                var subLine = addr ? (dist ? (addr + ' · ' + dist) : addr) : dist;
+                var subHtml = subLine ? '<div class="wx-loc-sub">' + escHtml(subLine) + '</div>' : '';
+
                 var isDark = document.documentElement.getAttribute('data-ui') === 'dark';
-                var bgFill = isDark ? '#2b303a' : '#e9edf2';
-                var minorStroke = isDark ? '#3c4352' : '#ffffff';
-                var mainStroke = isDark ? '#7b6c3e' : '#f7d27a';
-                var parkFill = isDark ? '#273832' : '#d8eedf';
+                var bgFill = isDark ? '#25282e' : '#f2efe9';
+                var roadWhite = isDark ? '#363b45' : '#ffffff';
+                var roadGold = isDark ? '#6f623d' : '#fce39c';
+                var blockGreen = isDark ? '#24362f' : '#d9eedc';
+                var textMuted = isDark ? '#8e96a0' : '#7b828a';
+
+                var poiHtml = '';
+                if (hasDetail) {
+                  poiHtml =
+                    '<circle cx="58" cy="24" r="4" fill="#4a90e2"/><text x="65" y="27" font-size="8.5" fill="' + textMuted + '">中心广场</text>' +
+                    '<circle cx="48" cy="64" r="4" fill="#4a90e2"/><text x="14" y="67" font-size="8.5" fill="' + textMuted + '">花园小区</text>' +
+                    '<circle cx="182" cy="58" r="4" fill="#e66a6a"/><text x="145" y="61" font-size="8.5" fill="#c95a5a">第二医院</text>' +
+                    '<text x="108" y="88" font-size="8" fill="' + textMuted + '">金带街</text>';
+                }
+
                 var mapSvg = '<svg viewBox="0 0 240 100" preserveAspectRatio="xMidYMid slice">' +
                   '<rect width="240" height="100" fill="' + bgFill + '"/>' +
-                  '<polygon points="15,10 75,10 62,48 8,42" fill="' + parkFill + '"/>' +
-                  '<polygon points="165,55 232,48 236,92 158,94" fill="' + parkFill + '"/>' +
-                  '<path d="M-10,24 L250,18 M40,-5 L55,105 M145,-5 L130,105 M-10,78 L250,84 M185,-5 L205,105" stroke="' + minorStroke + '" stroke-width="5" fill="none"/>' +
-                  '<path d="M-10,56 Q85,44 132,52 T250,40" stroke="' + mainStroke + '" stroke-width="7" fill="none"/>' +
-                  '<path d="M98,-5 Q104,50 92,105" stroke="' + mainStroke + '" stroke-width="6" fill="none"/>' +
+                  (hasDetail ? (
+                    '<polygon points="10,8 78,8 65,44 6,38" fill="' + blockGreen + '"/>' +
+                    '<polygon points="168,52 235,45 238,95 160,96" fill="' + blockGreen + '"/>' +
+                    '<path d="M-10,22 L250,16 M42,-5 L56,105 M148,-5 L134,105 M-10,76 L250,82" stroke="' + roadWhite + '" stroke-width="5" fill="none"/>' +
+                    '<path d="M-10,54 Q88,42 135,50 T250,38" stroke="' + roadGold + '" stroke-width="7" fill="none"/>' +
+                    '<path d="M102,-5 Q108,50 96,105" stroke="' + roadGold + '" stroke-width="6" fill="none"/>' +
+                    poiHtml
+                  ) : '') +
                   '</svg>';
-                return '<div class="ovo-loc-card" data-loc-card="1">' +
-                  '<div class="ovo-loc-head"><div class="ovo-loc-title">' + headText + '</div>' + subHtml + '</div>' +
-                  '<div class="ovo-loc-map">' + mapSvg + '<span class="ovo-loc-pin"></span></div>' +
+
+                var pinSvg = '<svg class="wx-loc-pin" viewBox="0 0 24 34">' +
+                  '<circle cx="12" cy="11" r="8.5" fill="#07c160"/>' +
+                  '<circle cx="12" cy="11" r="3.2" fill="#ffffff"/>' +
+                  '<rect x="10.7" y="19" width="2.6" height="12" rx="1.3" fill="#07c160"/>' +
+                  '</svg>';
+
+                return '<div class="wx-loc-card" data-loc-card="1">' +
+                  '<div class="wx-loc-head"><div class="wx-loc-title">' + escHtml(titleText) + '</div>' + subHtml + '</div>' +
+                  '<div class="wx-loc-map">' + mapSvg + pinSvg +
+                  '<span class="wx-loc-wm"><svg viewBox="0 0 12 12" width="10" height="10"><path d="M2 9 L6 2 L10 9 L6 7 Z" fill="#2b85e4"/></svg>腾讯地图</span>' +
+                  '</div></div>';
+              }
+
+              function buildContactCardHtml(msg) {
+                var c = msg.contactCard || {};
+                var name = c.name || '未命名好友';
+                var bio = c.bio || c.persona || '点击查看名片并添加好友';
+                var avatar = c.avatar || DEFAULT_AVATAR;
+                return '<div class="wx-card-bubble" data-contact-card="1">' +
+                  '<div class="wx-card-top">' +
+                  '<img class="wx-card-avatar" src="' + escHtml(avatar) + '" alt="">' +
+                  '<div class="wx-card-meta">' +
+                  '<div class="wx-card-name">' + escHtml(name) + '</div>' +
+                  '<div class="wx-card-bio">' + escHtml(bio) + '</div>' +
+                  '</div></div>' +
+                  '<div class="wx-card-foot"><span>个人名片</span><span>点击查看 ›</span></div>' +
                   '</div>';
               }
 
               function openSendLocationModal() {
                 if (typeof currentChatType === 'undefined' || currentChatType !== 'private') return showToast && showToast('发送定位目前只支持私聊');
                 if (typeof showPanel === 'function') showPanel('none');
-                var html = '<div class="ext-cmodal-head"><div><h3>发送定位</h3><div class="ext-cmodal-sub">分享当前位置或自定义地点给对方</div></div><button type="button" class="ext-cmodal-close" id="loc-close">×</button></div>' +
+                var html = '<div class="ext-cmodal-head"><div><h3>发送位置</h3><div class="ext-cmodal-sub">模仿微信发送当前位置卡片</div></div><button type="button" class="ext-cmodal-close" id="loc-close">×</button></div>' +
                   '<div class="ext-cmodal-body">' +
-                  '<span class="ext-clbl" style="margin-top:0;">地点名称</span><input type="text" id="loc-name" class="ext-cinp" placeholder="例如：北京 · 三里屯太古里">' +
-                  '<span class="ext-clbl">详细地址（选填）</span><input type="text" id="loc-addr" class="ext-cinp" placeholder="例如：朝阳区工体北路8号">' +
-                  '<span class="ext-clbl">距离显示（留空自动生成）</span><input type="text" id="loc-dist" class="ext-cinp" placeholder="例如：距你约 1.2 千米">' +
-                  '</div><div class="ext-cmodal-foot"><button type="button" id="loc-send" class="ext-cbtn">发送位置</button></div>';
+                  '<span class="ext-clbl" style="margin-top:0;">地点名称（留空则发送 [位置]）</span><input type="text" id="loc-name" class="ext-cinp" placeholder="例如：施华·新地带美发SALON">' +
+                  '<span class="ext-clbl">详细地址（选填）</span><input type="text" id="loc-addr" class="ext-cinp" placeholder="例如：四川省成都市崇州市龙门中街48号">' +
+                  '<span class="ext-clbl">距离备注（选填）</span><input type="text" id="loc-dist" class="ext-cinp" placeholder="例如：距你约 1.2 千米">' +
+                  '</div><div class="ext-cmodal-foot"><button type="button" id="loc-send" class="ext-cbtn wxgreen">发送位置</button></div>';
                 showCenterModal(html, function(ov, close) {
                   ov.querySelector('#loc-close').addEventListener('click', close);
                   ov.querySelector('#loc-send').addEventListener('click', async function() {
-                    var name = ov.querySelector('#loc-name').value.trim();
-                    if (!name) return showToast && showToast('请填写地点名称');
+                    var name = ov.querySelector('#loc-name').value.trim() || '[位置]';
                     var addr = ov.querySelector('#loc-addr').value.trim();
                     var dist = ov.querySelector('#loc-dist').value.trim();
-                    if (!dist) {
-                      var km = (Math.random() < 0.35) ? (Math.random() * 9 + 0.3).toFixed(1) : String(Math.floor(Math.random() * 1800) + 12);
-                      dist = '距你约 ' + km + ' 千米';
-                    }
                     var chat = db.characters.find(function(c) { return c.id === currentChatId; }); if (!chat) return;
                     var loc = { name: name, address: addr, distance: dist };
-                    var content = '[' + (chat.myName || '我') + '发送了位置：' + name + '|' + dist + (addr ? '|' + addr : '') + ']';
+                    var parts = [name];
+                    if (addr) parts.push(addr);
+                    if (dist) parts.push(dist);
+                    var content = '[' + (chat.myName || '我') + '发送了位置：' + parts.join('|') + ']';
                     var msg = { id: 'msg_' + Date.now(), role: 'user', content: content, parts: [{ type: 'text', text: content }], timestamp: Date.now(), location: loc };
                     chat.history.push(msg);
                     if (typeof addMessageBubble === 'function') addMessageBubble(msg, currentChatId, currentChatType);
@@ -673,6 +730,133 @@ jobs:
                     if (typeof renderChatList === 'function') renderChatList();
                     close();
                   });
+                });
+              }
+
+              function openShareContactModal() {
+                if (typeof currentChatType === 'undefined' || currentChatType !== 'private' || typeof db === 'undefined') return showToast && showToast('名片目前只支持私聊');
+                if (typeof showPanel === 'function') showPanel('none');
+                var curChat = (db.characters || []).find(function(c) { return c.id === currentChatId; });
+                if (!curChat) return;
+                var friends = (db.characters || []).filter(function(c) { return c && c.id !== currentChatId; });
+
+                var listHtml = friends.length ? friends.map(function(f) {
+                  var fName = f.remarkName || f.realName || f.name || '未命名';
+                  var fBio = String(f.persona || '').replace(/\s+/g, ' ').slice(0, 26) || '点击分享该好友名片';
+                  return '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;background:#fff;padding:9px 11px;border-radius:12px;margin-bottom:8px;box-shadow:0 0 0 1px rgba(0,0,0,0.05);">' +
+                    '<img src="' + escHtml(f.avatar || DEFAULT_AVATAR) + '" style="width:38px;height:38px;border-radius:6px;object-fit:cover;flex:none;">' +
+                    '<div style="flex:1;min-width:0;"><div style="font-size:13px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + escHtml(fName) + '</div>' +
+                    '<div style="font-size:11px;color:#8a9496;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + escHtml(fBio) + '</div></div>' +
+                    '<button type="button" data-share-cid="' + escHtml(f.id) + '" style="border:0;background:#07c160;color:#fff;border-radius:10px;padding:5px 11px;font-size:12px;font-weight:600;cursor:pointer;flex:none;">推荐</button>' +
+                    '</div>';
+                }).join('') : '<div class="ext-cempty" style="padding:12px 0;">通讯录里暂时没有其他好友，可在下方自定义名片推荐</div>';
+
+                var html = '<div class="ext-cmodal-head"><div><h3>推荐个人名片</h3><div class="ext-cmodal-sub">对方收到后可点击名片添加为好友</div></div><button type="button" class="ext-cmodal-close" id="sc-close">×</button></div>' +
+                  '<div class="ext-cmodal-body">' +
+                  '<span class="ext-clbl" style="margin-top:0;">从通讯录选择好友</span>' + listHtml +
+                  '<span class="ext-clbl">或推荐新朋友名片</span>' +
+                  '<input type="text" id="sc-new-name" class="ext-cinp" placeholder="新朋友名字" style="margin-bottom:8px;">' +
+                  '<input type="text" id="sc-new-bio" class="ext-cinp" placeholder="人设/身份简介（如：摄影师、大学学长）" style="margin-bottom:8px;">' +
+                  '<input type="text" id="sc-new-avatar" class="ext-cinp" placeholder="头像链接 https://...（选填）">' +
+                  '</div><div class="ext-cmodal-foot"><button type="button" id="sc-send-custom" class="ext-cbtn wxgreen">发送自定义名片</button></div>';
+
+                async function sendCardMsg(cardObj) {
+                  var content = '[' + (curChat.myName || '我') + '分享了个人名片：' + cardObj.name + '|' + (cardObj.bio || '') + ']';
+                  var msg = { id: 'msg_' + Date.now(), role: 'user', content: content, parts: [{ type: 'text', text: content }], timestamp: Date.now(), contactCard: cardObj };
+                  curChat.history.push(msg);
+                  if (typeof addMessageBubble === 'function') addMessageBubble(msg, currentChatId, currentChatType);
+                  scheduleUpgradeBubbles();
+                  if (typeof saveData === 'function') await saveData();
+                  if (typeof renderChatList === 'function') renderChatList();
+                }
+
+                showCenterModal(html, function(ov, close) {
+                  ov.querySelector('#sc-close').addEventListener('click', close);
+                  ov.querySelectorAll('[data-share-cid]').forEach(function(btn) {
+                    btn.addEventListener('click', async function() {
+                      var target = (db.characters || []).find(function(x) { return x.id === btn.dataset.shareCid; });
+                      if (!target) return;
+                      var tName = target.realName || target.remarkName || target.name || '好友';
+                      var tBio = String(target.persona || '').replace(/\s+/g, ' ').slice(0, 60);
+                      await sendCardMsg({ charId: target.id, name: tName, avatar: target.avatar || DEFAULT_AVATAR, bio: tBio, persona: target.persona || tBio });
+                      close();
+                    });
+                  });
+                  ov.querySelector('#sc-send-custom').addEventListener('click', async function() {
+                    var n = ov.querySelector('#sc-new-name').value.trim();
+                    if (!n) return showToast && showToast('请填写新朋友名字');
+                    var b = ov.querySelector('#sc-new-bio').value.trim() || '新认识的朋友';
+                    var av = ov.querySelector('#sc-new-avatar').value.trim() || DEFAULT_AVATAR;
+                    await sendCardMsg({ charId: '', name: n, avatar: av, bio: b, persona: b, greeting: '你好，我是' + n + '，很高兴认识你。' });
+                    close();
+                  });
+                });
+              }
+
+              function openContactCardDetailModal(card) {
+                if (!card || typeof db === 'undefined') return;
+                if (!Array.isArray(db.characters)) db.characters = [];
+                var existing = db.characters.find(function(c) {
+                  return (card.charId && c.id === card.charId) || (c.realName === card.name || c.name === card.name);
+                });
+                var curChat = db.characters.find(function(c) { return c.id === currentChatId; });
+
+                var html = '<div class="ext-cmodal-head"><div><h3>个人名片</h3><div class="ext-cmodal-sub">' + (existing ? '已在你的通讯录中' : '来自聊天推荐的新联系人') + '</div></div><button type="button" class="ext-cmodal-close" id="ccd-close">×</button></div>' +
+                  '<div class="ext-cmodal-body">' +
+                  '<div style="display:flex;align-items:center;gap:12px;background:#fff;padding:12px;border-radius:14px;box-shadow:0 0 0 1px rgba(0,0,0,0.05);">' +
+                  '<img src="' + escHtml(existing ? (existing.avatar || card.avatar || DEFAULT_AVATAR) : (card.avatar || DEFAULT_AVATAR)) + '" style="width:52px;height:52px;border-radius:8px;object-fit:cover;flex:none;">' +
+                  '<div style="flex:1;min-width:0;"><div style="font-size:16px;font-weight:700;">' + escHtml(card.name || '未命名') + '</div>' +
+                  '<div style="font-size:12px;color:#7a8286;margin-top:4px;line-height:1.4;">' + escHtml(card.bio || card.persona || '暂无简介') + '</div></div>' +
+                  '</div></div>' +
+                  '<div class="ext-cmodal-foot">' +
+                  (existing
+                    ? '<button type="button" id="ccd-chat" class="ext-cbtn wxgreen">发消息</button>'
+                    : '<button type="button" id="ccd-add" class="ext-cbtn wxgreen">添加到通讯录</button>') +
+                  '</div>';
+
+                showCenterModal(html, function(ov, close) {
+                  ov.querySelector('#ccd-close').addEventListener('click', close);
+                  var chatBtn = ov.querySelector('#ccd-chat');
+                  if (chatBtn && existing) {
+                    chatBtn.addEventListener('click', function() {
+                      close();
+                      if (typeof openChat === 'function') openChat(existing.id, 'private');
+                      else if (typeof switchScreen === 'function') { window.currentChatId = existing.id; window.currentChatType = 'private'; switchScreen('chat-room-screen'); if (typeof renderMessages === 'function') renderMessages(false, true); }
+                    });
+                  }
+                  var addBtn = ov.querySelector('#ccd-add');
+                  if (addBtn) {
+                    addBtn.addEventListener('click', async function() {
+                      var now = Date.now();
+                      var newId = 'char_' + now + '_' + Math.random().toString(36).slice(2, 5);
+                      var myN = (curChat && curChat.myName) ? curChat.myName : '我';
+                      var myAv = (curChat && curChat.myAvatar) ? curChat.myAvatar : '';
+                      var greetText = card.greeting || ('你好呀，我是' + card.name + '，通过名片加上你了～');
+                      var newChar = {
+                        id: newId,
+                        realName: card.name,
+                        remarkName: card.name,
+                        name: card.name,
+                        avatar: card.avatar || DEFAULT_AVATAR,
+                        myName: myN,
+                        myAvatar: myAv,
+                        persona: card.persona || card.bio || ('名字叫' + card.name + '的新朋友。'),
+                        maxMemory: (curChat && curChat.maxMemory) ? curChat.maxMemory : 50,
+                        worldBookIds: [],
+                        history: [
+                          { id: 'msg_sys_' + now, role: 'system', content: '[system-display:你通过名片添加了 ' + card.name + ' 为好友]', parts: [], timestamp: now, isContextDisabled: true },
+                          { id: 'msg_hi_' + (now + 1), role: 'assistant', content: '[' + card.name + '的消息：' + greetText + ']', parts: [{ type: 'text', text: '[' + card.name + '的消息：' + greetText + ']' }], timestamp: now + 1 }
+                        ]
+                      };
+                      db.characters.push(newChar);
+                      card.charId = newId;
+                      if (typeof saveData === 'function') await saveData();
+                      if (typeof renderChatList === 'function') try { renderChatList(); } catch (e) {}
+                      if (typeof renderContacts === 'function') try { renderContacts(); } catch (e) {}
+                      if (typeof showToast === 'function') showToast('已添加 ' + card.name + ' 为好友');
+                      close();
+                    });
+                  }
                 });
               }
 
@@ -697,7 +881,7 @@ jobs:
                 return '<div class="qn-card"><span class="qn-quote">”</span><div class="qn-top"><span class="qn-tag">问卷</span><span class="qn-modepill">' + (qn.mode === 'one' ? '单向' : '双向') + '</span></div><div class="qn-title">' + escHtml(qn.title) + '</div><div class="qn-meta"><span>' + qn.questions.length + ' 道题</span></div><div class="qn-action-row">' + actionHtml + '</div></div>';
               }
 
-              // 5) AI 指令解析（含定位消息解析）
+              // 5) AI 指令解析（含定位与个人名片解析）
               function applyAiFamilyCardControl(actionType, chat, charName, notices) {
                 var w = getWalletObj();
                 if (!w || !Array.isArray(w.cards)) return false;
@@ -715,21 +899,34 @@ jobs:
               }
 
               function transformSingleMessage(msg, chat) {
-                if (!msg || !chat || typeof msg.content !== 'string' || msg.role !== 'assistant' || msg.__actConvertedV8) return false;
+                if (!msg || !chat || typeof msg.content !== 'string' || msg.role !== 'assistant' || msg.__actConvertedV9) return false;
                 var raw = msg.content.trim(), inner = raw.replace(/^\[[^\[\]：:]+?的消息[：:]\s*([\s\S]+?)\]$/, '$1').trim();
                 var charName = chat.remarkName || chat.realName || chat.name || 'TA';
-                if (raw === '[unknown的消息：]' || inner === ']') { msg.__actConvertedV8 = true; msg.role = 'system'; msg.content = '[system: ignored_fragment]'; msg.parts = []; return true; }
+                if (raw === '[unknown的消息：]' || inner === ']') { msg.__actConvertedV9 = true; msg.role = 'system'; msg.content = '[system: ignored_fragment]'; msg.parts = []; return true; }
                 var shopOrderInWrap = inner.match(/^(\[[^\[\]]+?为[^\[\]]+?下单了[：:][^\[\]]+\]|\[[^\[\]]+?向[^\[\]]+?发起了代付请求[：:][^\[\]]+\])$/);
-                if (shopOrderInWrap && raw !== shopOrderInWrap[1]) { msg.__actConvertedV8 = true; msg.content = shopOrderInWrap[1]; if (msg.parts) msg.parts = [{ type: 'text', text: msg.content }]; return true; }
+                if (shopOrderInWrap && raw !== shopOrderInWrap[1]) { msg.__actConvertedV9 = true; msg.content = shopOrderInWrap[1]; if (msg.parts) msg.parts = [{ type: 'text', text: msg.content }]; return true; }
 
-                // 识别 AI 发送位置：[角色发送了位置：地点|距离|地址]
+                // 识别 AI 发送位置：[角色发送了位置：地点|地址|距离]
                 var locBracketMatch = inner.match(/^\[?[^\[\]：:]{1,40}?(?:发送了位置|分享了位置|发送了定位)[：:]\s*([^\[\]]+?)\]?$/);
                 if (locBracketMatch) {
                   var lp = locBracketMatch[1].split(/[|｜]/).map(function(s) { return s.trim(); }).filter(Boolean);
                   if (lp.length >= 1) {
-                    msg.__actConvertedV8 = true;
-                    msg.location = { name: lp[0], distance: lp[1] || '', address: lp[2] || '' };
+                    msg.__actConvertedV9 = true;
+                    msg.location = { name: lp[0], address: lp[1] || '', distance: lp[2] || '' };
                     msg.content = '[' + charName + '发送了位置：' + lp.join('|') + ']';
+                    if (msg.parts) msg.parts = [{ type: 'text', text: msg.content }];
+                    return true;
+                  }
+                }
+
+                // 识别 AI 分享名片：[角色分享了个人名片：名字|简介]
+                var cardBracketMatch = inner.match(/^\[?[^\[\]：:]{1,40}?(?:分享了个人名片|分享了名片|推荐了名片)[：:]\s*([^\[\]]+?)\]?$/);
+                if (cardBracketMatch) {
+                  var cp = cardBracketMatch[1].split(/[|｜]/).map(function(s) { return s.trim(); }).filter(Boolean);
+                  if (cp.length >= 1) {
+                    msg.__actConvertedV9 = true;
+                    msg.contactCard = { charId: '', name: cp[0], avatar: DEFAULT_AVATAR, bio: cp[1] || '推荐好友', persona: cp[1] || '', greeting: cp[2] || '' };
+                    msg.content = '[' + charName + '分享了个人名片：' + cp.join('|') + ']';
                     if (msg.parts) msg.parts = [{ type: 'text', text: msg.content }];
                     return true;
                   }
@@ -747,7 +944,10 @@ jobs:
                   var type = String(cmd || '').toUpperCase(), p = String(paramStr || '').trim();
                   if ((type === 'LOC' || type === 'LOCATION') && p) {
                     var lp2 = p.split(/[|｜]/).map(function(s) { return s.trim(); }).filter(Boolean);
-                    if (lp2.length >= 1) cards.push({ location: { name: lp2[0], distance: lp2[1] || '', address: lp2[2] || '' }, _customContent: '[' + charName + '发送了位置：' + lp2.join('|') + ']' });
+                    if (lp2.length >= 1) cards.push({ location: { name: lp2[0], address: lp2[1] || '', distance: lp2[2] || '' }, _customContent: '[' + charName + '发送了位置：' + lp2.join('|') + ']' });
+                  } else if ((type === 'CARD' || type === 'CONTACT') && p) {
+                    var cp2 = p.split(/[|｜]/).map(function(s) { return s.trim(); }).filter(Boolean);
+                    if (cp2.length >= 1) cards.push({ contactCard: { charId: '', name: cp2[0], avatar: DEFAULT_AVATAR, bio: cp2[1] || '推荐好友', persona: cp2[1] || '', greeting: cp2[2] || '' }, _customContent: '[' + charName + '分享了个人名片：' + cp2.join('|') + ']' });
                   } else if (type === 'CAL' && p) {
                     var parts = p.split('|'), evDate = (parts[0] || '').trim(), evTitle = (parts.slice(1).join('|') || '').trim();
                     if (evDate && evTitle) { if (!Array.isArray(chat.calendarEvents)) chat.calendarEvents = []; chat.calendarEvents.push({ id: 'cal_' + Date.now() + Math.random().toString(36).slice(2, 5), date: evDate, title: evTitle, note: '', color: '#7aa7e6', yearly: false, by: 'char' }); notices.push(charName + '添加了日程：' + evDate + ' ' + evTitle); }
@@ -757,7 +957,7 @@ jobs:
                     if (/^(暂停|冻结|PAUSE|FREEZE)/i.test(p)) applyAiFamilyCardControl('pause', chat, charName, notices);
                     else if (/^(恢复|解冻|RESUME|UNFREEZE)/i.test(p)) applyAiFamilyCardControl('resume', chat, charName, notices);
                     else if (/^(解除|取消|解绑|收回|删除|REMOVE|CANCEL|UNBIND|DEL)/i.test(p)) applyAiFamilyCardControl('remove', chat, charName, notices);
-                    else if (p) { var fcParts = p.split('|'); msg.__actConvertedV8 = true; fcInvited = true; msg.content = '[亲属卡邀请：' + (parseFloat(fcParts[0]) || 1000) + '元；留言：' + (fcParts[1] || '').trim() + ']'; if (msg.parts) msg.parts = [{ type: 'text', text: msg.content }]; return ''; }
+                    else if (p) { var fcParts = p.split('|'); msg.__actConvertedV9 = true; fcInvited = true; msg.content = '[亲属卡邀请：' + (parseFloat(fcParts[0]) || 1000) + '元；留言：' + (fcParts[1] || '').trim() + ']'; if (msg.parts) msg.parts = [{ type: 'text', text: msg.content }]; return ''; }
                   } else if (type === 'VOTE_NEW' && p) {
                     var vP = p.split('|').map(function(s) { return s.trim(); }).filter(Boolean);
                     if (vP.length >= 3) cards.push({ vote: { title: vP[0], creator: 'char', options: vP.slice(1).map(function(t, i) { return { id: 'opt_' + Date.now() + '_' + i, text: t, voters: [] }; }) } });
@@ -782,7 +982,7 @@ jobs:
 
                 if (fcInvited) return true;
                 if (!hasAction) return false;
-                msg.__actConvertedV8 = true;
+                msg.__actConvertedV9 = true;
 
                 function insertNotices(bm, list) {
                   var idx = chat.history.indexOf(bm); if (idx < 0 || !list.length) return;
@@ -794,7 +994,7 @@ jobs:
                   Array.prototype.splice.apply(chat.history, [idx + 1, 0].concat(list.map(function(c, i) {
                     var cText = c._customContent || ('[' + (chat.realName || charName) + '的消息：互动卡片]');
                     var copy = Object.assign({}, c); delete copy._customContent;
-                    return Object.assign({ id: 'msg_card_' + Date.now() + '_' + i + '_' + Math.random().toString(36).slice(2, 5), role: 'assistant', content: cText, parts: [{ type: 'text', text: cText }], timestamp: (am.timestamp || Date.now()) + i + 1, __actConvertedV8: true }, copy);
+                    return Object.assign({ id: 'msg_card_' + Date.now() + '_' + i + '_' + Math.random().toString(36).slice(2, 5), role: 'assistant', content: cText, parts: [{ type: 'text', text: cText }], timestamp: (am.timestamp || Date.now()) + i + 1, __actConvertedV9: true }, copy);
                   })));
                 }
 
@@ -816,9 +1016,12 @@ jobs:
               function scheduleUpgradeBubbles() { if (__upgradeTimer) clearTimeout(__upgradeTimer); __upgradeTimer = setTimeout(upgradeVoteAndQnBubbles, 60); }
               function renderSpecialCardIntoBubble(bubble, msg, chat) {
                 if (!bubble || !msg) return;
-                if (msg.location && !bubble.querySelector('.ovo-loc-card')) {
+                if (msg.location && !bubble.querySelector('.wx-loc-card')) {
                   bubble.style.background = 'transparent'; bubble.style.padding = '0'; bubble.style.boxShadow = 'none';
                   bubble.innerHTML = buildLocationCardHtml(msg);
+                } else if (msg.contactCard && !bubble.querySelector('.wx-card-bubble')) {
+                  bubble.style.background = 'transparent'; bubble.style.padding = '0'; bubble.style.boxShadow = 'none';
+                  bubble.innerHTML = buildContactCardHtml(msg);
                 } else if (msg.vote && chat && !bubble.querySelector('.vote-poll')) {
                   bubble.style.background = 'transparent'; bubble.style.padding = '0'; bubble.style.boxShadow = 'none';
                   bubble.innerHTML = buildVoteCardHtml(msg, chat);
@@ -1126,11 +1329,10 @@ jobs:
                 var wlScr = document.getElementById('wallet-screen');
                 if (!wlScr) return;
 
-                // 判断当前打开的是「我的钱包」还是「偷看手机里的 Ta 的钱包」
                 var peekScr = document.getElementById('peek-screen');
                 var chat = (typeof db !== 'undefined' && Array.isArray(db.characters) && typeof currentChatId !== 'undefined') ? db.characters.find(function(c) { return c.id === currentChatId; }) : null;
                 var charWl = getCharWalletTarget(chat);
-                var isPeekWallet = !!(charWl && ((peekScr && (peekScr.classList.contains('active') || wlScr.dataset.isPeekWallet === '1')) || (wlScr.textContent || '').indexOf('零钱') >= 0 && (wlScr.textContent || '').indexOf('开通亲属卡') < 0));
+                var isPeekWallet = !!(charWl && ((peekScr && (peekScr.classList.contains('active') || wlScr.dataset.isPeekWallet === '1')) || ((wlScr.textContent || '').indexOf('零钱') >= 0 && (wlScr.textContent || '').indexOf('开通亲属卡') < 0)));
                 if (peekScr && peekScr.classList.contains('active')) wlScr.dataset.isPeekWallet = '1';
 
                 function getActiveLedgerArrays() {
@@ -1245,7 +1447,6 @@ jobs:
                   transfer: '中转站', unlock: '微博小号'
                 };
 
-                // 收集每个模块下的所有可删除数组（支持钱包同时包含 bills/transactions/cards 等多个数组）
                 function getModuleArrays(modKey, modObj) {
                   var res = [];
                   if (!modObj) return res;
@@ -1308,7 +1509,6 @@ jobs:
                     var k = entry.key, obj = entry.obj;
                     var arrList = getModuleArrays(k, obj);
                     var totalCount = arrList.reduce(function(sum, x) { return sum + x.arr.length; }, 0);
-                    // 如果钱包只剩零钱数字没有数组，也允许清空
                     var hasScalarWallet = (k === 'wallet' && totalCount === 0 && obj && typeof obj === 'object' && Object.keys(obj).length > 0);
                     if (totalCount === 0 && !hasScalarWallet) return '';
                     var title = labelMap[k] || k;
@@ -1438,7 +1638,7 @@ jobs:
                 if (spacer) spacer.replaceWith(btn); else topBar.appendChild(btn);
               }
 
-              // 9) 消息区域卡片点击交互（位置卡片详情 + 投票 + 问卷）
+              // 9) 消息区域卡片点击交互（位置卡片详情 + 个人名片加好友 + 投票 + 问卷）
               function initCardInteractions() {
                 var area = document.getElementById('message-area');
                 if (!area || area.dataset.trueCardBound) return;
@@ -1450,14 +1650,19 @@ jobs:
                   var wrapper = e.target.closest && e.target.closest('.message-wrapper'); if (!wrapper) return;
                   var msg = chat.history.find(function(m) { return m.id === wrapper.dataset.id; }); if (!msg) return;
 
-                  if (msg.location && e.target.closest('.ovo-loc-card')) {
+                  if (msg.location && e.target.closest('.wx-loc-card')) {
                     var loc = msg.location;
                     showCenterModal(
-                      '<div class="ext-cmodal-head"><div><h3>位置详情</h3><div class="ext-cmodal-sub">' + escHtml(loc.distance || '共享位置') + '</div></div><button type="button" class="ext-cmodal-close" id="ld-close">×</button></div>' +
-                      '<div class="ext-cmodal-body"><div style="font-size:15px;font-weight:700;margin-bottom:6px;">' + escHtml(loc.name || '') + '</div>' +
-                      (loc.address ? '<div style="font-size:13px;color:#666;">' + escHtml(loc.address) + '</div>' : '') + '</div>',
+                      '<div class="ext-cmodal-head"><div><h3>位置信息</h3><div class="ext-cmodal-sub">' + escHtml(loc.distance || '腾讯地图') + '</div></div><button type="button" class="ext-cmodal-close" id="ld-close">×</button></div>' +
+                      '<div class="ext-cmodal-body"><div style="font-size:15px;font-weight:700;margin-bottom:6px;">' + escHtml(loc.name || '[位置]') + '</div>' +
+                      (loc.address ? '<div style="font-size:13px;color:#666;">' + escHtml(loc.address) + '</div>' : '<div style="font-size:12px;color:#999;">对方分享了当前所在位置</div>') + '</div>',
                       function(ov, close) { ov.querySelector('#ld-close').addEventListener('click', close); }
                     );
+                    return;
+                  }
+
+                  if (msg.contactCard && e.target.closest('.wx-card-bubble')) {
+                    openContactCardDetailModal(msg.contactCard);
                     return;
                   }
 
@@ -1510,7 +1715,7 @@ jobs:
                 });
               }
 
-              // 10) 展开面板补齐（发送定位 + 健康 + 投票 + 问卷）
+              // 10) 展开面板补齐（发送定位 + 名片 + 健康 + 投票 + 问卷）
               function initExtraPanelBtns() {
                 initCardInteractions();
                 if (typeof window.setupCalendarFeature === 'function') try { window.setupCalendarFeature(); } catch (e) {}
@@ -1531,13 +1736,23 @@ jobs:
                   locBtn.addEventListener('click', function(e) { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); openSendLocationModal(); }, true);
                 }
 
+                var cardBtn = Array.from(grid.querySelectorAll('.expansion-item')).find(function(el) { return (el.textContent || '').trim() === '名片'; });
+                if (!cardBtn) {
+                  cardBtn = document.createElement('div'); cardBtn.className = 'expansion-item'; cardBtn.id = 'share-contact-btn';
+                  cardBtn.innerHTML = '<div class="expansion-item-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm-11 4c1.38 0 2.5 1.12 2.5 2.5S10.38 13 9 13s-2.5-1.12-2.5-2.5S7.62 8 9 8zm5 8H4v-.75c0-1.66 3.33-2.5 5-2.5s5 .84 5 2.5V16zm6-3h-5v-1.5h5V13zm0-3h-5V8.5h5V10z"/></svg></div><span class="expansion-item-name">名片</span>';
+                }
+                if (!cardBtn.dataset.boundTrueCard) {
+                  cardBtn.dataset.boundTrueCard = '1';
+                  cardBtn.addEventListener('click', function(e) { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); openShareContactModal(); }, true);
+                }
+
                 var voteBtn = Array.from(grid.querySelectorAll('.expansion-item')).find(function(el) { return (el.textContent || '').trim() === '投票'; });
                 if (!voteBtn) { voteBtn = document.createElement('div'); voteBtn.className = 'expansion-item'; voteBtn.id = 'vote-btn'; voteBtn.innerHTML = '<div class="expansion-item-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M5 22q-.825 0-1.412-.587T3 20v-4.55l2.75-3.125l1.425 1.425l-2 2.25h13.65l-1.95-2.2l1.425-1.425L21 15.45V20q0 .825-.587 1.413T19 22zm5.6-7.6l-3.475-3.525Q6.55 10.3 6.55 9.45t.575-1.425l4.9-4.9q.575-.575 1.425-.575t1.425.575L18.4 6.6q.575.575.588 1.412t-.563 1.413l-5 5q-.575.575-1.412.563T10.6 14.4"/></svg></div><span class="expansion-item-name">投票</span>'; }
                 if (!voteBtn.dataset.boundTrueVote) { voteBtn.dataset.boundTrueVote = '1'; voteBtn.addEventListener('click', function(e) { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); openTrueVoteModal(); }, true); }
                 var qnBtn = Array.from(grid.querySelectorAll('.expansion-item')).find(function(el) { return (el.textContent || '').trim() === '问卷'; });
                 if (!qnBtn) { qnBtn = document.createElement('div'); qnBtn.className = 'expansion-item'; qnBtn.id = 'qn-btn'; qnBtn.innerHTML = '<div class="expansion-item-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M5 21q-.825 0-1.412-.587T3 19V5q0-.825.588-1.412T5 3h6.525q.5 0 .75.313t.25.687t-.262.688T11.5 5H5v14h14v-6.525q0-.5.313-.75t.687-.25t.688.25t.312.75V19q0 .825-.587 1.413T19 21zm4-7v-2.425q0-.4.15-.763t.425-.637l8.6-8.6q.3-.3.675-.45t.75-.15q.4 0 .763.15t.662.45L22.425 3q.275.3.425.663T23 4.4t-.137.738t-.438.662l-8.6 8.6q-.275.275-.637.438t-.763.162H10q-.425 0-.712-.288T9 14"/></svg></div><span class="expansion-item-name">问卷</span>'; }
                 if (!qnBtn.dataset.boundTrueQn) { qnBtn.dataset.boundTrueQn = '1'; qnBtn.addEventListener('click', function(e) { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); openTrueQnModal(); }, true); }
-                grid.appendChild(locBtn); grid.appendChild(voteBtn); grid.appendChild(qnBtn);
+                grid.appendChild(locBtn); grid.appendChild(cardBtn); grid.appendChild(voteBtn); grid.appendChild(qnBtn);
               }
 
               // 11) 底栏防串台同步
