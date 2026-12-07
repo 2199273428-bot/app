@@ -293,7 +293,7 @@ jobs:
             #ohni-standalone-screen.active { display: flex !important; }
             html[data-ui="dark"] #ohni-standalone-screen { background: #141516 !important; }
 
-            /* 动态页面完整样式（高优先级防止样式丢失） */
+            /* 动态页面完整样式 */
             #moments-screen { background-color: #ffffff; flex-direction: column; height: 100%; overflow: hidden; }
             #moments-screen.active { display: flex !important; }
             #moments-screen .moments-header { position: absolute !important; top: 0 !important; left: 0 !important; right: 0 !important; height: calc(60px + env(safe-area-inset-top)) !important; display: flex !important; align-items: center !important; justify-content: space-between !important; padding: env(safe-area-inset-top) 15px 0 !important; z-index: 25 !important; box-sizing: border-box !important; background: transparent; transition: background-color 0.3s ease; }
@@ -360,6 +360,17 @@ jobs:
             .ext-peek-right-wrap { display: flex; align-items: center; gap: 4px; flex: none; z-index: 25; }
             .ext-peek-right-wrap > * { position: static !important; transform: none !important; }
             .ext-peek-del-entry { border: 0; background: rgba(255,255,255,0.78); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); color: #222; font-size: 12px; font-weight: 600; padding: 4px 9px; border-radius: 12px; cursor: pointer; white-space: nowrap; }
+
+            /* OVO 定位卡片样式 */
+            .ovo-loc-card { width: 226px; border-radius: 14px; overflow: hidden; background: #fff; box-shadow: 0 2px 10px rgba(0,0,0,0.08), 0 0 0 1px rgba(0,0,0,0.05); color: #222; text-align: left; cursor: pointer; }
+            html[data-ui="dark"] .ovo-loc-card { background: #262629; color: #f2f2f5; box-shadow: 0 2px 10px rgba(0,0,0,0.28), 0 0 0 1px rgba(255,255,255,0.06); }
+            .ovo-loc-head { padding: 10px 12px 9px; }
+            .ovo-loc-title { font-size: 14px; font-weight: 600; line-height: 1.35; color: inherit; word-break: break-word; }
+            .ovo-loc-sub { font-size: 11px; color: #8c9398; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+            .ovo-loc-map { position: relative; width: 100%; height: 92px; background: #eef1f5; overflow: hidden; }
+            html[data-ui="dark"] .ovo-loc-map { background: #2e323b; }
+            .ovo-loc-map svg { width: 100%; height: 100%; display: block; }
+            .ovo-loc-pin { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 16px; height: 16px; border-radius: 50%; background: #07c160; border: 2.5px solid #fff; box-shadow: 0 0 0 5px rgba(7,193,96,0.24), 0 2px 6px rgba(0,0,0,0.3); }
 
             /* 投票 & 问卷卡片 */
             .vote-poll { width: 185px; padding: 11px 11px 9px; border: 0; border-radius: 16px; background: linear-gradient(160deg, color-mix(in srgb, var(--primary-color, #cee4f1) 34%, #fff) 0%, #fff 64%); box-shadow: 0 4px 14px rgba(0,0,0,.07), 0 0 0 1px rgba(0,0,0,.04); color: #2a3032; text-align: left; }
@@ -542,7 +553,7 @@ jobs:
                 window.UmuWallet.promptText = wrapped;
               }
 
-              // 2) 实时感知提示词生成器
+              // 2) 实时感知提示词生成器（含位置发送指令）
               function buildRealtimeAwarenessNote() {
                 if (typeof currentChatType === 'undefined' || currentChatType !== 'private' || typeof db === 'undefined') return '';
                 var chat = (db.characters || []).find(function(c) { return c.id === currentChatId; });
@@ -560,6 +571,7 @@ jobs:
                   '• 门店自提：[' + chN + '为' + myN + '下单了：自提口令: 口令内容|金额数字|商品名称 x1]\n' +
                   '• 发起代付：[' + chN + '向' + myN + '发起了代付请求:金额数字|商品名称 x1]'
                 );
+                notes.push('【发送位置/定位指令】：想分享当前位置或打卡地点时，单独发一条消息：[' + chN + '发送了位置：地点名称|距你约 XX 千米或详细地址] 或 @@LOC|地点名称|距你约 XX 千米@@');
                 if (typeof window.healthPromptText === 'function') { var ht = window.healthPromptText(chat); if (ht) notes.push(ht); }
                 notes.push('【健康记录指令】：单独发 @@HEALTH|经期开始|YYYY-MM-DD@@ 或 @@HEALTH|经期结束|YYYY-MM-DD@@ 或 @@HEALTH|吃药|药名@@');
                 if (typeof window.calendarPromptText === 'function') { var ct = window.calendarPromptText(chat); if (ct) notes.push(ct); }
@@ -604,7 +616,66 @@ jobs:
                 } catch (e) {}
               }
 
-              // 4) 投票 & 问卷卡片构建
+              // 4) OVO 定位卡片 + 投票 + 问卷卡片构建
+              function buildLocationCardHtml(msg) {
+                var loc = msg.location || {};
+                var name = loc.name || '未知位置';
+                var dist = loc.distance || '';
+                var headText = '位置 ' + escHtml(name) + (dist ? ' ' + escHtml(dist) : '');
+                var subHtml = loc.address ? '<div class="ovo-loc-sub">' + escHtml(loc.address) + '</div>' : '';
+                var isDark = document.documentElement.getAttribute('data-ui') === 'dark';
+                var bgFill = isDark ? '#2b303a' : '#e9edf2';
+                var minorStroke = isDark ? '#3c4352' : '#ffffff';
+                var mainStroke = isDark ? '#7b6c3e' : '#f7d27a';
+                var parkFill = isDark ? '#273832' : '#d8eedf';
+                var mapSvg = '<svg viewBox="0 0 240 100" preserveAspectRatio="xMidYMid slice">' +
+                  '<rect width="240" height="100" fill="' + bgFill + '"/>' +
+                  '<polygon points="15,10 75,10 62,48 8,42" fill="' + parkFill + '"/>' +
+                  '<polygon points="165,55 232,48 236,92 158,94" fill="' + parkFill + '"/>' +
+                  '<path d="M-10,24 L250,18 M40,-5 L55,105 M145,-5 L130,105 M-10,78 L250,84 M185,-5 L205,105" stroke="' + minorStroke + '" stroke-width="5" fill="none"/>' +
+                  '<path d="M-10,56 Q85,44 132,52 T250,40" stroke="' + mainStroke + '" stroke-width="7" fill="none"/>' +
+                  '<path d="M98,-5 Q104,50 92,105" stroke="' + mainStroke + '" stroke-width="6" fill="none"/>' +
+                  '</svg>';
+                return '<div class="ovo-loc-card" data-loc-card="1">' +
+                  '<div class="ovo-loc-head"><div class="ovo-loc-title">' + headText + '</div>' + subHtml + '</div>' +
+                  '<div class="ovo-loc-map">' + mapSvg + '<span class="ovo-loc-pin"></span></div>' +
+                  '</div>';
+              }
+
+              function openSendLocationModal() {
+                if (typeof currentChatType === 'undefined' || currentChatType !== 'private') return showToast && showToast('发送定位目前只支持私聊');
+                if (typeof showPanel === 'function') showPanel('none');
+                var html = '<div class="ext-cmodal-head"><div><h3>发送定位</h3><div class="ext-cmodal-sub">分享当前位置或自定义地点给对方</div></div><button type="button" class="ext-cmodal-close" id="loc-close">×</button></div>' +
+                  '<div class="ext-cmodal-body">' +
+                  '<span class="ext-clbl" style="margin-top:0;">地点名称</span><input type="text" id="loc-name" class="ext-cinp" placeholder="例如：北京 · 三里屯太古里">' +
+                  '<span class="ext-clbl">详细地址（选填）</span><input type="text" id="loc-addr" class="ext-cinp" placeholder="例如：朝阳区工体北路8号">' +
+                  '<span class="ext-clbl">距离显示（留空自动生成）</span><input type="text" id="loc-dist" class="ext-cinp" placeholder="例如：距你约 1.2 千米">' +
+                  '</div><div class="ext-cmodal-foot"><button type="button" id="loc-send" class="ext-cbtn">发送位置</button></div>';
+                showCenterModal(html, function(ov, close) {
+                  ov.querySelector('#loc-close').addEventListener('click', close);
+                  ov.querySelector('#loc-send').addEventListener('click', async function() {
+                    var name = ov.querySelector('#loc-name').value.trim();
+                    if (!name) return showToast && showToast('请填写地点名称');
+                    var addr = ov.querySelector('#loc-addr').value.trim();
+                    var dist = ov.querySelector('#loc-dist').value.trim();
+                    if (!dist) {
+                      var km = (Math.random() < 0.35) ? (Math.random() * 9 + 0.3).toFixed(1) : String(Math.floor(Math.random() * 1800) + 12);
+                      dist = '距你约 ' + km + ' 千米';
+                    }
+                    var chat = db.characters.find(function(c) { return c.id === currentChatId; }); if (!chat) return;
+                    var loc = { name: name, address: addr, distance: dist };
+                    var content = '[' + (chat.myName || '我') + '发送了位置：' + name + '|' + dist + (addr ? '|' + addr : '') + ']';
+                    var msg = { id: 'msg_' + Date.now(), role: 'user', content: content, parts: [{ type: 'text', text: content }], timestamp: Date.now(), location: loc };
+                    chat.history.push(msg);
+                    if (typeof addMessageBubble === 'function') addMessageBubble(msg, currentChatId, currentChatType);
+                    scheduleUpgradeBubbles();
+                    if (typeof saveData === 'function') await saveData();
+                    if (typeof renderChatList === 'function') renderChatList();
+                    close();
+                  });
+                });
+              }
+
               function buildVoteCardHtml(msg, chat) {
                 var vote = msg.vote, charName = chat.remarkName || chat.realName || chat.name || 'TA';
                 var creatorName = vote.creator === 'user' ? '我' : charName, voterSet = {};
@@ -626,7 +697,7 @@ jobs:
                 return '<div class="qn-card"><span class="qn-quote">”</span><div class="qn-top"><span class="qn-tag">问卷</span><span class="qn-modepill">' + (qn.mode === 'one' ? '单向' : '双向') + '</span></div><div class="qn-title">' + escHtml(qn.title) + '</div><div class="qn-meta"><span>' + qn.questions.length + ' 道题</span></div><div class="qn-action-row">' + actionHtml + '</div></div>';
               }
 
-              // 5) AI 指令解析
+              // 5) AI 指令解析（含定位消息解析）
               function applyAiFamilyCardControl(actionType, chat, charName, notices) {
                 var w = getWalletObj();
                 if (!w || !Array.isArray(w.cards)) return false;
@@ -644,12 +715,25 @@ jobs:
               }
 
               function transformSingleMessage(msg, chat) {
-                if (!msg || !chat || typeof msg.content !== 'string' || msg.role !== 'assistant' || msg.__actConvertedV7) return false;
+                if (!msg || !chat || typeof msg.content !== 'string' || msg.role !== 'assistant' || msg.__actConvertedV8) return false;
                 var raw = msg.content.trim(), inner = raw.replace(/^\[[^\[\]：:]+?的消息[：:]\s*([\s\S]+?)\]$/, '$1').trim();
                 var charName = chat.remarkName || chat.realName || chat.name || 'TA';
-                if (raw === '[unknown的消息：]' || inner === ']') { msg.__actConvertedV7 = true; msg.role = 'system'; msg.content = '[system: ignored_fragment]'; msg.parts = []; return true; }
+                if (raw === '[unknown的消息：]' || inner === ']') { msg.__actConvertedV8 = true; msg.role = 'system'; msg.content = '[system: ignored_fragment]'; msg.parts = []; return true; }
                 var shopOrderInWrap = inner.match(/^(\[[^\[\]]+?为[^\[\]]+?下单了[：:][^\[\]]+\]|\[[^\[\]]+?向[^\[\]]+?发起了代付请求[：:][^\[\]]+\])$/);
-                if (shopOrderInWrap && raw !== shopOrderInWrap[1]) { msg.__actConvertedV7 = true; msg.content = shopOrderInWrap[1]; if (msg.parts) msg.parts = [{ type: 'text', text: msg.content }]; return true; }
+                if (shopOrderInWrap && raw !== shopOrderInWrap[1]) { msg.__actConvertedV8 = true; msg.content = shopOrderInWrap[1]; if (msg.parts) msg.parts = [{ type: 'text', text: msg.content }]; return true; }
+
+                // 识别 AI 发送位置：[角色发送了位置：地点|距离|地址]
+                var locBracketMatch = inner.match(/^\[?[^\[\]：:]{1,40}?(?:发送了位置|分享了位置|发送了定位)[：:]\s*([^\[\]]+?)\]?$/);
+                if (locBracketMatch) {
+                  var lp = locBracketMatch[1].split(/[|｜]/).map(function(s) { return s.trim(); }).filter(Boolean);
+                  if (lp.length >= 1) {
+                    msg.__actConvertedV8 = true;
+                    msg.location = { name: lp[0], distance: lp[1] || '', address: lp[2] || '' };
+                    msg.content = '[' + charName + '发送了位置：' + lp.join('|') + ']';
+                    if (msg.parts) msg.parts = [{ type: 'text', text: msg.content }];
+                    return true;
+                  }
+                }
 
                 var notices = [], cards = [], hasAction = false, fcInvited = false;
                 var cleaned = inner.replace(/[\[【［]\s*FAMILY_(PAUSE|FREEZE|RESUME|UNFREEZE|REMOVE|CANCEL|UNBIND|DEL)\s*(?:[:：|｜]\s*[^\]】］]*)?[\]】］]/gi, function(_, sc) {
@@ -661,7 +745,10 @@ jobs:
                 cleaned = cleaned.replace(/@@([A-Z_]+)(?:\|([^@]*))?@@/gi, function(_, cmd, paramStr) {
                   hasAction = true;
                   var type = String(cmd || '').toUpperCase(), p = String(paramStr || '').trim();
-                  if (type === 'CAL' && p) {
+                  if ((type === 'LOC' || type === 'LOCATION') && p) {
+                    var lp2 = p.split(/[|｜]/).map(function(s) { return s.trim(); }).filter(Boolean);
+                    if (lp2.length >= 1) cards.push({ location: { name: lp2[0], distance: lp2[1] || '', address: lp2[2] || '' }, _customContent: '[' + charName + '发送了位置：' + lp2.join('|') + ']' });
+                  } else if (type === 'CAL' && p) {
                     var parts = p.split('|'), evDate = (parts[0] || '').trim(), evTitle = (parts.slice(1).join('|') || '').trim();
                     if (evDate && evTitle) { if (!Array.isArray(chat.calendarEvents)) chat.calendarEvents = []; chat.calendarEvents.push({ id: 'cal_' + Date.now() + Math.random().toString(36).slice(2, 5), date: evDate, title: evTitle, note: '', color: '#7aa7e6', yearly: false, by: 'char' }); notices.push(charName + '添加了日程：' + evDate + ' ' + evTitle); }
                   } else if (type === 'HEALTH' && p) {
@@ -670,7 +757,7 @@ jobs:
                     if (/^(暂停|冻结|PAUSE|FREEZE)/i.test(p)) applyAiFamilyCardControl('pause', chat, charName, notices);
                     else if (/^(恢复|解冻|RESUME|UNFREEZE)/i.test(p)) applyAiFamilyCardControl('resume', chat, charName, notices);
                     else if (/^(解除|取消|解绑|收回|删除|REMOVE|CANCEL|UNBIND|DEL)/i.test(p)) applyAiFamilyCardControl('remove', chat, charName, notices);
-                    else if (p) { var fcParts = p.split('|'); msg.__actConvertedV7 = true; fcInvited = true; msg.content = '[亲属卡邀请：' + (parseFloat(fcParts[0]) || 1000) + '元；留言：' + (fcParts[1] || '').trim() + ']'; if (msg.parts) msg.parts = [{ type: 'text', text: msg.content }]; return ''; }
+                    else if (p) { var fcParts = p.split('|'); msg.__actConvertedV8 = true; fcInvited = true; msg.content = '[亲属卡邀请：' + (parseFloat(fcParts[0]) || 1000) + '元；留言：' + (fcParts[1] || '').trim() + ']'; if (msg.parts) msg.parts = [{ type: 'text', text: msg.content }]; return ''; }
                   } else if (type === 'VOTE_NEW' && p) {
                     var vP = p.split('|').map(function(s) { return s.trim(); }).filter(Boolean);
                     if (vP.length >= 3) cards.push({ vote: { title: vP[0], creator: 'char', options: vP.slice(1).map(function(t, i) { return { id: 'opt_' + Date.now() + '_' + i, text: t, voters: [] }; }) } });
@@ -695,7 +782,7 @@ jobs:
 
                 if (fcInvited) return true;
                 if (!hasAction) return false;
-                msg.__actConvertedV7 = true;
+                msg.__actConvertedV8 = true;
 
                 function insertNotices(bm, list) {
                   var idx = chat.history.indexOf(bm); if (idx < 0 || !list.length) return;
@@ -704,11 +791,20 @@ jobs:
                 }
                 function appendCards(am, list) {
                   var idx = chat.history.indexOf(am); if (idx < 0 || !list.length) return;
-                  Array.prototype.splice.apply(chat.history, [idx + 1, 0].concat(list.map(function(c, i) { return Object.assign({ id: 'msg_card_' + Date.now() + '_' + i + '_' + Math.random().toString(36).slice(2, 5), role: 'assistant', content: '[' + (chat.realName || charName) + '的消息：互动卡片]', parts: [], timestamp: (am.timestamp || Date.now()) + i + 1, __actConvertedV7: true }, c); })));
+                  Array.prototype.splice.apply(chat.history, [idx + 1, 0].concat(list.map(function(c, i) {
+                    var cText = c._customContent || ('[' + (chat.realName || charName) + '的消息：互动卡片]');
+                    var copy = Object.assign({}, c); delete copy._customContent;
+                    return Object.assign({ id: 'msg_card_' + Date.now() + '_' + i + '_' + Math.random().toString(36).slice(2, 5), role: 'assistant', content: cText, parts: [{ type: 'text', text: cText }], timestamp: (am.timestamp || Date.now()) + i + 1, __actConvertedV8: true }, copy);
+                  })));
                 }
 
-                if (cards.length > 0 && !cleaned) { Object.assign(msg, cards[0]); if (cards.length > 1) appendCards(msg, cards.slice(1)); if (notices.length) insertNotices(msg, notices); }
-                else if (!cleaned) {
+                if (cards.length > 0 && !cleaned) {
+                  var firstC = Object.assign({}, cards[0]);
+                  if (firstC._customContent) { msg.content = firstC._customContent; msg.parts = [{ type: 'text', text: firstC._customContent }]; delete firstC._customContent; }
+                  Object.assign(msg, firstC);
+                  if (cards.length > 1) appendCards(msg, cards.slice(1));
+                  if (notices.length) insertNotices(msg, notices);
+                } else if (!cleaned) {
                   if (notices.length) { msg.role = 'system'; msg.content = '[system-display:' + notices[0] + ']'; msg.parts = []; msg.isContextDisabled = true; if (notices.length > 1) { var i0 = chat.history.indexOf(msg); if (i0 >= 0) Array.prototype.splice.apply(chat.history, [i0 + 1, 0].concat(notices.slice(1).map(function(txt, i) { return { id: 'msg_sys_' + Date.now() + '_' + i, role: 'system', content: '[system-display:' + txt + ']', parts: [], timestamp: (msg.timestamp || Date.now()) + i + 1, isContextDisabled: true }; }))); } }
                   else { msg.role = 'system'; msg.content = '[system: empty_action]'; msg.parts = []; msg.isContextDisabled = true; }
                 } else { msg.content = '[' + (chat.realName || charName) + '的消息：' + cleaned + ']'; if (msg.parts) msg.parts = [{ type: 'text', text: msg.content }]; if (notices.length) insertNotices(msg, notices); if (cards.length) appendCards(msg, cards); }
@@ -718,6 +814,20 @@ jobs:
               // 6) 消息渲染拦截
               var __upgradeTimer = null, __upgradingBubbles = false;
               function scheduleUpgradeBubbles() { if (__upgradeTimer) clearTimeout(__upgradeTimer); __upgradeTimer = setTimeout(upgradeVoteAndQnBubbles, 60); }
+              function renderSpecialCardIntoBubble(bubble, msg, chat) {
+                if (!bubble || !msg) return;
+                if (msg.location && !bubble.querySelector('.ovo-loc-card')) {
+                  bubble.style.background = 'transparent'; bubble.style.padding = '0'; bubble.style.boxShadow = 'none';
+                  bubble.innerHTML = buildLocationCardHtml(msg);
+                } else if (msg.vote && chat && !bubble.querySelector('.vote-poll')) {
+                  bubble.style.background = 'transparent'; bubble.style.padding = '0'; bubble.style.boxShadow = 'none';
+                  bubble.innerHTML = buildVoteCardHtml(msg, chat);
+                } else if (msg.qn && !bubble.querySelector('.qn-card')) {
+                  bubble.style.background = 'transparent'; bubble.style.padding = '0'; bubble.style.boxShadow = 'none';
+                  bubble.innerHTML = buildQnCardHtml(msg);
+                }
+              }
+
               function hookMessageRendering() {
                 if (typeof window.addMessageBubble === 'function' && !window.addMessageBubble.__actHooked) {
                   var origAdd = window.addMessageBubble;
@@ -743,10 +853,7 @@ jobs:
                         for (var k = 1; k < dupCards.length; k++) dupCards[k].remove();
                         var bubble = el.querySelector('.message-bubble, .bubble, .message-content');
                         var ch2 = (typeof db !== 'undefined' && db.characters) ? db.characters.find(function(c) { return c.id === currentChatId; }) : null;
-                        if (bubble && ch2 && !bubble.querySelector('.vote-poll, .qn-card')) {
-                          if (message.vote) { bubble.style.background = 'transparent'; bubble.style.padding = '0'; bubble.style.boxShadow = 'none'; bubble.innerHTML = buildVoteCardHtml(message, ch2); }
-                          else if (message.qn) { bubble.style.background = 'transparent'; bubble.style.padding = '0'; bubble.style.boxShadow = 'none'; bubble.innerHTML = buildQnCardHtml(message); }
-                        }
+                        renderSpecialCardIntoBubble(bubble, message, ch2);
                       }
                     } catch (e) {}
                     return el;
@@ -774,9 +881,7 @@ jobs:
                     var msgId = wrapper.dataset.id; if (!msgId) return;
                     var msg = chat.history.find(function(m) { return m.id === msgId; }); if (!msg) return;
                     var bubble = wrapper.querySelector('.message-bubble, .bubble, .message-content');
-                    if (!bubble || bubble.querySelector('.vote-poll, .qn-card')) return;
-                    if (msg.vote) { bubble.style.background = 'transparent'; bubble.style.padding = '0'; bubble.style.boxShadow = 'none'; bubble.innerHTML = buildVoteCardHtml(msg, chat); }
-                    else if (msg.qn) { bubble.style.background = 'transparent'; bubble.style.padding = '0'; bubble.style.boxShadow = 'none'; bubble.innerHTML = buildQnCardHtml(msg); }
+                    renderSpecialCardIntoBubble(bubble, msg, chat);
                   });
                 } finally { __upgradingBubbles = false; }
               }
@@ -1008,23 +1113,61 @@ jobs:
                 groupCard.insertAdjacentElement('afterend', row);
               }
 
-              // 8) 钱包消费记录删除 & 清空 + 偷看手机管理/删除 + 商店清空订单
+              // 8) 钱包（我的钱包 + 偷看手机钱包）消费记录删除 & 清空 + 偷看手机全模块管理 + 商店清空订单
+              function getCharWalletTarget(chat) {
+                if (!chat) return null;
+                if (chat.peekData && chat.peekData.wallet && typeof chat.peekData.wallet === 'object') return { holder: chat.peekData, key: 'wallet', obj: chat.peekData.wallet };
+                if (chat.peekWallet && typeof chat.peekWallet === 'object') return { holder: chat, key: 'peekWallet', obj: chat.peekWallet };
+                if (chat.wallet && typeof chat.wallet === 'object') return { holder: chat, key: 'wallet', obj: chat.wallet };
+                return null;
+              }
+
               function injectWalletLedgerDeletes() {
                 var wlScr = document.getElementById('wallet-screen');
                 if (!wlScr) return;
-                var w = getWalletObj();
-                if (!w || !Array.isArray(w.ledger)) return;
+
+                // 判断当前打开的是「我的钱包」还是「偷看手机里的 Ta 的钱包」
+                var peekScr = document.getElementById('peek-screen');
+                var chat = (typeof db !== 'undefined' && Array.isArray(db.characters) && typeof currentChatId !== 'undefined') ? db.characters.find(function(c) { return c.id === currentChatId; }) : null;
+                var charWl = getCharWalletTarget(chat);
+                var isPeekWallet = !!(charWl && ((peekScr && (peekScr.classList.contains('active') || wlScr.dataset.isPeekWallet === '1')) || (wlScr.textContent || '').indexOf('零钱') >= 0 && (wlScr.textContent || '').indexOf('开通亲属卡') < 0));
+                if (peekScr && peekScr.classList.contains('active')) wlScr.dataset.isPeekWallet = '1';
+
+                function getActiveLedgerArrays() {
+                  if (isPeekWallet && charWl && charWl.obj) {
+                    var res = [];
+                    ['bills', 'transactions', 'ledger', 'records', 'items', 'history'].forEach(function(k) {
+                      if (Array.isArray(charWl.obj[k])) res.push(charWl.obj[k]);
+                    });
+                    return res;
+                  }
+                  var w = getWalletObj();
+                  return (w && Array.isArray(w.ledger)) ? [w.ledger] : [];
+                }
 
                 var titleLeaf = Array.from(wlScr.querySelectorAll('div, span, h3, h4')).find(function(el) {
-                  return el.children.length === 0 && el.textContent && el.textContent.trim() === '消费记录';
+                  var txt = (el.textContent || '').trim();
+                  return el.children.length === 0 && (txt === '消费记录' || txt === '账单明细' || txt === '交易记录');
                 });
                 if (titleLeaf && !titleLeaf.parentElement.querySelector('.ext-wl-clear-btn')) {
                   var clrBtn = document.createElement('button');
                   clrBtn.type = 'button'; clrBtn.className = 'ext-wl-clear-btn'; clrBtn.textContent = '清空';
                   clrBtn.addEventListener('click', async function(e) {
                     e.preventDefault(); e.stopPropagation();
-                    if (!confirm('确定清空全部消费记录吗？')) return;
-                    w.ledger = [];
+                    if (!confirm('确定清空全部记录吗？')) return;
+                    if (isPeekWallet && chat) {
+                      if (chat.peekData) delete chat.peekData.wallet;
+                      delete chat.peekWallet;
+                      delete chat.wallet;
+                      if (typeof saveData === 'function') await saveData();
+                      if (window.PeekHome && typeof window.PeekHome.refreshWidgets === 'function') try { window.PeekHome.refreshWidgets(); } catch (err) {}
+                      if (typeof showToast === 'function') showToast('已清空 Ta 的钱包记录');
+                      var backBtn = wlScr.querySelector('.back-btn, [data-target]');
+                      if (backBtn) backBtn.click();
+                      return;
+                    }
+                    var w = getWalletObj();
+                    if (w) w.ledger = [];
                     if (typeof saveData === 'function') await saveData();
                     if (window.UmuWallet && typeof window.UmuWallet.openMyWallet === 'function') window.UmuWallet.openMyWallet();
                     if (typeof showToast === 'function') showToast('已清空消费记录');
@@ -1033,7 +1176,7 @@ jobs:
                 }
 
                 var amtNodes = Array.from(wlScr.querySelectorAll('div, span')).filter(function(el) {
-                  return el.children.length === 0 && /^[+-]\s*¥\s*\d/.test((el.textContent || '').trim());
+                  return el.children.length === 0 && /^[+-]?\s*¥\s*\d/.test((el.textContent || '').trim()) && !/余额|零钱|额度/.test((el.parentElement && el.parentElement.textContent) || '');
                 });
                 amtNodes.forEach(function(amtEl, idx) {
                   var row = amtEl.parentElement;
@@ -1047,27 +1190,34 @@ jobs:
                   btn.type = 'button'; btn.className = 'ext-wl-del-btn'; btn.textContent = '×';
                   btn.addEventListener('click', async function(e) {
                     e.preventDefault(); e.stopPropagation();
-                    if (!confirm('删除这条消费记录？')) return;
+                    if (!confirm('删除这条记录？')) return;
                     var rowText = (row.textContent || '').replace(/×/g, '').replace(/\s+/g, '');
-                    var amtMatch = (amtEl.textContent || '').replace(/\s+/g, '').match(/([+-])¥([\d,.]+)/);
+                    var amtMatch = (amtEl.textContent || '').replace(/\s+/g, '').match(/([+-])?¥([\d,.]+)/);
                     var amtVal = amtMatch ? parseFloat(amtMatch[2].replace(/,/g, '')) : NaN;
 
-                    var hitIdx = w.ledger.findIndex(function(x) {
-                      if (!x) return false;
-                      var titleNorm = String(x.title || x.desc || x.note || '').replace(/\s+/g, '');
-                      var amtOk = isNaN(amtVal) || Math.abs(Math.abs(Number(x.amount || 0)) - amtVal) < 0.01;
-                      return titleNorm && rowText.indexOf(titleNorm) >= 0 && amtOk;
-                    });
-                    if (hitIdx < 0 && !isNaN(amtVal)) {
-                      hitIdx = w.ledger.findIndex(function(x) { return x && Math.abs(Math.abs(Number(x.amount || 0)) - amtVal) < 0.01; });
+                    var arrays = getActiveLedgerArrays();
+                    var removed = false;
+                    for (var a = 0; a < arrays.length; a++) {
+                      var arr = arrays[a];
+                      var hitIdx = arr.findIndex(function(x) {
+                        if (!x) return false;
+                        var titleNorm = String(x.title || x.desc || x.note || x.merchant || x.name || '').replace(/\s+/g, '');
+                        var amtOk = isNaN(amtVal) || Math.abs(Math.abs(Number(x.amount || x.price || 0)) - amtVal) < 0.01;
+                        return titleNorm && rowText.indexOf(titleNorm) >= 0 && amtOk;
+                      });
+                      if (hitIdx < 0 && !isNaN(amtVal)) {
+                        hitIdx = arr.findIndex(function(x) { return x && Math.abs(Math.abs(Number(x.amount || x.price || 0)) - amtVal) < 0.01; });
+                      }
+                      if (hitIdx < 0 && idx < arr.length) hitIdx = idx;
+                      if (hitIdx >= 0) {
+                        arr.splice(hitIdx, 1);
+                        removed = true;
+                        break;
+                      }
                     }
-                    if (hitIdx < 0 && idx < w.ledger.length) hitIdx = idx;
-
-                    if (hitIdx >= 0) {
-                      w.ledger.splice(hitIdx, 1);
+                    if (removed) {
                       if (typeof saveData === 'function') await saveData();
-                      if (window.UmuWallet && typeof window.UmuWallet.openMyWallet === 'function') window.UmuWallet.openMyWallet();
-                      else row.remove();
+                      row.remove();
                       if (typeof showToast === 'function') showToast('已删除该条记录');
                     }
                   });
@@ -1089,37 +1239,43 @@ jobs:
                 var pd = chat.peekData;
 
                 var labelMap = {
-                  messages: '消息', memos: '备忘录',
+                  messages: '消息', memos: '备忘录', wallet: '钱包',
                   cart: '购物车', browser: '浏览器', drafts: '草稿箱',
                   album: '相册', steps: '步数轨迹', bag: '翻包',
                   transfer: '中转站', unlock: '微博小号'
                 };
 
-                function getModuleArrayInfo(modKey) {
-                  var val = pd[modKey];
-                  if (!val) return null;
-                  if (Array.isArray(val)) return { arr: val, clearWhole: function() { delete pd[modKey]; } };
-                  if (typeof val === 'object') {
-                    if (modKey === 'drafts' && !Array.isArray(val.drafts) && val.draft && typeof val.draft === 'object') {
-                      val.drafts = [val.draft];
-                      delete val.draft;
-                    }
-                    var knownKeys = ['conversations', 'memos', 'photos', 'items', 'entries', 'history', 'drafts', 'trajectory', 'posts', 'list', 'records'];
-                    for (var i = 0; i < knownKeys.length; i++) {
-                      if (Array.isArray(val[knownKeys[i]])) {
-                        return { arr: val[knownKeys[i]], clearWhole: function() { delete pd[modKey]; } };
-                      }
-                    }
-                    var anyKey = Object.keys(val).find(function(k) { return Array.isArray(val[k]); });
-                    if (anyKey) return { arr: val[anyKey], clearWhole: function() { delete pd[modKey]; } };
+                // 收集每个模块下的所有可删除数组（支持钱包同时包含 bills/transactions/cards 等多个数组）
+                function getModuleArrays(modKey, modObj) {
+                  var res = [];
+                  if (!modObj) return res;
+                  if (Array.isArray(modObj)) {
+                    if (modObj.length) res.push({ subKey: '', arr: modObj });
+                    return res;
                   }
-                  return null;
+                  if (typeof modObj === 'object') {
+                    if (modKey === 'drafts' && !Array.isArray(modObj.drafts) && modObj.draft && typeof modObj.draft === 'object') {
+                      modObj.drafts = [modObj.draft];
+                      delete modObj.draft;
+                    }
+                    Object.keys(modObj).forEach(function(k) {
+                      if (Array.isArray(modObj[k]) && modObj[k].length > 0) {
+                        res.push({ subKey: k, arr: modObj[k] });
+                      }
+                    });
+                  }
+                  return res;
                 }
 
-                function itemSummary(modKey, it) {
+                function itemSummary(modKey, subKey, it) {
                   if (typeof it === 'string') return it;
                   if (!it || typeof it !== 'object') return String(it || '');
                   if (modKey === 'memos' && it.locked) return '🔒 ' + (it.title || '加密备忘录');
+                  if (modKey === 'wallet' || subKey === 'bills' || subKey === 'transactions' || subKey === 'ledger') {
+                    var t = it.title || it.desc || it.note || it.merchant || it.bank || it.name || '钱包记录';
+                    var amt = (it.amount != null) ? (' (¥' + it.amount + ')') : '';
+                    return t + amt;
+                  }
                   return it.partnerName || it.title || it.name || it.to || it.description || it.imageDescription || it.content || it.url || JSON.stringify(it).slice(0, 40);
                 }
 
@@ -1130,17 +1286,43 @@ jobs:
                   setTimeout(injectPeekDeleteBtn, 40);
                 }
 
+                function clearModuleCompletely(modKey) {
+                  delete pd[modKey];
+                  if (modKey === 'wallet') {
+                    delete chat.peekWallet;
+                    delete chat.wallet;
+                  }
+                }
+
                 function render() {
-                  var keys = Object.keys(pd);
-                  var secs = keys.map(function(k) {
-                    var info = getModuleArrayInfo(k);
-                    if (!info || !info.arr || !info.arr.length) return '';
+                  var modEntries = [];
+                  Object.keys(pd).forEach(function(k) {
+                    if (pd[k] != null) modEntries.push({ key: k, obj: pd[k] });
+                  });
+                  if (!pd.wallet) {
+                    if (chat.peekWallet && typeof chat.peekWallet === 'object') modEntries.push({ key: 'wallet', obj: chat.peekWallet });
+                    else if (chat.wallet && typeof chat.wallet === 'object') modEntries.push({ key: 'wallet', obj: chat.wallet });
+                  }
+
+                  var secs = modEntries.map(function(entry) {
+                    var k = entry.key, obj = entry.obj;
+                    var arrList = getModuleArrays(k, obj);
+                    var totalCount = arrList.reduce(function(sum, x) { return sum + x.arr.length; }, 0);
+                    // 如果钱包只剩零钱数字没有数组，也允许清空
+                    var hasScalarWallet = (k === 'wallet' && totalCount === 0 && obj && typeof obj === 'object' && Object.keys(obj).length > 0);
+                    if (totalCount === 0 && !hasScalarWallet) return '';
                     var title = labelMap[k] || k;
+                    var rowsHtml = arrList.map(function(sub) {
+                      return sub.arr.map(function(it, i) {
+                        return '<div class="ext-pk-row"><span class="ext-pk-txt">' + escHtml(itemSummary(k, sub.subKey, it)) + '</span><button type="button" class="ext-pk-del" data-k="' + escHtml(k) + '" data-sk="' + escHtml(sub.subKey) + '" data-i="' + i + '">删除</button></div>';
+                      }).join('');
+                    }).join('');
+                    if (!rowsHtml && hasScalarWallet) {
+                      rowsHtml = '<div class="ext-pk-row"><span class="ext-pk-txt">余额与账户缓存数据</span><button type="button" class="ext-pk-del" data-clr-mod="wallet">清空</button></div>';
+                    }
                     return '<div class="ext-pk-sec">' +
-                      '<div class="ext-pk-sec-head"><span class="ext-pk-sec-title">' + escHtml(title) + ' (' + info.arr.length + ')</span><button type="button" class="ext-pk-sec-clr" data-clr-mod="' + escHtml(k) + '">清空本栏</button></div>' +
-                      info.arr.map(function(it, i) {
-                        return '<div class="ext-pk-row"><span class="ext-pk-txt">' + escHtml(itemSummary(k, it)) + '</span><button type="button" class="ext-pk-del" data-k="' + escHtml(k) + '" data-i="' + i + '">删除</button></div>';
-                      }).join('') + '</div>';
+                      '<div class="ext-pk-sec-head"><span class="ext-pk-sec-title">' + escHtml(title) + (totalCount ? ' (' + totalCount + ')' : '') + '</span><button type="button" class="ext-pk-sec-clr" data-clr-mod="' + escHtml(k) + '">清空本栏</button></div>' +
+                      rowsHtml + '</div>';
                   }).filter(Boolean).join('');
 
                   var html = '<div class="ext-cmodal-head"><div><h3>管理 Ta 的手机记录</h3><div class="ext-cmodal-sub">单条删除或清空后，重进应用将重新生成</div></div><button type="button" class="ext-cmodal-close" id="pkd-close">×</button></div>' +
@@ -1151,29 +1333,32 @@ jobs:
                     ov.querySelector('#pkd-close').addEventListener('click', close);
                     ov.querySelector('#pkd-done').addEventListener('click', close);
                     ov.querySelector('#pkd-clear-all').addEventListener('click', async function() {
-                      if (!confirm('确定清空当前角色「Ta 的手机」全部记录吗？')) return;
+                      if (!confirm('确定清空当前角色「Ta 的手机」全部记录（含钱包）吗？')) return;
                       chat.peekData = {};
+                      delete chat.peekWallet;
+                      delete chat.wallet;
                       await syncPeekAfterChange();
-                      if (typeof showToast === 'function') showToast('已清空 Ta 的手机记录');
+                      if (typeof showToast === 'function') showToast('已清空 Ta 的手机全部记录');
                       close();
                     });
                     ov.querySelectorAll('[data-clr-mod]').forEach(function(btn) {
                       btn.addEventListener('click', async function() {
                         var modKey = btn.dataset.clrMod;
-                        delete pd[modKey];
+                        clearModuleCompletely(modKey);
                         await syncPeekAfterChange();
                         if (typeof showToast === 'function') showToast('已清空「' + (labelMap[modKey] || modKey) + '」');
                         render();
                       });
                     });
-                    ov.querySelectorAll('.ext-pk-del').forEach(function(btn) {
+                    ov.querySelectorAll('.ext-pk-del[data-k]').forEach(function(btn) {
                       btn.addEventListener('click', async function() {
-                        var modKey = btn.dataset.k;
-                        var info = getModuleArrayInfo(modKey);
-                        var idx = Number(btn.dataset.i);
-                        if (info && info.arr && idx >= 0 && idx < info.arr.length) {
-                          info.arr.splice(idx, 1);
-                          if (info.arr.length === 0) info.clearWhole();
+                        var modKey = btn.dataset.k, subKey = btn.dataset.sk, idx = Number(btn.dataset.i);
+                        var targetObj = pd[modKey] || (modKey === 'wallet' ? (chat.peekWallet || chat.wallet) : null);
+                        var arr = Array.isArray(targetObj) ? targetObj : (targetObj && subKey ? targetObj[subKey] : null);
+                        if (Array.isArray(arr) && idx >= 0 && idx < arr.length) {
+                          arr.splice(idx, 1);
+                          var stillHasItems = getModuleArrays(modKey, targetObj).length > 0;
+                          if (!stillHasItems && modKey !== 'wallet') clearModuleCompletely(modKey);
                           await syncPeekAfterChange();
                           if (typeof showToast === 'function') showToast('已删除该条记录');
                           render();
@@ -1216,7 +1401,6 @@ jobs:
                   }
                 }
 
-                // 同步在偷看设置弹窗里补一个备用管理入口
                 var clearAllBtn = document.getElementById('clear-peek-data-btn');
                 if (clearAllBtn && clearAllBtn.parentElement && !document.getElementById('ext-manage-peek-btn')) {
                   var mBtn = document.createElement('button');
@@ -1254,7 +1438,7 @@ jobs:
                 if (spacer) spacer.replaceWith(btn); else topBar.appendChild(btn);
               }
 
-              // 9) 消息区域卡片点击交互
+              // 9) 消息区域卡片点击交互（位置卡片详情 + 投票 + 问卷）
               function initCardInteractions() {
                 var area = document.getElementById('message-area');
                 if (!area || area.dataset.trueCardBound) return;
@@ -1265,6 +1449,17 @@ jobs:
                   var chat = (db.characters || []).find(function(c) { return c.id === currentChatId; }); if (!chat) return;
                   var wrapper = e.target.closest && e.target.closest('.message-wrapper'); if (!wrapper) return;
                   var msg = chat.history.find(function(m) { return m.id === wrapper.dataset.id; }); if (!msg) return;
+
+                  if (msg.location && e.target.closest('.ovo-loc-card')) {
+                    var loc = msg.location;
+                    showCenterModal(
+                      '<div class="ext-cmodal-head"><div><h3>位置详情</h3><div class="ext-cmodal-sub">' + escHtml(loc.distance || '共享位置') + '</div></div><button type="button" class="ext-cmodal-close" id="ld-close">×</button></div>' +
+                      '<div class="ext-cmodal-body"><div style="font-size:15px;font-weight:700;margin-bottom:6px;">' + escHtml(loc.name || '') + '</div>' +
+                      (loc.address ? '<div style="font-size:13px;color:#666;">' + escHtml(loc.address) + '</div>' : '') + '</div>',
+                      function(ov, close) { ov.querySelector('#ld-close').addEventListener('click', close); }
+                    );
+                    return;
+                  }
 
                   if (msg.vote) {
                     var optEl = e.target.closest('.vote-option');
@@ -1315,7 +1510,7 @@ jobs:
                 });
               }
 
-              // 10) 展开面板补齐（已移除暂停按钮，保留健康、投票、问卷）
+              // 10) 展开面板补齐（发送定位 + 健康 + 投票 + 问卷）
               function initExtraPanelBtns() {
                 initCardInteractions();
                 if (typeof window.setupCalendarFeature === 'function') try { window.setupCalendarFeature(); } catch (e) {}
@@ -1325,13 +1520,24 @@ jobs:
                 if (oldPause) oldPause.remove();
                 var healthBtn = document.getElementById('health-btn');
                 if (healthBtn) { healthBtn.style.display = 'flex'; var hSvg = healthBtn.querySelector('svg'); if (hSvg) { hSvg.style.width = '24px'; hSvg.style.height = '24px'; } }
+
+                var locBtn = Array.from(grid.querySelectorAll('.expansion-item')).find(function(el) { return /定位|位置/.test((el.textContent || '').trim()); });
+                if (!locBtn) {
+                  locBtn = document.createElement('div'); locBtn.className = 'expansion-item'; locBtn.id = 'send-location-btn';
+                  locBtn.innerHTML = '<div class="expansion-item-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 0 1 0-5 2.5 2.5 0 0 1 0 5z"/></svg></div><span class="expansion-item-name">发送定位</span>';
+                }
+                if (!locBtn.dataset.boundTrueLoc) {
+                  locBtn.dataset.boundTrueLoc = '1';
+                  locBtn.addEventListener('click', function(e) { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); openSendLocationModal(); }, true);
+                }
+
                 var voteBtn = Array.from(grid.querySelectorAll('.expansion-item')).find(function(el) { return (el.textContent || '').trim() === '投票'; });
                 if (!voteBtn) { voteBtn = document.createElement('div'); voteBtn.className = 'expansion-item'; voteBtn.id = 'vote-btn'; voteBtn.innerHTML = '<div class="expansion-item-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M5 22q-.825 0-1.412-.587T3 20v-4.55l2.75-3.125l1.425 1.425l-2 2.25h13.65l-1.95-2.2l1.425-1.425L21 15.45V20q0 .825-.587 1.413T19 22zm5.6-7.6l-3.475-3.525Q6.55 10.3 6.55 9.45t.575-1.425l4.9-4.9q.575-.575 1.425-.575t1.425.575L18.4 6.6q.575.575.588 1.412t-.563 1.413l-5 5q-.575.575-1.412.563T10.6 14.4"/></svg></div><span class="expansion-item-name">投票</span>'; }
                 if (!voteBtn.dataset.boundTrueVote) { voteBtn.dataset.boundTrueVote = '1'; voteBtn.addEventListener('click', function(e) { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); openTrueVoteModal(); }, true); }
                 var qnBtn = Array.from(grid.querySelectorAll('.expansion-item')).find(function(el) { return (el.textContent || '').trim() === '问卷'; });
                 if (!qnBtn) { qnBtn = document.createElement('div'); qnBtn.className = 'expansion-item'; qnBtn.id = 'qn-btn'; qnBtn.innerHTML = '<div class="expansion-item-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M5 21q-.825 0-1.412-.587T3 19V5q0-.825.588-1.412T5 3h6.525q.5 0 .75.313t.25.687t-.262.688T11.5 5H5v14h14v-6.525q0-.5.313-.75t.687-.25t.688.25t.312.75V19q0 .825-.587 1.413T19 21zm4-7v-2.425q0-.4.15-.763t.425-.637l8.6-8.6q.3-.3.675-.45t.75-.15q.4 0 .763.15t.662.45L22.425 3q.275.3.425.663T23 4.4t-.137.738t-.438.662l-8.6 8.6q-.275.275-.637.438t-.763.162H10q-.425 0-.712-.288T9 14"/></svg></div><span class="expansion-item-name">问卷</span>'; }
                 if (!qnBtn.dataset.boundTrueQn) { qnBtn.dataset.boundTrueQn = '1'; qnBtn.addEventListener('click', function(e) { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); openTrueQnModal(); }, true); }
-                grid.appendChild(voteBtn); grid.appendChild(qnBtn);
+                grid.appendChild(locBtn); grid.appendChild(voteBtn); grid.appendChild(qnBtn);
               }
 
               // 11) 底栏防串台同步
