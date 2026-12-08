@@ -766,8 +766,17 @@ jobs:
                 navigator.getBattery = function() { return Promise.resolve(batteryObj); };
               }
 
-              // 0.5) 加强海外/梯子环境下的音乐全链路加载速度（并发竞速、超时熔断、缓存预热、即时进度跳转）
+                           // 0.6) 梯子环境专项强化：听歌（流媒体竞速 + 秒跳分秒）与歌词（并发秒出 + 内存缓存）
               function boostMusicProxyPerformance() {
+                var lrcFastCache = new Map();
+                var audioUrlFastCache = new Map();
+
+                function normalizeSongKey(t) {
+                  if (!t) return '';
+                  return (String(t.name || '').trim().toLowerCase() + '::' + String(t.artist || '').trim().toLowerCase());
+                }
+
+                // 1. 扩充多协议音乐节点池，优先竞速响应最快的节点
                 var applyBoost = function() {
                   if (window.MusicProviders && Array.isArray(window.MusicProviders.presets)) {
                     var fastNodes = [
@@ -788,14 +797,73 @@ jobs:
                       }
                     }
                   }
+
+                  // 2. 强化听歌解析与歌词并发抢答 + 缓存，解决“听不了歌”与“歌词加载慢”
+                  if (window.MusicProviders && typeof window.MusicProviders.run === 'function' && !window.MusicProviders.run.__proxyBoosted) {
+                    var origRun = window.MusicProviders.run;
+                    window.MusicProviders.run = async function(type, id, source, options) {
+                      options = options || {};
+                      var cacheTag = type + ':' + source + ':' + id;
+                      if (type === 'lrc' && lrcFastCache.has(cacheTag)) {
+                        return lrcFastCache.get(cacheTag);
+                      }
+                      if (type === 'url' && audioUrlFastCache.has(cacheTag)) {
+                        var hitUrl = audioUrlFastCache.get(cacheTag);
+                        if (hitUrl && (Date.now() - hitUrl.ts < 300000)) return hitUrl.val;
+                      }
+
+                      // 歌词与歌单/搜索并发竞速，缩短单次等待上限（1800ms ~ 2600ms）
+                      var fastOpts = Object.assign({}, options, {
+                        timeoutMs: type === 'lrc' ? 1600 : 2400
+                      });
+
+                      try {
+                        var res = await origRun.call(this, type, id, source, fastOpts);
+                        if (type === 'lrc' && res && res.lyric) {
+                          lrcFastCache.set(cacheTag, res);
+                          var curT = window.MusicPlayer && window.MusicPlayer.current && window.MusicPlayer.current();
+                          if (curT && normalizeSongKey(curT)) {
+                            lrcFastCache.set('lrc:song:' + normalizeSongKey(curT), res);
+                          }
+                        }
+                        if (type === 'url' && res && res.url) {
+                          audioUrlFastCache.set(cacheTag, { val: res, ts: Date.now() });
+                        }
+                        return res;
+                      } catch (err) {
+                        // 歌词兜底：若按 ID 拉取超时/失败，尝试用“歌名 歌手”跨曲库并发搜索补歌词
+                        if (type === 'lrc' && window.MusicPlayer && window.MusicPlayer.current) {
+                          var tNow = window.MusicPlayer.current();
+                          var songKey = tNow ? ('lrc:song:' + normalizeSongKey(tNow)) : '';
+                          if (songKey && lrcFastCache.has(songKey)) return lrcFastCache.get(songKey);
+                          if (tNow && tNow.name) {
+                            var kw = (tNow.name + ' ' + (tNow.artist || '')).trim();
+                            var sRes = await origRun.call(this, 'search', kw, 'netease', { page: 1 }).catch(function() { return null; });
+                            var cand = sRes && sRes.tracks && sRes.tracks[0];
+                            if (cand && cand.id) {
+                              var lRes = await origRun.call(this, 'lrc', cand.lyricId || cand.id, cand.platform || 'netease', {}).catch(function() { return null; });
+                              if (lRes && lRes.lyric) {
+                                if (songKey) lrcFastCache.set(songKey, lRes);
+                                return lRes;
+                              }
+                            }
+                          }
+                        }
+                        throw err;
+                      }
+                    };
+                    window.MusicProviders.run.__proxyBoosted = true;
+                  }
+
+                  // 3. 强化听歌时间跳转（多少分多少秒）：本地即时更新 UI 与 audio.currentTime，不阻塞等待缓冲
                   if (window.MusicPlayer && typeof window.MusicPlayer.seek === 'function' && !window.MusicPlayer.seek.__fastSeeked) {
                     var origSeek = window.MusicPlayer.seek;
                     window.MusicPlayer.seek = function(pos) {
                       var a = window.MusicPlayer.audio;
+                      var target = Math.max(0, Number(pos) || 0);
                       if (a && a.src) {
-                        var target = Math.max(0, Number(pos) || 0);
                         if (Number.isFinite(a.duration) && a.duration > 0) {
-                          target = Math.min(a.duration - 0.05, target);
+                          target = Math.min(Math.max(0, a.duration - 0.05), target);
                         }
                         try {
                           if (typeof a.fastSeek === 'function') a.fastSeek(target);
@@ -804,6 +872,19 @@ jobs:
                           try { a.currentTime = target; } catch (_) {}
                         }
                         if (typeof db !== 'undefined' && db.musicLibrary) db.musicLibrary.position = target;
+                        var cur = window.MusicPlayer.current && window.MusicPlayer.current();
+                        var dur = (Number.isFinite(a.duration) && a.duration > 0) ? a.duration : ((cur && cur.duration) || 1);
+                        var pct = Math.max(0, Math.min(100, (target / dur) * 100));
+                        var fillEl = document.getElementById('ovo-progress-fill');
+                        var thumbEl = document.getElementById('ovo-progress-thumb');
+                        var curEl = document.getElementById('ovo-p-cur');
+                        if (fillEl) fillEl.style.width = pct + '%';
+                        if (thumbEl) thumbEl.style.left = pct + '%';
+                        if (curEl) {
+                          var mm = String(Math.floor(target / 60)).padStart(2, '0');
+                          var ss = String(Math.floor(target % 60)).padStart(2, '0');
+                          curEl.textContent = mm + ':' + ss;
+                        }
                         window.dispatchEvent(new CustomEvent('ovo-music-progress'));
                         if (a.paused && ['playing', 'buffering'].includes(window.MusicPlayer.state.status)) {
                           a.play().catch(function() {});
@@ -815,21 +896,24 @@ jobs:
                     window.MusicPlayer.seek.__fastSeeked = true;
                   }
                 };
-                applyBoost();
-                setTimeout(applyBoost, 400);
-                setTimeout(applyBoost, 1500);
 
+                applyBoost();
+                setTimeout(applyBoost, 300);
+                setTimeout(applyBoost, 1200);
+
+                // 4. 针对音乐与封面接口加速：启用浏览器缓存 + 缩短梯子卡死等待窗口
                 if (!window.__musicFetchAccelerated && typeof window.fetch === 'function') {
                   var origFetch = window.fetch;
                   window.fetch = function(input, init) {
                     var urlStr = typeof input === 'string' ? input : (input && input.url ? input.url : '');
-                    if (/gdstudio\.xyz|qijieya\.cn|imlam\.com|injahow\.cn|jerrynis\.com|scriptnetease\.vercel\.app/i.test(urlStr)) {
+                    if (/gdstudio\.xyz|qijieya\.cn|imlam\.com|injahow\.cn|jerrynis\.com|scriptnetease\.vercel\.app|music\.126\.net|y\.gtimg\.cn/i.test(urlStr)) {
                       var opts = Object.assign({}, init || {});
                       opts.cache = 'force-cache';
                       if (!opts.signal && typeof AbortController !== 'undefined') {
                         var ctrl = new AbortController();
                         opts.signal = ctrl.signal;
-                        setTimeout(function() { try { ctrl.abort(); } catch (e) {} }, 3500);
+                        var limitMs = /lyric|lrc/i.test(urlStr) ? 1800 : 2800;
+                        setTimeout(function() { try { ctrl.abort(); } catch (e) {} }, limitMs);
                       }
                       return origFetch.call(this, input, opts);
                     }
@@ -3185,14 +3269,42 @@ jobs:
                 grid.appendChild(fileBtn); grid.appendChild(locBtn); grid.appendChild(cardBtn); grid.appendChild(voteBtn); grid.appendChild(qnBtn);
               }
 
-              // 动态页面（朋友圈）整合歌曲分享条、支持只发音乐/图片不填文字、防卡死、并提醒所有角色
+                            // 音乐卡片标识（ Music）
+              var APPLE_MUSIC_BADGE_SVG = '<span style="font-size:12px;line-height:1;display:inline-flex;align-items:center;"></span>';
+
+              // 监听 404 聊天中 AI 回复是否接受/拒绝了「一起听邀请」
+              function checkAiTogetherResponseInHistory(chat) {
+                if (!chat || !Array.isArray(chat.history) || !chat.history.length) return;
+                var lastInviteIdx = -1;
+                for (var i = chat.history.length - 1; i >= 0; i--) {
+                  var m = chat.history[i];
+                  if (m && m.role === 'user' && (m.musicTogether || /邀请你一起听/.test(String(m.content || '')))) {
+                    lastInviteIdx = i;
+                    break;
+                  }
+                }
+                if (lastInviteIdx < 0) return;
+                var afterMsgs = chat.history.slice(lastInviteIdx + 1).filter(function(x) { return x && x.role === 'assistant'; });
+                if (!afterMsgs.length) return;
+                var combinedReply = afterMsgs.map(function(x) { return String(x.content || ''); }).join(' ');
+                var cleanReply = combinedReply.replace(/^\[[^\[\]：:]+?的消息[：:]\s*([\s\S]+?)\]$/, '$1');
+                var explicitlyRefused = /(?:拒绝|不去了|下次吧|晚点再听|现在不方便|先不听|没空一起听)/.test(cleanReply);
+                if (window.__onCharRepliedToTogetherInvite) {
+                  window.__onCharRepliedToTogetherInvite(chat.id, !explicitlyRefused);
+                }
+              }
+
+              // 动态页面（朋友圈）整合歌曲分享条、支持多选角色确认发送、免文字防卡死
               var __pendingMomentSong = null;
-              function notifyAllCharsAboutSharedSong(songMeta, captionText) {
+              var __pendingMomentTargetIds = null;
+
+              function notifySelectedCharsAboutSharedSong(songMeta, captionText, targetIds) {
                 if (!songMeta || typeof db === 'undefined' || !Array.isArray(db.characters)) return;
                 var now = Date.now();
                 var myNick = (db.musicProfile && db.musicProfile.userNickname) || '我';
                 var songTitle = '《' + (songMeta.name || '单曲') + '》' + (songMeta.artist ? (' - ' + songMeta.artist) : '');
-                db.characters.forEach(function(ch) {
+                var list = Array.isArray(targetIds) ? db.characters.filter(function(c) { return c && targetIds.indexOf(c.id) >= 0; }) : db.characters;
+                list.forEach(function(ch) {
                   if (!ch) return;
                   ch.history ||= [];
                   var sysNote = '[system: ' + myNick + '刚刚在朋友圈分享了音乐 ' + songTitle + (captionText ? ('，配文：「' + captionText + '」') : '') + '。你可以在聊天或评论中自然提及或回应这首歌。]';
@@ -3206,8 +3318,9 @@ jobs:
                 });
               }
 
-              window.__openMomentsComposeWithSong = function(songMeta) {
+              window.__openMomentsComposeWithSong = function(songMeta, targetIds) {
                 __pendingMomentSong = songMeta || null;
+                __pendingMomentTargetIds = Array.isArray(targetIds) ? targetIds.slice() : null;
                 if (typeof switchScreen === 'function') switchScreen('moments-screen');
                 setTimeout(function() {
                   var compModal = document.getElementById('moment-compose-modal');
@@ -3216,7 +3329,9 @@ jobs:
                     enhanceMomentsMusicShare();
                   } else if (__pendingMomentSong && typeof db !== 'undefined') {
                     var attached = Object.assign({}, __pendingMomentSong);
+                    var targets = __pendingMomentTargetIds;
                     __pendingMomentSong = null;
+                    __pendingMomentTargetIds = null;
                     db.moments ||= [];
                     db.moments.unshift({
                       id: 'mom_' + Date.now(),
@@ -3230,10 +3345,10 @@ jobs:
                       likes: [],
                       comments: []
                     });
-                    notifyAllCharsAboutSharedSong(attached, '');
+                    notifySelectedCharsAboutSharedSong(attached, '', targets);
                     if (typeof renderMoments === 'function') renderMoments();
                     if (typeof saveData === 'function') setTimeout(function() { saveData(); }, 80);
-                    if (typeof showToast === 'function') showToast('已分享到朋友圈并提醒所有好友');
+                    if (typeof showToast === 'function') showToast('已分享到动态');
                   }
                 }, 40);
               };
