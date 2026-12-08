@@ -1638,7 +1638,7 @@ jobs:
                 return text;
               }
 
-              (function hookChatsListPreview() {
+                            (function hookChatsListPreview() {
                 if (window.__chatsPreviewHooked) return;
                 window.__chatsPreviewHooked = true;
 
@@ -1652,25 +1652,60 @@ jobs:
                     if (m.role === 'system' && /^\[system:/i.test(String(m.content || ''))) continue;
                     if (m.fileCard && m.fileCard.name) return '[檔案] ' + String(m.fileCard.name).trim();
                     if (m.contactCard && m.contactCard.name) return '[個人名片] ' + String(m.contactCard.name).trim();
-                    if (m.location && m.location.name) return '[位置] ' + String(m.location.name).trim();
+                    if (m.location) {
+                      var lName = String(m.location.name || '').trim();
+                      return (!lName || lName === '[位置]') ? '[位置]' : ('[位置] ' + lName);
+                    }
                     return formatChatListSummary(m.content || '');
                   }
                   return '';
                 }
 
+                function findPreviewNodeInItem(item, ch) {
+                  // 1. 优先匹配常见类名（确保是叶子节点，不误伤外层容器）
+                  var candidates = item.querySelectorAll('[class*="preview"], [class*="last-msg"], [class*="last-message"], [class*="subtitle"], [class*="desc"], [class*="msg"], [class*="message"]');
+                  for (var i = 0; i < candidates.length; i++) {
+                    var c = candidates[i];
+                    if (c.children.length === 0 && !c.closest('[class*="time"], [class*="badge"], [class*="unread"], [class*="name"], [class*="title"]')) {
+                      return c;
+                    }
+                  }
+                  // 2. 兜底：自动排除昵称、时间、未读红点，剩下的文字节点就是最后一条消息预览
+                  var nameSet = {};
+                  if (ch) {
+                    [ch.remarkName, ch.realName, ch.name, ch.charNickname].forEach(function(n) {
+                      if (n) nameSet[String(n).trim()] = 1;
+                    });
+                  }
+                  var leaves = item.querySelectorAll('div, p, span');
+                  for (var j = leaves.length - 1; j >= 0; j--) {
+                    var el = leaves[j];
+                    if (el.children.length > 0) continue;
+                    if (el.closest('[class*="time"], [class*="date"], [class*="badge"], [class*="unread"], [class*="count"], [class*="avatar"], [class*="name"], [class*="title"]')) continue;
+                    var t = (el.textContent || '').trim();
+                    if (!t || nameSet[t]) continue;
+                    if (/^\d{1,2}:\d{2}$|^\d{1,2}[\/-]\d{1,2}$|^\d+$|^99\+$|^昨天$|^前天$|^刚刚$/.test(t)) continue;
+                    return el;
+                  }
+                  return null;
+                }
+
                 function rewriteChatListSummaries() {
-                  // 优先根据聊天列表项的 data-id 直接读取最后一条消息的对象属性（100% 精准，不受正文长度影响）
-                  document.querySelectorAll('.chat-item[data-id], .chat-list-item[data-id], [data-chat-id]').forEach(function(item) {
+                  var items = document.querySelectorAll('#chat-list-container [data-id], #chat-list [data-id], .chat-list [data-id], .chat-item[data-id], .chat-list-item[data-id], [data-chat-id]');
+                  items.forEach(function(item) {
+                    if (item.closest('#message-area, #chat-room-screen, #chat-screen')) return;
                     var cid = item.dataset.id || item.dataset.chatId || '';
+                    if (!cid) return;
                     var summary = getLastMsgSummaryFromDb(cid);
-                    if (!summary || !/^\[(?:檔案|個人名片|位置)\] /.test(summary)) return;
-                    var previewEl = item.querySelector('.chat-preview, .last-message, .chat-last-msg, .msg-preview, .chat-item-message, .chat-subtitle, .message-preview');
+                    if (!summary || !/^\[(?:檔案|個人名片|位置)\](?: |$)/.test(summary)) return;
+                    var ch = (typeof db !== 'undefined' && Array.isArray(db.characters)) ? db.characters.find(function(x) { return x && x.id === cid; }) : null;
+                    var previewEl = findPreviewNodeInItem(item, ch);
                     if (previewEl && previewEl.textContent !== summary) {
                       previewEl.textContent = summary;
                     }
                   });
 
-                  // 兜底扫描页面中的摘要文本节点（去掉原来 180 字上限）
+                  // 文本兜底扫描
                   var nodes = document.querySelectorAll('#chat-list-container div, #chat-list-container p, #chat-list-container span, .chat-list div, .chat-list p, .chat-list span');
                   for (var i = 0; i < nodes.length; i++) {
                     var el = nodes[i];
@@ -1683,6 +1718,17 @@ jobs:
                       el.textContent = formatted;
                     }
                   }
+                }
+
+                // 挂钩 renderChatList，列表一刷新立刻同步改写
+                var origRender = window.renderChatList;
+                if (typeof origRender === 'function' && !origRender.__previewHooked) {
+                  window.renderChatList = function() {
+                    var r = origRender.apply(this, arguments);
+                    setTimeout(rewriteChatListSummaries, 0);
+                    return r;
+                  };
+                  window.renderChatList.__previewHooked = true;
                 }
 
                 var observer = new MutationObserver(function() {
