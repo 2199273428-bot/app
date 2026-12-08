@@ -4217,7 +4217,7 @@ jobs:
           INJECT_HTML
 
            - name: Initialize Capacitor and Build Unsigned iOS IPA
-        run: |
+           run: |
           if [ ! -f package.json ]; then
             npm init -y
           fi
