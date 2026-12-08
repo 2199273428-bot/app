@@ -284,22 +284,17 @@ jobs:
               --svg-tencent-map-thumb-dark: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 245 74' width='245' height='74'><rect width='245' height='74' rx='2' fill='%231F2329' /><path d='M-10,60 Q45,46 95,58 T195,38 L255,24 L255,80 L-10,80 Z' fill='%231E2E26' opacity='0.75' /><path d='M165,-5 Q180,28 212,46 T255,66' stroke='%231D3A54' stroke-width='8.5' fill='none' stroke-linecap='round' /><path d='M18,6 L52,3 L56,19 L34,22 L32,15 L16,16 Z' fill='%23282C34' /><path d='M72,2 L114,5 L111,21 L88,19 L86,28 L68,25 Z' fill='%23282C34' /><path d='M128,8 L158,2 L164,18 L142,24 L140,16 L126,19 Z' fill='%23282C34' /><path d='M8,36 L44,31 L49,51 L28,55 L25,45 L6,48 Z' fill='%23282C34' /><path d='M64,42 L96,36 L102,60 L78,64 L75,51 L61,53 Z' fill='%23282C34' /><path d='M118,39 L156,33 L162,49 L138,56 L134,47 L115,50 Z' fill='%23282C34' /><path d='M188,50 L228,40 L235,60 L206,68 L202,57 L185,62 Z' fill='%23282C34' /><path d='M202,5 L236,10 L231,27 L198,21 Z' fill='%231E2E26' /><path d='M-10,30 Q75,22 148,34 T255,19' stroke='%23333842' stroke-width='5' fill='none' /><path d='M52,-10 L68,84 M112,-10 L98,84 M174,-10 L152,84' stroke='%23333842' stroke-width='3.8' fill='none' /><path d='M-10,46 L118,24 L255,39' stroke='%23333842' stroke-width='2.8' fill='none' /><path d='M-10,14 Q88,32 172,15 T255,30' stroke='%236B582C' stroke-width='6' fill='none' /><path d='M-10,14 Q88,32 172,15 T255,30' stroke='%23856D37' stroke-width='3' fill='none' /></svg>");
             }
             html, body { background-color: #1a1a1c !important; }
-            * { -webkit-touch-callout: none !important; -webkit-user-select: none !important; user-select: none !important; }
-input, textarea, [contenteditable="true"] {
-  -webkit-touch-callout: default !important;
-  -webkit-user-select: text !important;
-  user-select: text !important;
-}
-.ext-icon-scroll-fix {
-  padding-bottom: 48vh !important;
-  scroll-padding-bottom: 48vh !important;
-}
+                        * { -webkit-touch-callout: none !important; -webkit-user-select: none !important; user-select: none !important; }
+            input, textarea, [contenteditable="true"] {
+              -webkit-touch-callout: default !important;
+              -webkit-user-select: text !important;
+              user-select: text !important;
+            }
+            .ext-icon-scroll-fix {
+              padding-bottom: 48vh !important;
+              scroll-padding-bottom: 48vh !important;
+            }
             img { pointer-events: none !important; }
-            img.message-avatar, .avlib-item img, #moments-screen img, .moments-cover-img, .wx-card-avatar, .ext-stk-chip img, .ext-stk-bubble-img, .ncm-cover-img, .wx-music-cover, .ncm-qr-img { pointer-events: auto !important; }
-            #chat-screen .chat-header, #chat-room-screen .chat-header, #chat-screen .header, .chat-screen .chat-header { position: relative !important; z-index: 60 !important; }
-            #chat-screen.active ~ .bottom-nav, #chat-room-screen.active ~ .bottom-nav, body.in-chat-room .bottom-nav { display: none !important; visibility: hidden !important; opacity: 0 !important; pointer-events: none !important; }
-            body.uwu-comm-active:not(.in-chat-room) .bottom-nav { display: flex !important; visibility: visible !important; opacity: 1 !important; z-index: 9000 !important; }
-            .message-bubble-row .wl-invite + .wl-invite { display: none !important; }
             .wl-deck-wrap, .wl-deck, .wl-card { touch-action: pan-y !important; }
             #cal-modal.visible, #health-modal.visible { display: flex !important; z-index: 9995 !important; }
             #ohni-standalone-screen, #music-standalone-screen { position: fixed !important; inset: 0 !important; width: 100% !important; height: 100% !important; z-index: 9500 !important; background: var(--bg-color, #f8f9fa) !important; display: none !important; flex-direction: column !important; overflow: hidden !important; }
