@@ -4204,17 +4204,21 @@ jobs:
           const indexPath = 'www/index.html';
           if (fs.existsSync(indexPath)) {
             let html = fs.readFileSync(indexPath, 'utf8');
-            const headCode = fs.readFileSync('/tmp/adapter_head.html', 'utf8');
-            const bodyCode = fs.readFileSync('/tmp/adapter_body.html', 'utf8');
-            if (!html.includes('id="ext-adapter-styles"')) {
-              html = html.replace(/<\/head>/i, headCode + '\n</head>');
+            if (fs.existsSync('/tmp/adapter_head.html')) {
+              const headCode = fs.readFileSync('/tmp/adapter_head.html', 'utf8');
+              if (!html.includes('id="ext-adapter-styles"')) {
+                html = html.replace(/<\/head>/i, headCode + '\n</head>');
+              }
             }
-            if (!html.includes('__stringifyHooked')) {
-              html = html.replace(/<\/body>/i, bodyCode + '\n</body>');
+            if (fs.existsSync('/tmp/adapter_body.html')) {
+              const bodyCode = fs.readFileSync('/tmp/adapter_body.html', 'utf8');
+              if (!html.includes('__stringifyHooked')) {
+                html = html.replace(/<\/body>/i, bodyCode + '\n</body>');
+              }
             }
             fs.writeFileSync(indexPath, html, 'utf8');
           }
-                    INJECT_HTML
+          INJECT_HTML
 
       - name: Initialize Capacitor and Build Unsigned iOS IPA
         run: |
