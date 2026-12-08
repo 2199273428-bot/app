@@ -4220,8 +4220,8 @@ jobs:
           }
           INJECT_HTML
 
-            - name: Initialize Capacitor and Build Unsigned iOS IPA
-              run: |
+      - name: Initialize Capacitor and Build Unsigned iOS IPA
+        run: |
           if [ ! -f package.json ]; then
             npm init -y
           fi
@@ -4252,3 +4252,9 @@ jobs:
           mkdir -p Payload
           cp -r "$PWD/build/App.xcarchive/Products/Applications/App.app" Payload/
           zip -qry ../../MiniPhone-Unsigned.ipa Payload
+
+      - name: Upload IPA Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MiniPhone-IPA
+          path: MiniPhone-Unsigned.ipa
