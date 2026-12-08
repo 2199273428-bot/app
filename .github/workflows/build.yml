@@ -654,7 +654,7 @@ jobs:
             .ext-pk-txt { flex: 1; min-width: 0; font-size: 12px; color: #222; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
             .ext-pk-del { flex: none; border: 0; background: #f6eaea; color: #c95a5a; border-radius: 10px; padding: 4px 9px; font-size: 11px; cursor: pointer; }
 
-                        /* 网易云独立音乐 App（统一浅色极简版） */
+                        /* 网易云独立音乐 App（新版极简排版） */
             #music-standalone-screen { background: #f7f8fa !important; color: #191919; font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; }
             #music-standalone-screen.dark-view { background: #121214 !important; color: #f5f6f8; }
             @keyframes ncmSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
@@ -674,7 +674,7 @@ jobs:
             .ncm-sec-title { font-size: 18px; font-weight: 700; color: #191919; display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
             .ncm-sec-sub { font-size: 12px; color: #9aa0a6; }
 
-            /* 推荐歌单横滑 */
+            /* 推荐歌单横滑（图2样式） */
             .ncm-rec-row { display: flex; gap: 11px; overflow-x: auto; -webkit-overflow-scrolling: touch; padding: 0 16px 6px; }
             .ncm-rec-row::-webkit-scrollbar { display: none; }
             .ncm-rec-card { flex: none; width: 126px; cursor: pointer; }
@@ -684,7 +684,7 @@ jobs:
             .ncm-rec-play { position: absolute; right: 7px; bottom: 7px; width: 22px; height: 22px; display: flex; align-items: center; justify-content: center; color: #fff; filter: drop-shadow(0 1px 3px rgba(0,0,0,0.4)); }
             .ncm-rec-name { margin-top: 7px; font-size: 13px; line-height: 1.35; color: #191919; font-weight: 500; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 
-            /* 猜你喜欢 & 搜索结果歌曲行 */
+            /* 猜你喜欢 & 搜索结果歌曲行（无 Hi-Res 标签） */
             .ncm-song-list { padding: 0 16px; }
             .ncm-song-row { display: flex; align-items: center; gap: 12px; padding: 9px 0; cursor: pointer; }
             .ncm-song-row img { width: 46px; height: 46px; border-radius: 8px; object-fit: cover; flex: none; background: #e8eaed; }
@@ -693,27 +693,31 @@ jobs:
             .ncm-song-artist { font-size: 12px; color: #8c9398; margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
             .ncm-song-playbtn { width: 32px; height: 32px; border: 0; background: transparent; color: #333; display: flex; align-items: center; justify-content: center; flex: none; cursor: pointer; }
 
-            /* 2. 搜索页 */
+            /* 2. 搜索页（图5样式） */
             .ncm-search-top { flex: none; padding: calc(env(safe-area-inset-top) + 10px) 14px 10px; display: flex; align-items: center; gap: 8px; background: #f7f8fa; }
             .ncm-search-box { flex: 1; height: 36px; border-radius: 18px; background: #ffffff; border: 1px solid #eceef2; display: flex; align-items: center; padding: 0 12px; gap: 7px; }
             .ncm-search-box input { flex: 1; min-width: 0; border: 0; background: transparent; font-size: 13.5px; color: #191919; outline: none; }
             .ncm-search-go { border: 0; background: transparent; color: #191919; font-size: 14px; font-weight: 600; padding: 4px 6px; cursor: pointer; flex: none; }
-            .ncm-hist-wrap { padding: 6px 16px 14px; }
+            .ncm-cat-row { display: grid; grid-template-columns: repeat(4, 1fr); padding: 6px 16px 12px; text-align: center; }
+            .ncm-cat-btn { border: 0; background: transparent; font-size: 13px; color: #333; font-weight: 600; padding: 6px 0; cursor: pointer; border-right: 1px solid #eceef2; }
+            .ncm-cat-btn:last-child { border-right: 0; }
+            .ncm-hist-wrap { padding: 4px 16px 14px; }
             .ncm-hist-tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
-            .ncm-hist-chip { display: inline-flex; align-items: center; gap: 5px; padding: 5px 11px; border-radius: 14px; background: #fff; font-size: 12px; color: #555; cursor: pointer; border: 1px solid #eceef2; }
-            .ncm-hist-x { color: #b5bac0; font-size: 13px; line-height: 1; padding: 0 2px; }
-            .ncm-rank-row { display: flex; gap: 12px; overflow-x: auto; -webkit-overflow-scrolling: touch; padding: 4px 16px 16px; }
+            .ncm-hist-chip { padding: 5px 12px; border-radius: 14px; background: #fff; font-size: 12px; color: #555; cursor: pointer; border: 1px solid #eceef2; }
+            .ncm-rank-row { display: flex; gap: 12px; overflow-x: auto; -webkit-overflow-scrolling: touch; padding: 0 16px 16px; }
             .ncm-rank-row::-webkit-scrollbar { display: none; }
-            .ncm-rank-card { flex: none; width: 224px; background: #fff; border-radius: 14px; padding: 14px; box-shadow: 0 2px 10px rgba(0,0,0,0.03); }
-            .ncm-rank-head { display: flex; align-items: center; justify-content: space-between; font-size: 15px; font-weight: 700; color: #191919; padding-bottom: 10px; border-bottom: 1px solid #f2f3f5; margin-bottom: 6px; }
+            .ncm-rank-card { flex: none; width: 220px; background: #fff; border-radius: 14px; padding: 14px; box-shadow: 0 2px 10px rgba(0,0,0,0.03); }
+            .ncm-rank-head { display: flex; align-items: center; justify-content: space-between; font-size: 14px; font-weight: 700; color: #191919; padding-bottom: 10px; border-bottom: 1px solid #f2f3f5; margin-bottom: 6px; }
             .ncm-rank-item { display: flex; align-items: center; gap: 10px; padding: 7px 0; font-size: 13px; color: #222; cursor: pointer; }
-            .ncm-rank-num { width: 20px; font-weight: 700; color: #9aa0a6; font-size: 13px; text-align: center; flex: none; }
+            .ncm-rank-num { width: 18px; font-weight: 700; color: #9aa0a6; font-size: 13px; text-align: center; flex: none; }
+            .ncm-rank-item:nth-child(-n+3) .ncm-rank-num { color: #191919; }
             .ncm-rank-kw { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+            .ncm-rank-hot { font-size: 10px; color: #b5bac0; flex: none; }
 
-            /* 3. 我的页面 */
+            /* 3. 我的页面（图6样式：单头像 + 自定义模糊底图 + 专辑/歌单） */
             .ncm-mine-shell { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; overflow: hidden; background: #f2f3f6; }
             .ncm-mine-bg { position: absolute; inset: -24px; background-size: cover; background-position: center; z-index: 0; transform: scale(1.06); }
-            .ncm-mine-veil { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(255,255,255,0.48) 0%, rgba(255,255,255,0.76) 48%, rgba(248,249,251,0.94) 100%); z-index: 1; pointer-events: none; }
+            .ncm-mine-veil { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(255,255,255,0.52) 0%, rgba(255,255,255,0.78) 48%, rgba(248,249,251,0.94) 100%); z-index: 1; pointer-events: none; }
             .ncm-mine-content { position: relative; z-index: 2; flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: calc(env(safe-area-inset-top) + 10px) 16px calc(138px + env(safe-area-inset-bottom)); }
             .ncm-mine-content::-webkit-scrollbar { display: none; }
             .ncm-mine-top { display: flex; align-items: center; justify-content: space-between; }
@@ -738,33 +742,31 @@ jobs:
             .ncm-pl-mini img { width: 100%; aspect-ratio: 1; border-radius: 14px; object-fit: cover; display: block; background: #e5e7eb; box-shadow: 0 4px 12px rgba(0,0,0,0.06); }
             .ncm-pl-mini-name { font-size: 12px; font-weight: 600; color: #333; margin-top: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-            /* 4. 歌单 / 专辑详情页（统一纯白浅色 + 整体下移 + 无底栏） */
-            .ncm-detail-shell { flex: 1; min-height: 0; display: flex; flex-direction: column; background: #ffffff; color: #191919; position: relative; overflow: hidden; }
-            .ncm-detail-scroll { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding-bottom: calc(88px + env(safe-area-inset-bottom)); }
+            /* 4. 歌单 / 专辑详情页（图7样式） */
+            .ncm-detail-shell { flex: 1; min-height: 0; display: flex; flex-direction: column; background: #121214; color: #fff; position: relative; overflow: hidden; }
+            .ncm-detail-scroll { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding-bottom: calc(138px + env(safe-area-inset-bottom)); }
             .ncm-detail-scroll::-webkit-scrollbar { display: none; }
-            .ncm-detail-hero { position: relative; width: 100%; min-height: 395px; display: flex; flex-direction: column; justify-content: space-between; padding: calc(env(safe-area-inset-top) + 16px) 18px 24px; box-sizing: border-box; background-size: cover; background-position: center; background-color: #f2f4f7; }
-            .ncm-detail-hero::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(255,255,255,0.18) 0%, rgba(255,255,255,0.64) 56%, rgba(255,255,255,0.96) 90%, #ffffff 100%); pointer-events: none; }
+            .ncm-detail-hero { position: relative; width: 100%; min-height: 340px; display: flex; flex-direction: column; justify-content: space-between; padding: calc(env(safe-area-inset-top) + 12px) 18px 20px; box-sizing: border-box; background-size: cover; background-position: center; }
+            .ncm-detail-hero::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(18,18,20,0.18) 0%, rgba(18,18,20,0.35) 55%, rgba(18,18,20,0.96) 96%, #121214 100%); pointer-events: none; }
             .ncm-detail-hero > * { position: relative; z-index: 2; }
-            .ncm-detail-shell .ncm-float-bar { bottom: calc(env(safe-area-inset-bottom) + 12px); }
             .ncm-detail-topbar { display: flex; align-items: center; justify-content: space-between; }
-            .ncm-detail-iconbtn { width: 34px; height: 34px; border-radius: 50%; border: 0; background: rgba(255,255,255,0.74); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); color: #191919; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
-            .ncm-detail-kicker { font-size: 11px; letter-spacing: 1px; color: #7a8189; font-weight: 600; margin-bottom: 5px; }
-            .ncm-detail-title { font-size: 23px; font-weight: 800; color: #191919; line-height: 1.25; }
-            .ncm-detail-count { font-size: 12.5px; color: #7a8189; margin-top: 5px; }
-            .ncm-detail-actions { display: flex; align-items: center; gap: 12px; margin-top: 14px; }
-            .ncm-playall-btn { height: 40px; padding: 0 20px; border-radius: 20px; border: 0; background: #191919; color: #ffffff; font-size: 14px; font-weight: 700; display: inline-flex; align-items: center; gap: 7px; cursor: pointer; }
-            .ncm-shuffle-btn { width: 40px; height: 40px; border-radius: 50%; border: 0; background: #eff1f4; color: #191919; display: flex; align-items: center; justify-content: center; cursor: pointer; }
-            .ncm-detail-th { display: flex; align-items: center; padding: 10px 18px 8px; font-size: 11px; color: #9aa0a6; border-bottom: 1px solid #f0f1f4; letter-spacing: 0.6px; }
+            .ncm-detail-iconbtn { width: 34px; height: 34px; border-radius: 50%; border: 0; background: rgba(0,0,0,0.28); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
+            .ncm-detail-kicker { font-size: 11px; letter-spacing: 1px; color: rgba(255,255,255,0.78); font-weight: 600; margin-bottom: 6px; }
+            .ncm-detail-title { font-size: 24px; font-weight: 800; color: #fff; line-height: 1.25; text-shadow: 0 2px 10px rgba(0,0,0,0.35); }
+            .ncm-detail-count { font-size: 12.5px; color: rgba(255,255,255,0.72); margin-top: 6px; }
+            .ncm-detail-actions { display: flex; align-items: center; gap: 12px; margin-top: 16px; }
+            .ncm-playall-btn { height: 42px; padding: 0 22px; border-radius: 21px; border: 0; background: #fff; color: #111; font-size: 14px; font-weight: 700; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+            .ncm-shuffle-btn { width: 42px; height: 42px; border-radius: 50%; border: 0; background: rgba(255,255,255,0.16); color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+            .ncm-detail-th { display: flex; align-items: center; padding: 10px 18px 8px; font-size: 11px; color: rgba(255,255,255,0.4); border-bottom: 1px solid rgba(255,255,255,0.06); letter-spacing: 0.6px; }
             .ncm-detail-row { display: flex; align-items: center; gap: 12px; padding: 10px 18px; cursor: pointer; }
-            .ncm-detail-num { width: 22px; font-size: 13px; color: #9aa0a6; text-align: center; flex: none; }
-            .ncm-detail-row img { width: 44px; height: 44px; border-radius: 8px; object-fit: cover; flex: none; background: #eceef2; }
+            .ncm-detail-num { width: 22px; font-size: 13px; color: rgba(255,255,255,0.45); text-align: center; flex: none; }
+            .ncm-detail-row img { width: 44px; height: 44px; border-radius: 8px; object-fit: cover; flex: none; background: #26282e; }
             .ncm-detail-song { flex: 1; min-width: 0; }
-            .ncm-detail-sname { font-size: 14.5px; font-weight: 600; color: #191919; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-            .ncm-detail-sart { font-size: 12px; color: #8c9398; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-            .ncm-detail-heart { border: 0; background: transparent; color: #555; width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; flex: none; cursor: pointer; }
-            .ncm-detail-del { border: 0; background: transparent; color: #b5bac0; width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; flex: none; cursor: pointer; font-size: 16px; }
+            .ncm-detail-sname { font-size: 14.5px; font-weight: 600; color: #f5f6f8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+            .ncm-detail-sart { font-size: 12px; color: rgba(255,255,255,0.52); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+            .ncm-detail-heart { border: 0; background: transparent; color: rgba(255,255,255,0.85); width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; flex: none; cursor: pointer; }
 
-            /* 5. 底部悬浮音乐条 */
+            /* 5. 底部悬浮音乐条（图3、图4样式：黑胶封面 + 自动滚动纯黑歌名/淡灰歌手 + 环形进度按钮） */
             .ncm-float-bar { position: fixed; left: 14px; right: 14px; bottom: calc(env(safe-area-inset-bottom) + 60px); height: 48px; border-radius: 24px; background: rgba(255,255,255,0.96); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); box-shadow: 0 6px 22px rgba(0,0,0,0.09), 0 0 0 1px rgba(0,0,0,0.04); display: flex; align-items: center; gap: 11px; padding: 0 14px 0 3px; z-index: 9525; cursor: pointer; box-sizing: border-box; }
             .ncm-float-disc { width: 44px; height: 44px; border-radius: 50%; background: radial-gradient(circle, #18191c 0%, #0d0e10 70%, #24262b 100%); display: flex; align-items: center; justify-content: center; flex: none; animation: ncmSpin 18s linear infinite; animation-play-state: paused; }
             .ncm-float-disc.playing { animation-play-state: running; }
@@ -780,10 +782,12 @@ jobs:
 
             /* 6. 底部三区域导航栏（首页 / 搜索 / 我的） */
             .ncm-bot-nav { position: fixed; left: 0; right: 0; bottom: 0; height: calc(54px + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); background: rgba(255,255,255,0.97); border-top: 1px solid rgba(0,0,0,0.06); display: grid; grid-template-columns: repeat(3, 1fr); align-items: center; z-index: 9520; }
+            .ncm-bot-nav.dark-nav { background: rgba(18,18,20,0.96); border-top-color: rgba(255,255,255,0.08); }
             .ncm-nav-item { border: 0; background: transparent; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: #9aa0a6; font-size: 10.5px; font-weight: 500; cursor: pointer; padding: 4px 0; }
             .ncm-nav-item.active { color: #191919; font-weight: 700; }
+            .ncm-bot-nav.dark-nav .ncm-nav-item.active { color: #ffffff; }
 
-            /* 7. 全屏黑胶播放器 */
+            /* 7. 全屏黑胶播放器（点底部悬浮条展开） */
             .ncm-player-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; background: radial-gradient(circle at 50% 34%, #282a30 0%, #141416 68%, #0c0c0e 100%); color: #fff; position: relative; }
             .ncm-top-bar { flex: none; padding: calc(env(safe-area-inset-top) + 10px) 16px 6px; display: flex; align-items: center; justify-content: space-between; z-index: 6; }
             .ncm-top-btn { width: 36px; height: 36px; border: 0; background: transparent; color: rgba(255,255,255,0.88); display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
@@ -3585,45 +3589,27 @@ jobs:
               // =========================================================================
               // 网易云独立音乐 App：扫码/验证码登录 + 全SVG + 我的主页自定义 + 4~5条动态渐隐气泡 + 手动触发回复 + 分享/动态/随机陌生AI
               // =========================================================================
-                                         function setupMusicStandaloneApp() {
-                var DEFAULT_COVER = "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><rect width="120" height="120" fill="#eef0f3"/><circle cx="60" cy="60" r="34" fill="#d8dde4"/><circle cx="60" cy="60" r="10" fill="#ffffff"/></svg>');
-                var DEFAULT_BG = "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 260"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#e3e7ed"/><stop offset="100%" stop-color="#cfd6e0"/></linearGradient></defs><rect width="400" height="260" fill="url(#g)"/></svg>');
+                            function setupMusicStandaloneApp() {
+                var DEFAULT_COVER = "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><rect width="120" height="120" fill="#262930"/><circle cx="60" cy="60" r="36" fill="#141518"/><circle cx="60" cy="60" r="12" fill="#ec4141"/></svg>');
+                var DEFAULT_BG = "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 260"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#dfe4ea"/><stop offset="100%" stop-color="#c8d1dc"/></linearGradient></defs><rect width="400" height="260" fill="url(#g)"/></svg>');
 
                 var ICONS = {
                   home: '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6h-5v6H4a1 1 0 0 1-1-1z"/></svg>',
-                  searchNav: '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
                   mine: '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4.5 20c0-3.6 3.4-6 7.5-6s7.5 2.4 7.5 6"/></svg>',
                   shuffle: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>',
-                  edit: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>',
-                  trash: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg>'
+                  edit: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>'
                 };
 
-                var FALLBACK_REC_POOL = [
-                  { id: 'rec_1', name: '深夜情绪与城市民谣', tag: '民谣', q: '房东的猫 赵雷' },
-                  { id: 'rec_2', name: '华语热歌单曲循环', tag: '热门', q: '周杰伦 林俊杰' },
-                  { id: 'rec_3', name: '日语温柔治愈精选', tag: '日系', q: '米津玄师 宇多田光' },
-                  { id: 'rec_4', name: '欧美流行与 R&B', tag: '欧美', q: 'Taylor Swift The Weeknd' },
-                  { id: 'rec_5', name: '港乐黄金年代经典', tag: '粤语', q: '陈奕迅 杨千嬅' },
-                  { id: 'rec_6', name: '微醺爵士与复古灵魂', tag: 'R&B', q: '陶喆 方大同' },
-                  { id: 'rec_7', name: '独立摇滚与乐队现场', tag: '摇滚', q: '万能青年旅店 草东没有派对' },
-                  { id: 'rec_8', name: '落日兜风 City Pop', tag: '复古', q: '竹内玛莉亚 山下达郎' },
-                  { id: 'rec_9', name: '雨天咖啡馆轻音乐', tag: '纯音', q: '久石让 坂本龙一' },
-                  { id: 'rec_10', name: '韩语温柔抒情 OST', tag: '韩语', q: 'IU 太妍' },
-                  { id: 'rec_11', name: '华语女声治愈系', tag: '女声', q: '孙燕姿 梁静茹' },
-                  { id: 'rec_12', name: '说唱节拍与夜色', tag: '说唱', q: '马思唯 谢帝' }
+                var REC_PLAYLISTS = [
+                  { id: 'rec_1', name: '深夜情绪与城市民谣', tag: '推荐', q: '民谣 抒情', cover: DEFAULT_COVER },
+                  { id: 'rec_2', name: '华语热歌单曲循环', tag: '热门', q: '周杰伦 林俊杰', cover: DEFAULT_COVER },
+                  { id: 'rec_3', name: '日语温柔治愈精选', tag: '日系', q: '米津玄师 宇多田光', cover: DEFAULT_COVER },
+                  { id: 'rec_4', name: '欧美流行与 R&B', tag: '欧美', q: 'Taylor Swift R&B', cover: DEFAULT_COVER }
                 ];
 
-                var GUESS_POOL = [
-                  '周杰伦', '陈奕迅', '陶喆', '方大同', '林俊杰', '孙燕姿', '邓紫棋', '郭顶',
-                  '告五人', '王菲', '蔡依林', '李荣浩', '毛不易', '单依纯', 'Taylor Swift', '米津玄师'
-                ];
-
-                var DEFAULT_RANKS = [
-                  { title: '热歌榜', ncmId: 3778678, items: ['海屿你', '我不难过', '于是', '99', '愿与愁', '嗜好', '成全', '10000小时', '恋人', '左转灯', '两难', '天龙八部之宿敌', '罗生门', '晴天', '七里香', '爱我还是他', '普通朋友', '富士山下', '水星记', '凄美地'] },
-                  { title: '飙升榜', ncmId: 19723756, items: ['我不难过', '10000小时', '敷衍', '小熊', 'Pale Moonlight', '一个夏天', '九分之三', '九张机', '王座之上', '好不容易', '雨中雨', '25°C', '极美', '晚风心里吹', '你瞒我瞒', '若把你', '乌梅子酱', '唯一', '冬眠', '慢冷'] },
-                  { title: '新歌榜', ncmId: 3779629, items: ['恋人', '如果可以', '跳楼机', '春庭雪', '在加纳共和国离婚', '小美满', '上春山', '身骑白马', '租购', '兰亭序', '素颜', '玫瑰窃贼', '落在生命里的光', '还是会想你', '予你', '有我呢', '风驶过的声音', '无名的人', '如愿', '孤勇者'] },
-                  { title: '原创榜', ncmId: 2884035, items: ['水星记', '凄美地', '我用什么把你留住', '山海', '大风吹', '安和桥', '斑马斑马', '理想三旬', '奇妙能力歌', '虚拟', '走马', '春风十里', '南山南', '莉莉安', '米店', '去大理', '南方姑娘', '成都', '画', '无法长大'] },
-                  { title: '热搜榜', ncmId: 'hotsearch', items: ['周杰伦', '陶喆', '陈奕迅', '方大同', '林俊杰', '邓紫棋', '孙燕姿', 'Taylor Swift', '郭顶', '告五人', '毛不易', '单依纯', '蔡依林', '王力宏', '杨千嬅', '李荣浩', '米津玄师', '陈粒', '王菲', '薛之谦'] }
+                var RANK_CARDS = [
+                  { title: '热搜榜', items: ['周杰伦', '陈奕迅', '陶喆', '邓紫棋', '林俊杰', '方大同'] },
+                  { title: '氛围榜', items: ['纯音乐 助眠', 'City Pop', '独立摇滚', '粤语经典', 'Lo-Fi', '影视原声'] }
                 ];
 
                 var scr = document.getElementById('music-standalone-screen');
@@ -3634,358 +3620,59 @@ jobs:
                 window.__extMusicAudio = audio;
 
                 var state = window.__extMusicState || {
-                  view: 'home',
+                  view: 'home', // 'home' | 'search' | 'mine' | 'detail' | 'player'
                   lastTab: 'home',
-                  detailTarget: null,
+                  detailTarget: null, // { type: 'fav'|'recent'|'custom'|'rec', title, cover, tracks, id }
                   showLyrics: false,
                   playlist: [],
                   favorites: [],
-                  favCover: '',
                   favPrivate: false,
                   customPlaylists: [],
                   recentPlays: [],
                   homeSongs: [],
-                  dailySongs: [],
-                  dailyOffset: 0,
-                  liveRecPlaylists: [],
-                  liveRanks: [],
-                  recOffset: 0,
-                  recCache: {},
-                  guessCursor: 0,
-                  searchHistory: ['陶喆', '周杰伦', '方大同'],
+                  searchHistory: ['周杰伦', '陶喆', 'R&B'],
                   searchResults: [],
                   lastQuery: '',
                   currentIndex: -1,
                   playing: false,
                   lyrics: [],
-                  ncmCookie: '',
-                  ncmUid: '',
                   profile: {
                     nickname: '云村听友',
                     bio: '把喜欢的旋律装进口袋',
                     avatar: DEFAULT_AVATAR,
-                    bgImage: '',
-                    bgBlur: 18,
-                    statListen: '1292',
-                    statLevel: 'Lv.7',
-                    statFollowing: '18',
-                    statFans: '26'
+                    bgImage: DEFAULT_BG,
+                    level: 7,
+                    villageAge: '村龄 3 年',
+                    playCountTotal: 128
                   }
                 };
                 window.__extMusicState = state;
 
                 try {
-                  var savedM = JSON.parse(localStorage.getItem('uwu_music_state_v6') || localStorage.getItem('uwu_music_state_v5') || localStorage.getItem('uwu_music_state_v4') || 'null');
+                  var savedM = JSON.parse(localStorage.getItem('uwu_music_state_v4') || localStorage.getItem('uwu_music_state_v3') || 'null');
                   if (savedM && typeof savedM === 'object') {
                     if (Array.isArray(savedM.playlist)) state.playlist = savedM.playlist;
                     if (Array.isArray(savedM.favorites)) state.favorites = savedM.favorites;
-                    if (typeof savedM.favCover === 'string') state.favCover = savedM.favCover;
                     if (typeof savedM.favPrivate === 'boolean') state.favPrivate = savedM.favPrivate;
                     if (Array.isArray(savedM.customPlaylists)) state.customPlaylists = savedM.customPlaylists;
                     if (Array.isArray(savedM.recentPlays)) state.recentPlays = savedM.recentPlays;
                     if (Array.isArray(savedM.searchHistory)) state.searchHistory = savedM.searchHistory;
-                    if (savedM.recCache && typeof savedM.recCache === 'object') state.recCache = savedM.recCache;
-                    if (typeof savedM.recOffset === 'number') state.recOffset = savedM.recOffset;
-                    if (typeof savedM.guessCursor === 'number') state.guessCursor = savedM.guessCursor;
-                    if (typeof savedM.ncmCookie === 'string') state.ncmCookie = savedM.ncmCookie;
-                    if (savedM.ncmUid) state.ncmUid = savedM.ncmUid;
                     if (savedM.profile && typeof savedM.profile === 'object') Object.assign(state.profile, savedM.profile);
                   }
                 } catch (e) {}
 
                 function saveMusicState() {
                   try {
-                    var slimRec = {};
-                    Object.keys(state.recCache || {}).forEach(function(k) {
-                      var item = state.recCache[k];
-                      if (item && Array.isArray(item.tracks)) slimRec[k] = { cover: item.cover || '', tracks: item.tracks.slice(0, 20) };
-                    });
-                    localStorage.setItem('uwu_music_state_v6', JSON.stringify({
+                    localStorage.setItem('uwu_music_state_v4', JSON.stringify({
                       playlist: state.playlist.slice(0, 60),
                       favorites: state.favorites.slice(0, 120),
-                      favCover: state.favCover || '',
                       favPrivate: state.favPrivate,
-                      customPlaylists: state.customPlaylists.slice(0, 25),
+                      customPlaylists: state.customPlaylists.slice(0, 20),
                       recentPlays: state.recentPlays.slice(0, 50),
                       searchHistory: state.searchHistory.slice(0, 12),
-                      recCache: slimRec,
-                      recOffset: state.recOffset || 0,
-                      guessCursor: state.guessCursor || 0,
-                      ncmCookie: state.ncmCookie || '',
-                      ncmUid: state.ncmUid || '',
                       profile: state.profile
                     }));
                   } catch (e) {}
-                }
-
-                // === 网易云官方接口直连加密引擎 (weapi + CapacitorHttp) ===
-                var NCM_PRESET_KEY = '0CoJUm6Qyw8W8jud';
-                var NCM_IV = '0102030405060708';
-                var NCM_B62 = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
-                var NCM_MOD = BigInt('0x00e0b509f6259df8642dbc35662901477df22677ec152b5ff68ace615bb7b725152b3ab17a876aea8a5aa76d2e417629ec4ee341f56135fccf695280104e0312ecbda92557c93870114af6c9d05c4f7f0c3685b7a46bee255932575cce10b424d813cfe4875d3e82047b97ddef52741d546b8e289dc6935b3ece0462db0a22b8e7');
-
-                function ncmModPow(base, exp, mod) {
-                  var res = 1n, b = base % mod, e = exp;
-                  while (e > 0n) { if (e & 1n) res = (res * b) % mod; e >>= 1n; b = (b * b) % mod; }
-                  return res;
-                }
-
-                async function ncmAesBase64(plainText, keyStr) {
-                  var enc = new TextEncoder();
-                  var key = await crypto.subtle.importKey('raw', enc.encode(keyStr), { name: 'AES-CBC' }, false, ['encrypt']);
-                  var buf = await crypto.subtle.encrypt({ name: 'AES-CBC', iv: enc.encode(NCM_IV) }, key, enc.encode(plainText));
-                  var bytes = new Uint8Array(buf), bin = '';
-                  for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-                  return btoa(bin);
-                }
-
-                async function ncmWeapiEncrypt(obj) {
-                  var text = JSON.stringify(obj || {});
-                  var secKey = '';
-                  for (var i = 0; i < 16; i++) secKey += NCM_B62[Math.floor(Math.random() * 62)];
-                  var step1 = await ncmAesBase64(text, NCM_PRESET_KEY);
-                  var params = await ncmAesBase64(step1, secKey);
-                  var revHex = '';
-                  for (var j = secKey.length - 1; j >= 0; j--) revHex += secKey.charCodeAt(j).toString(16).padStart(2, '0');
-                  var encSecKey = ncmModPow(BigInt('0x' + revHex), 0x10001n, NCM_MOD).toString(16).padStart(256, '0');
-                  return { params: params, encSecKey: encSecKey };
-                }
-
-                function mergeSetCookie(oldCookie, setCookieHeader) {
-                  var map = {};
-                  String(oldCookie || '').split(';').forEach(function(pair) {
-                    var idx = pair.indexOf('=');
-                    if (idx > 0) map[pair.slice(0, idx).trim()] = pair.slice(idx + 1).trim();
-                  });
-                  var rawList = Array.isArray(setCookieHeader) ? setCookieHeader : String(setCookieHeader || '').split(/,(?=\s*[A-Za-z0-9_-]+=)/);
-                  rawList.forEach(function(line) {
-                    var first = String(line || '').split(';')[0] || '';
-                    var idx = first.indexOf('=');
-                    if (idx > 0) map[first.slice(0, idx).trim()] = first.slice(idx + 1).trim();
-                  });
-                  if (!map.os) map.os = 'pc';
-                  if (!map.appver) map.appver = '2.9.7';
-                  return Object.keys(map).map(function(k) { return k + '=' + map[k]; }).join('; ');
-                }
-
-                async function ncmDirectPost(apiPath, payload) {
-                  var http = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.CapacitorHttp;
-                  if (!http || typeof http.post !== 'function') throw new Error('NO_CAP_HTTP');
-                  var csrf = (state.ncmCookie || '').match(/__csrf=([^;]+)/);
-                  var bodyObj = Object.assign({}, payload || {}, { csrf_token: csrf ? csrf[1] : '' });
-                  var encrypted = await ncmWeapiEncrypt(bodyObj);
-                  var res = await http.post({
-                    url: 'https://music.163.com/weapi' + apiPath + (csrf ? ('?csrf_token=' + csrf[1]) : ''),
-                    headers: {
-                      'Content-Type': 'application/x-www-form-urlencoded',
-                      'Referer': 'https://music.163.com/',
-                      'User-Agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15',
-                      'Cookie': state.ncmCookie || 'os=pc; appver=2.9.7'
-                    },
-                    data: 'params=' + encodeURIComponent(encrypted.params) + '&encSecKey=' + encodeURIComponent(encrypted.encSecKey)
-                  });
-                  var sc = res && res.headers && (res.headers['Set-Cookie'] || res.headers['set-cookie']);
-                  var data = typeof res.data === 'string' ? JSON.parse(res.data) : res.data;
-                  return { data: data, setCookie: sc || '' };
-                }
-
-                function mapNcmSong(s) {
-                  if (!s || !s.id) return null;
-                  var artists = Array.isArray(s.ar || s.artists) ? (s.ar || s.artists).map(function(a) { return a.name; }).filter(Boolean).join(' / ') : '未知歌手';
-                  var cov = (s.al && s.al.picUrl) || (s.album && s.album.picUrl) || DEFAULT_COVER;
-                  return { id: 'ncm_' + s.id, ncmId: s.id, name: s.name || '未知歌曲', artist: artists, cover: cov.replace(/^http:/, 'https:') + '?param=300y300', url: '', lrcUrl: '' };
-                }
-
-                async function fetchNcmPlaylistTracks(plId) {
-                  try {
-                    var res = await ncmDirectPost('/v6/playlist/detail', { id: plId, n: 50, s: 0 });
-                    var list = (res.data && res.data.playlist && res.data.playlist.tracks) || [];
-                    return list.map(mapNcmSong).filter(Boolean);
-                  } catch (e) { return []; }
-                }
-
-                var __liveSynced = false;
-                async function syncLiveNeteaseData(force) {
-                  if (__liveSynced && !force) return;
-                  __liveSynced = true;
-                  try {
-                    // 1. 推荐歌单（已登录拉取每日推荐歌单 + 全站精选；未登录拉取全站精选）
-                    var recs = [];
-                    if (state.ncmCookie && state.ncmCookie.indexOf('MUSIC_U=') >= 0) {
-                      try {
-                        var dr = await ncmDirectPost('/v1/discovery/recommend/resource', {});
-                        if (dr.data && Array.isArray(dr.data.recommend)) {
-                          dr.data.recommend.forEach(function(p) {
-                            recs.push({ id: 'ncm_pl_' + p.id, ncmId: p.id, name: p.name, tag: '日推', cover: (p.picUrl || DEFAULT_COVER).replace(/^http:/, 'https:') + '?param=300y300' });
-                          });
-                        }
-                      } catch (e) {}
-                    }
-                    try {
-                      var pr = await ncmDirectPost('/personalized/playlist', { limit: 16, total: true, n: 1000 });
-                      if (pr.data && Array.isArray(pr.data.result)) {
-                        pr.data.result.forEach(function(p) {
-                          if (!recs.some(function(x) { return x.ncmId === p.id; })) {
-                            recs.push({ id: 'ncm_pl_' + p.id, ncmId: p.id, name: p.name, tag: '精选', cover: (p.picUrl || DEFAULT_COVER).replace(/^http:/, 'https:') + '?param=300y300' });
-                          }
-                        });
-                      }
-                    } catch (e) {}
-                    if (recs.length) state.liveRecPlaylists = recs;
-
-                    // 2. 已登录时同步每日推荐歌曲（猜你喜欢）与个人歌单
-                    if (state.ncmCookie && state.ncmCookie.indexOf('MUSIC_U=') >= 0) {
-                      try {
-                        var ds = await ncmDirectPost('/v3/discovery/recommend/songs', {});
-                        var daily = (ds.data && ds.data.data && ds.data.data.dailySongs) || [];
-                        if (daily.length) {
-                          state.dailySongs = daily.map(mapNcmSong).filter(Boolean);
-                          state.homeSongs = state.dailySongs.slice(0, 12);
-                        }
-                      } catch (e) {}
-                      if (state.ncmUid) {
-                        try {
-                          var up = await ncmDirectPost('/user/playlist', { uid: state.ncmUid, limit: 20, offset: 0 });
-                          var pls = (up.data && up.data.playlist) || [];
-                          if (pls.length) {
-                            // 第一张通常是「我喜欢的音乐」，其余同步进我的歌单
-                            var myFavPl = pls[0];
-                            if (myFavPl && myFavPl.id) {
-                              var favTracks = await fetchNcmPlaylistTracks(myFavPl.id);
-                              if (favTracks.length) state.favorites = favTracks;
-                            }
-                            pls.slice(1, 13).forEach(function(pl) {
-                              var cid = 'ncm_u_' + pl.id;
-                              if (!state.customPlaylists.some(function(x) { return x.id === cid; })) {
-                                state.customPlaylists.push({ id: cid, ncmId: pl.id, name: pl.name, cover: (pl.coverImgUrl || '').replace(/^http:/, 'https:') + '?param=300y300', isPrivate: !!pl.privacy, tracks: [] });
-                              }
-                            });
-                            saveMusicState();
-                          }
-                        } catch (e) {}
-                      }
-                    }
-
-                    // 3. 实时同步热搜榜 + 热歌/飙升/新歌/原创榜（每个榜前20首）
-                    var builtRanks = [];
-                    try {
-                      var hs = await ncmDirectPost('/hotsearchlist/get', {});
-                      var hList = (hs.data && hs.data.data) || [];
-                      if (hList.length) builtRanks.push({ title: '热搜榜', items: hList.slice(0, 20).map(function(x) { return x.searchWord || x.first; }).filter(Boolean) });
-                    } catch (e) {}
-                    var chartDefs = [
-                      { title: '热歌榜', id: 3778678 },
-                      { title: '飙升榜', id: 19723756 },
-                      { title: '新歌榜', id: 3779629 },
-                      { title: '原创榜', id: 2884035 }
-                    ];
-                    for (var ci = 0; ci < chartDefs.length; ci++) {
-                      try {
-                        var cd = chartDefs[ci];
-                        var ct = await fetchNcmPlaylistTracks(cd.id);
-                        if (ct.length) builtRanks.push({ title: cd.title, items: ct.slice(0, 20).map(function(t) { return t.name; }), tracks: ct.slice(0, 20) });
-                      } catch (e) {}
-                    }
-                    if (builtRanks.length) state.liveRanks = builtRanks;
-                    renderMusicScreen();
-                  } catch (e) {}
-                }
-
-                // === 网易云扫码登录弹窗 ===
-                function openNcmLoginModal() {
-                  var pollTimer = null;
-                  function stopPoll() { if (pollTimer) { clearInterval(pollTimer); pollTimer = null; } }
-                  var isLogged = !!(state.ncmCookie && state.ncmCookie.indexOf('MUSIC_U=') >= 0);
-
-                  var html =
-                    '<div class="ext-cmodal-head"><div><h3>网易云扫码登录</h3><div class="ext-cmodal-sub">' + (isLogged ? '已登录，自动同步日推、红心与歌单' : '截图保存二维码，打开网易云 App 扫一扫确认') + '</div></div><button type="button" class="ext-cmodal-close" id="nl-close">' + SVG.close + '</button></div>' +
-                    '<div class="ext-cmodal-body" style="text-align:center;">' +
-                      (isLogged
-                        ? '<div style="padding:18px 0;font-size:13.5px;color:#333;">当前账号：<b>' + escHtml(state.profile.nickname) + '</b><br><span style="font-size:12px;color:#8c9398;">点击下方可立即重新同步或退出登录</span></div>'
-                        : '<div id="ncm-qr-box" style="width:176px;height:176px;margin:6px auto 10px;border-radius:14px;background:#f4f5f7;display:flex;align-items:center;justify-content:center;overflow:hidden;border:1px solid #eceef0;"><span style="font-size:12px;color:#8c9398;">正在生成二维码...</span></div><div id="ncm-qr-st" style="font-size:12px;color:#666;margin-bottom:6px;">等待扫码...</div>') +
-                    '</div>' +
-                    '<div class="ext-cmodal-foot">' +
-                      (isLogged
-                        ? '<button type="button" id="nl-logout" class="ext-cbtn ghost">退出登录</button><button type="button" id="nl-resync" class="ext-cbtn">立即同步</button>'
-                        : '<button type="button" id="nl-refresh" class="ext-cbtn ghost">刷新二维码</button>') +
-                    '</div>';
-
-                  showCenterModal(html, function(ov, close) {
-                    var safeClose = function() { stopPoll(); close(); };
-                    ov.querySelector('#nl-close').addEventListener('click', safeClose);
-                    if (isLogged) {
-                      ov.querySelector('#nl-logout').addEventListener('click', function() {
-                        state.ncmCookie = ''; state.ncmUid = ''; state.dailySongs = [];
-                        saveMusicState(); renderMusicScreen(); safeClose();
-                        if (typeof showToast === 'function') showToast('已退出网易云账号');
-                      });
-                      ov.querySelector('#nl-resync').addEventListener('click', async function() {
-                        if (typeof showToast === 'function') showToast('正在同步网易云数据...');
-                        await syncLiveNeteaseData(true);
-                        safeClose();
-                        if (typeof showToast === 'function') showToast('同步完成');
-                      });
-                      return;
-                    }
-
-                    async function loadQr() {
-                      stopPoll();
-                      var box = ov.querySelector('#ncm-qr-box'), st = ov.querySelector('#ncm-qr-st');
-                      try {
-                        var kRes = await ncmDirectPost('/login/qrcode/unikey', { type: 1 });
-                        var unikey = kRes.data && kRes.data.unikey;
-                        if (!unikey) throw new Error('NO_KEY');
-                        var qrUrl = 'https://music.163.com/login?codekey=' + unikey;
-                        var imgSrc = 'https://api.qrserver.com/v1/create-qr-code/?size=180x180&margin=8&data=' + encodeURIComponent(qrUrl);
-                        if (box) box.innerHTML = '<img src="' + imgSrc + '" style="width:168px;height:168px;display:block;">';
-                        if (st) st.textContent = '请截屏后用网易云音乐 App 扫一扫';
-                        pollTimer = setInterval(async function() {
-                          try {
-                            var cRes = await ncmDirectPost('/login/qrcode/client/login', { key: unikey, type: 1 });
-                            var code = cRes.data && cRes.data.code;
-                            if (code === 802 && st) st.textContent = '已扫码，请在网易云 App 点击确认登录...';
-                            else if (code === 800 && st) { st.textContent = '二维码已过期，请点击刷新'; stopPoll(); }
-                            else if (code === 803) {
-                              stopPoll();
-                              state.ncmCookie = mergeSetCookie(state.ncmCookie, cRes.setCookie);
-                              try {
-                                var acc = await ncmDirectPost('/nuser/account/get', {});
-                                var prof = acc.data && acc.data.profile;
-                                if (prof) {
-                                  state.ncmUid = prof.userId;
-                                  if (prof.nickname) state.profile.nickname = prof.nickname;
-                                  if (prof.avatarUrl) state.profile.avatar = prof.avatarUrl.replace(/^http:/, 'https:');
-                                }
-                              } catch (e) {}
-                              saveMusicState();
-                              if (typeof showToast === 'function') showToast('登录成功，正在同步歌单与日推...');
-                              safeClose();
-                              await syncLiveNeteaseData(true);
-                            }
-                          } catch (err) {}
-                        }, 2500);
-                      } catch (e) {
-                        if (box) box.innerHTML = '<span style="font-size:11.5px;color:#e05252;padding:12px;">请先按第一步开启 CapacitorHttp 后重新打包</span>';
-                      }
-                    }
-                    loadQr();
-                    ov.querySelector('#nl-refresh').addEventListener('click', loadQr);
-                  });
-                }
-
-                function pickLocalImage(onPicked) {
-                  var inp = document.createElement('input');
-                  inp.type = 'file'; inp.accept = 'image/*';
-                  inp.style.cssText = 'position:fixed;left:-9999px;opacity:0;';
-                  document.body.appendChild(inp);
-                  inp.onchange = function() {
-                    var f = inp.files && inp.files[0];
-                    if (!f) { inp.remove(); return; }
-                    var rd = new FileReader();
-                    rd.onload = function() { if (typeof rd.result === 'string') onPicked(rd.result); inp.remove(); };
-                    rd.readAsDataURL(f);
-                  };
-                  inp.click();
                 }
 
                 function parseLrc(lrcStr) {
@@ -4011,27 +3698,24 @@ jobs:
                   var q = String(keyword || '').trim();
                   if (!q) return [];
                   var list = [];
-                  // 1. 优先走网易云官方直连搜索
                   try {
-                    var nr = await ncmDirectPost('/cloudsearch/get/web', { s: q, type: 1, limit: 20, offset: 0 });
-                    var songs = (nr.data && nr.data.result && nr.data.result.songs) || [];
-                    if (songs.length) list = songs.map(mapNcmSong).filter(Boolean);
+                    var r1 = await fetch('https://api.i-meto.com/meting/api?server=netease&type=search&id=' + encodeURIComponent(q));
+                    var d1 = await r1.json();
+                    if (Array.isArray(d1) && d1.length) {
+                      d1.forEach(function(item, idx) {
+                        if (!item || !item.url) return;
+                        list.push({
+                          id: 'ne_' + (item.id || idx) + '_' + Date.now(),
+                          name: item.name || item.title || '未知歌曲',
+                          artist: item.artist || item.author || '未知歌手',
+                          cover: item.pic || DEFAULT_COVER,
+                          url: item.url,
+                          lrcUrl: item.lrc || ''
+                        });
+                      });
+                    }
                   } catch (e) {}
 
-                  // 2. 兜底 Meting 公开音源
-                  if (!list.length) {
-                    try {
-                      var r1 = await fetch('https://api.i-meto.com/meting/api?server=netease&type=search&id=' + encodeURIComponent(q));
-                      var d1 = await r1.json();
-                      if (Array.isArray(d1) && d1.length) {
-                        d1.forEach(function(item, idx) {
-                          if (!item || !item.url) return;
-                          list.push({ id: 'ne_' + (item.id || idx) + '_' + Date.now(), name: item.name || item.title || '未知歌曲', artist: item.artist || item.author || '未知歌手', cover: item.pic || DEFAULT_COVER, url: item.url, lrcUrl: item.lrc || '' });
-                        });
-                      }
-                    } catch (e) {}
-                  }
-                  // 3. 兜底 iTunes
                   if (!list.length) {
                     try {
                       var r2 = await fetch('https://itunes.apple.com/search?term=' + encodeURIComponent(q) + '&media=music&limit=20&country=CN');
@@ -4039,7 +3723,14 @@ jobs:
                       if (d2 && Array.isArray(d2.results)) {
                         d2.results.forEach(function(it) {
                           if (!it || !it.previewUrl) return;
-                          list.push({ id: 'it_' + it.trackId, name: it.trackName || '未知歌曲', artist: it.artistName || '未知歌手', cover: (it.artworkUrl100 || '').replace('100x100', '300x300') || DEFAULT_COVER, url: it.previewUrl, lrcUrl: '' });
+                          list.push({
+                            id: 'it_' + it.trackId,
+                            name: it.trackName || '未知歌曲',
+                            artist: it.artistName || '未知歌手',
+                            cover: (it.artworkUrl100 || '').replace('100x100', '300x300') || DEFAULT_COVER,
+                            url: it.previewUrl,
+                            lrcUrl: ''
+                          });
                         });
                       }
                     } catch (e) {}
@@ -4047,54 +3738,6 @@ jobs:
                   return list;
                 }
                 window.__searchOnlineMusicFn = searchOnlineMusic;
-
-                async function resolvePlayableUrl(track) {
-                  if (track.url) return track.url;
-                  if (track.ncmId) {
-                    try {
-                      var ur = await ncmDirectPost('/song/enhance/player/url/v1', { ids: '[' + track.ncmId + ']', level: 'standard', encodeType: 'aac' });
-                      var u = ur.data && ur.data.data && ur.data.data[0] && ur.data.data[0].url;
-                      if (u) { track.url = u.replace(/^http:/, 'https:'); return track.url; }
-                    } catch (e) {}
-                  }
-                  try {
-                    var r1 = await fetch('https://api.i-meto.com/meting/api?server=netease&type=search&id=' + encodeURIComponent((track.name || '') + ' ' + (track.artist || '')));
-                    var d1 = await r1.json();
-                    if (Array.isArray(d1) && d1[0] && d1[0].url) { track.url = d1[0].url; if (!track.lrcUrl && d1[0].lrc) track.lrcUrl = d1[0].lrc; return track.url; }
-                  } catch (e) {}
-                  try {
-                    var r2 = await fetch('https://itunes.apple.com/search?term=' + encodeURIComponent((track.name || '') + ' ' + (track.artist || '')) + '&media=music&limit=1&country=CN');
-                    var d2 = await r2.json();
-                    if (d2 && d2.results && d2.results[0] && d2.results[0].previewUrl) { track.url = d2.results[0].previewUrl; return track.url; }
-                  } catch (e) {}
-                  return '';
-                }
-
-                function getRecPool() { return state.liveRecPlaylists.length ? state.liveRecPlaylists : FALLBACK_REC_POOL; }
-
-                function getCurrentRecBatch() {
-                  var pool = getRecPool(), batch = [];
-                  for (var i = 0; i < Math.min(4, pool.length); i++) batch.push(pool[(state.recOffset + i) % pool.length]);
-                  return batch;
-                }
-
-                var __prefetchingIds = {};
-                function prefetchRecBatch() {
-                  var batch = getCurrentRecBatch();
-                  batch.forEach(function(r) {
-                    if (r.ncmId) return; // 真网易云歌单已自带高清封面，点进时秒拉曲目即可
-                    var cached = state.recCache[r.id];
-                    if ((cached && cached.tracks && cached.tracks.length) || __prefetchingIds[r.id]) return;
-                    __prefetchingIds[r.id] = true;
-                    searchOnlineMusic(r.q).then(function(list) {
-                      if (list && list.length) {
-                        state.recCache[r.id] = { cover: list[0].cover || DEFAULT_COVER, tracks: list };
-                        saveMusicState();
-                        if (state.view === 'home') renderMusicScreen();
-                      }
-                    }).catch(function() {}).finally(function() { delete __prefetchingIds[r.id]; });
-                  });
-                }
 
                 function updateMediaSession(track) {
                   try {
@@ -4106,15 +3749,18 @@ jobs:
                     });
                     navigator.mediaSession.setActionHandler('play', function() { audio.play(); });
                     navigator.mediaSession.setActionHandler('pause', function() { audio.pause(); });
-                    navigator.mediaSession.setActionHandler('previoustrack', playPrev);
-                    navigator.mediaSession.setActionHandler('nexttrack', playNext);
+                    navigator.mediaSession.setActionHandler('previoustrack', function() { playPrev(); });
+                    navigator.mediaSession.setActionHandler('nexttrack', function() { playNext(); });
                   } catch (e) {}
                 }
 
                 async function playTrackObj(track, addToPlaylist) {
                   if (!track) return;
-                  var playUrl = await resolvePlayableUrl(track);
-                  if (!playUrl) { if (typeof showToast === 'function') showToast('暂未获取到可播放音源'); return; }
+                  if (!track.url) {
+                    var found = await searchOnlineMusic((track.name || '') + ' ' + (track.artist || ''));
+                    if (found && found[0]) Object.assign(track, found[0]);
+                  }
+                  if (!track.url) { if (typeof showToast === 'function') showToast('暂未获取到可播放音源'); return; }
 
                   if (addToPlaylist !== false) {
                     var existIdx = state.playlist.findIndex(function(x) { return x.name === track.name && x.artist === track.artist; });
@@ -4122,21 +3768,16 @@ jobs:
                     else { state.playlist.unshift(track); state.currentIndex = 0; }
                   }
                   state.recentPlays = [track].concat(state.recentPlays.filter(function(x) { return x.name !== track.name; })).slice(0, 50);
-                  if (/^\d+$/.test(String(state.profile.statListen || ''))) state.profile.statListen = String(Number(state.profile.statListen) + 1);
+                  state.profile.playCountTotal = (state.profile.playCountTotal || 0) + 1;
                   saveMusicState();
 
                   state.lyrics = [];
-                  audio.src = playUrl;
+                  audio.src = track.url;
                   updateMediaSession(track);
                   audio.play().then(function() { state.playing = true; renderMusicScreen(); })
                     .catch(function() { state.playing = false; if (typeof showToast === 'function') showToast('该音源暂时无法播放，请换一首'); renderMusicScreen(); });
 
-                  if (track.ncmId) {
-                    ncmDirectPost('/song/lyric', { id: track.ncmId, lv: -1, tv: -1 }).then(function(lr) {
-                      var lrcTxt = lr.data && lr.data.lrc && lr.data.lrc.lyric;
-                      if (lrcTxt) { state.lyrics = parseLrc(lrcTxt); if (state.view === 'player' && state.showLyrics) renderMusicScreen(); }
-                    }).catch(function() {});
-                  } else if (track.lrcUrl) {
+                  if (track.lrcUrl) {
                     fetch(track.lrcUrl).then(function(r) { return r.text(); }).then(function(txt) {
                       state.lyrics = parseLrc(txt);
                       if (state.view === 'player' && state.showLyrics) renderMusicScreen();
@@ -4174,34 +3815,27 @@ jobs:
                   if (!meta) return;
                   scr.classList.add('active');
                   state.view = 'player';
-                  playTrackObj({ id: 'sh_' + Date.now(), name: meta.name || '未知歌曲', artist: meta.artist || '未知歌手', cover: meta.cover || DEFAULT_COVER, url: meta.url || '', lrcUrl: meta.lrcUrl || '' }, true);
+                  playTrackObj({
+                    id: 'sh_' + Date.now(),
+                    name: meta.name || '未知歌曲',
+                    artist: meta.artist || '未知歌手',
+                    cover: meta.cover || DEFAULT_COVER,
+                    url: meta.url || '',
+                    lrcUrl: meta.lrcUrl || ''
+                  }, true);
                 };
 
                 window.__openMusicTogetherWith = function(charId, invMeta) {
                   scr.classList.add('active');
                   state.view = 'player';
-                  if (invMeta && invMeta.songName) playTrackObj({ id: 'tog_' + Date.now(), name: invMeta.songName, artist: invMeta.artist || '', cover: DEFAULT_COVER, url: '' }, true);
-                  else renderMusicScreen();
+                  if (invMeta && invMeta.songName) {
+                    playTrackObj({ id: 'tog_' + Date.now(), name: invMeta.songName, artist: invMeta.artist || '', cover: DEFAULT_COVER, url: '' }, true);
+                  } else {
+                    renderMusicScreen();
+                  }
                 };
 
-                window.__shareSongToMomentsDirect = async function(track, note) {
-                  if (!track || typeof db === 'undefined') return;
-                  if (!Array.isArray(db.moments)) db.moments = [];
-                  var firstChar = Array.isArray(db.characters) && db.characters[0];
-                  db.moments.unshift({
-                    id: 'mom_' + Date.now(), authorId: 'user',
-                    authorName: (firstChar && firstChar.myName) || state.profile.nickname || '我',
-                    authorAvatar: (firstChar && firstChar.myAvatar) || state.profile.avatar || DEFAULT_AVATAR,
-                    text: note || '分享单曲 ~', images: [],
-                    musicShare: { name: track.name, artist: track.artist, cover: track.cover || DEFAULT_COVER, url: track.url || '' },
-                    timestamp: Date.now(), likes: [], comments: []
-                  });
-                  if (typeof saveData === 'function') await saveData();
-                  if (typeof renderMoments === 'function') try { renderMoments(); } catch (e) {}
-                  if (typeof showToast === 'function') showToast('已发布到动态');
-                };
-
-                                function shareSongTo404Chat(track) {
+                function shareSongTo404Chat(track) {
                   if (!track) return showToast && showToast('当前没有可分享的歌曲');
                   var chars = (typeof db !== 'undefined' && Array.isArray(db.characters)) ? db.characters : [];
                   var rows = chars.length ? chars.map(function(c) {
@@ -4232,7 +3866,17 @@ jobs:
                           close();
                         });
                       });
-                      ov.querySelector('#shc-mom').addEventListener('click', function() { window.__shareSongToMomentsDirect(track, '分享单曲 ~'); close(); });
+                      ov.querySelector('#shc-mom').addEventListener('click', async function() {
+                        if (typeof db !== 'undefined') {
+                          if (!Array.isArray(db.moments)) db.moments = [];
+                          var firstChar = Array.isArray(db.characters) && db.characters[0];
+                          db.moments.unshift({ id: 'mom_' + Date.now(), authorId: 'user', authorName: (firstChar && firstChar.myName) || state.profile.nickname || '我', authorAvatar: (firstChar && firstChar.myAvatar) || state.profile.avatar || DEFAULT_AVATAR, text: '分享单曲 ~', images: [], musicShare: { name: track.name, artist: track.artist, cover: track.cover || DEFAULT_COVER, url: track.url || '' }, timestamp: Date.now(), likes: [], comments: [] });
+                          if (typeof saveData === 'function') await saveData();
+                          if (typeof renderMoments === 'function') try { renderMoments(); } catch (e) {}
+                          if (typeof showToast === 'function') showToast('已发布到动态');
+                        }
+                        close();
+                      });
                     }
                   );
                 }
@@ -4257,91 +3901,42 @@ jobs:
 
                 function openEditProfileModal() {
                   var p = state.profile;
-                  var curBlur = (typeof p.bgBlur === 'number') ? p.bgBlur : 18;
-                  var bgVal = (p.bgImage && p.bgImage.indexOf('data:image/svg+xml') !== 0) ? p.bgImage : '';
                   showCenterModal(
                     '<div class="ext-cmodal-head"><h3>编辑音乐主页</h3><button type="button" class="ext-cmodal-close" id="epf-close">' + SVG.close + '</button></div>' +
                     '<div class="ext-cmodal-body">' +
                       '<span class="ext-clbl" style="margin-top:0;">昵称</span><input type="text" id="epf-nick" class="ext-cinp" value="' + escHtml(p.nickname || '') + '">' +
                       '<span class="ext-clbl">个性签名</span><input type="text" id="epf-bio" class="ext-cinp" value="' + escHtml(p.bio || '') + '">' +
-                      '<span class="ext-clbl">头像（链接或选相册）</span>' +
-                      '<div style="display:flex;gap:6px;"><input type="text" id="epf-av" class="ext-cinp" value="' + escHtml(p.avatar || '') + '"><button type="button" id="epf-av-pick" class="ext-cbtn ghost" style="flex:none;width:64px;">相册</button></div>' +
-                      '<span class="ext-clbl">背景图片（链接或选相册，留空恢复默认）</span>' +
-                      '<div style="display:flex;gap:6px;"><input type="text" id="epf-bg" class="ext-cinp" placeholder="https://..." value="' + escHtml(bgVal) + '"><button type="button" id="epf-bg-pick" class="ext-cbtn ghost" style="flex:none;width:64px;">相册</button></div>' +
-                      '<span class="ext-clbl">背景模糊程度：<b id="epf-blur-val">' + curBlur + 'px</b></span>' +
-                      '<input type="range" id="epf-blur" min="0" max="36" value="' + curBlur + '" style="width:100%;accent-color:#191919;">' +
-                      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px;">' +
-                        '<div><span class="ext-clbl">听歌（数字或文字）</span><input type="text" id="epf-s1" class="ext-cinp" value="' + escHtml(p.statListen || '0') + '"></div>' +
-                        '<div><span class="ext-clbl">等级（数字或文字）</span><input type="text" id="epf-s2" class="ext-cinp" value="' + escHtml(p.statLevel || 'Lv.7') + '"></div>' +
-                        '<div><span class="ext-clbl">关注（数字或文字）</span><input type="text" id="epf-s3" class="ext-cinp" value="' + escHtml(p.statFollowing || '0') + '"></div>' +
-                        '<div><span class="ext-clbl">粉丝（数字或文字）</span><input type="text" id="epf-s4" class="ext-cinp" value="' + escHtml(p.statFans || '0') + '"></div>' +
-                      '</div>' +
+                      '<span class="ext-clbl">头像链接 https://...</span><input type="text" id="epf-av" class="ext-cinp" value="' + escHtml(p.avatar || '') + '">' +
+                      '<span class="ext-clbl">模糊背景图链接 https://...</span><input type="text" id="epf-bg" class="ext-cinp" value="' + escHtml(p.bgImage || '') + '">' +
                     '</div>' +
-                    '<div class="ext-cmodal-foot"><button type="button" id="epf-ncm-login" class="ext-cbtn ghost">网易云登录</button><button type="button" id="epf-save" class="ext-cbtn">保存</button></div>',
+                    '<div class="ext-cmodal-foot"><button type="button" id="epf-save" class="ext-cbtn">保存</button></div>',
                     function(ov, close) {
                       ov.querySelector('#epf-close').addEventListener('click', close);
-                      ov.querySelector('#epf-ncm-login').addEventListener('click', function() { close(); openNcmLoginModal(); });
-                      ov.querySelector('#epf-av-pick').addEventListener('click', function() { pickLocalImage(function(d) { ov.querySelector('#epf-av').value = d; }); });
-                      ov.querySelector('#epf-bg-pick').addEventListener('click', function() { pickLocalImage(function(d) { ov.querySelector('#epf-bg').value = d; }); });
-                      var bRange = ov.querySelector('#epf-blur'), bVal = ov.querySelector('#epf-blur-val');
-                      bRange.addEventListener('input', function() { bVal.textContent = bRange.value + 'px'; });
                       ov.querySelector('#epf-save').addEventListener('click', function() {
                         p.nickname = ov.querySelector('#epf-nick').value.trim() || '云村听友';
                         p.bio = ov.querySelector('#epf-bio').value.trim();
                         p.avatar = ov.querySelector('#epf-av').value.trim() || DEFAULT_AVATAR;
-                        p.bgImage = ov.querySelector('#epf-bg').value.trim();
-                        p.bgBlur = Number(bRange.value) || 0;
-                        p.statListen = ov.querySelector('#epf-s1').value.trim() || '0';
-                        p.statLevel = ov.querySelector('#epf-s2').value.trim() || 'Lv.1';
-                        p.statFollowing = ov.querySelector('#epf-s3').value.trim() || '0';
-                        p.statFans = ov.querySelector('#epf-s4').value.trim() || '0';
+                        p.bgImage = ov.querySelector('#epf-bg').value.trim() || DEFAULT_BG;
                         saveMusicState(); renderMusicScreen(); close();
                       });
                     }
                   );
                 }
 
-                function openPlaylistEditModal(opts) {
-                  var isNew = opts.mode === 'new';
-                  var isFav = opts.mode === 'fav';
-                  var pl = opts.pl || null;
-                  var initName = isFav ? '我喜欢的音乐' : (pl ? pl.name : '');
-                  var initCover = isFav ? (state.favCover || '') : (pl && pl.cover && pl.cover.indexOf('data:image/svg+xml') !== 0 ? pl.cover : '');
+                function openNewPlaylistModal() {
                   showCenterModal(
-                    '<div class="ext-cmodal-head"><h3>' + (isNew ? '新建歌单' : (isFav ? '自定义喜欢封面' : '编辑歌单')) + '</h3><button type="button" class="ext-cmodal-close" id="ple-close">' + SVG.close + '</button></div>' +
+                    '<div class="ext-cmodal-head"><h3>新建歌单</h3><button type="button" class="ext-cmodal-close" id="npl-close">' + SVG.close + '</button></div>' +
                     '<div class="ext-cmodal-body">' +
-                      (!isFav ? '<span class="ext-clbl" style="margin-top:0;">歌单名称</span><input type="text" id="ple-name" class="ext-cinp" placeholder="输入歌单名称" value="' + escHtml(initName) + '">' : '') +
-                      '<span class="ext-clbl">自定义封面（链接或相册，留空自动用歌曲封面）</span>' +
-                      '<div style="display:flex;gap:6px;"><input type="text" id="ple-cover" class="ext-cinp" placeholder="https://..." value="' + escHtml(initCover) + '"><button type="button" id="ple-pick" class="ext-cbtn ghost" style="flex:none;width:64px;">相册</button></div>' +
+                      '<span class="ext-clbl" style="margin-top:0;">歌单名称</span><input type="text" id="npl-name" class="ext-cinp" placeholder="例如：深夜单曲循环">' +
+                      '<span class="ext-clbl">封面图片链接（选填）</span><input type="text" id="npl-cover" class="ext-cinp" placeholder="https://...">' +
                     '</div>' +
-                    '<div class="ext-cmodal-foot">' +
-                      (pl ? '<button type="button" id="ple-del" class="ext-cbtn danger">删除歌单</button>' : '') +
-                      '<button type="button" id="ple-ok" class="ext-cbtn">' + (isNew ? '创建' : '保存') + '</button>' +
-                    '</div>',
+                    '<div class="ext-cmodal-foot"><button type="button" id="npl-ok" class="ext-cbtn">创建</button></div>',
                     function(ov, close) {
-                      ov.querySelector('#ple-close').addEventListener('click', close);
-                      ov.querySelector('#ple-pick').addEventListener('click', function() { pickLocalImage(function(d) { ov.querySelector('#ple-cover').value = d; }); });
-                      var delBtn = ov.querySelector('#ple-del');
-                      if (delBtn && pl) delBtn.addEventListener('click', function() {
-                        if (!confirm('确定删除歌单「' + pl.name + '」吗？')) return;
-                        state.customPlaylists = state.customPlaylists.filter(function(x) { return x.id !== pl.id; });
-                        state.view = 'mine'; state.detailTarget = null;
-                        saveMusicState(); renderMusicScreen(); close();
-                      });
-                      ov.querySelector('#ple-ok').addEventListener('click', function() {
-                        var cov = ov.querySelector('#ple-cover').value.trim();
-                        if (isFav) {
-                          state.favCover = cov;
-                        } else {
-                          var nm = ov.querySelector('#ple-name').value.trim();
-                          if (!nm) return showToast && showToast('请输入歌单名称');
-                          if (isNew) {
-                            state.customPlaylists.unshift({ id: 'cpl_' + Date.now(), name: nm, cover: cov, isPrivate: false, tracks: [] });
-                          } else if (pl) {
-                            pl.name = nm; pl.cover = cov;
-                            if (state.detailTarget && state.detailTarget.id === pl.id) { state.detailTarget.title = nm; state.detailTarget.cover = cov; }
-                          }
-                        }
+                      ov.querySelector('#npl-close').addEventListener('click', close);
+                      ov.querySelector('#npl-ok').addEventListener('click', function() {
+                        var nm = ov.querySelector('#npl-name').value.trim();
+                        if (!nm) return showToast && showToast('请输入歌单名称');
+                        state.customPlaylists.unshift({ id: 'cpl_' + Date.now(), name: nm, cover: ov.querySelector('#npl-cover').value.trim() || DEFAULT_COVER, isPrivate: false, tracks: [] });
                         saveMusicState(); renderMusicScreen(); close();
                       });
                     }
@@ -4350,9 +3945,9 @@ jobs:
 
                 async function runSearch(kw) {
                   var q = String(kw || '').trim();
-                  if (!q) { state.lastQuery = ''; state.searchResults = []; renderMusicScreen(); return; }
+                  if (!q) return;
                   state.lastQuery = q;
-                  state.searchHistory = [q].concat(state.searchHistory.filter(function(x) { return x !== q; })).slice(0, 12);
+                  state.searchHistory = [q].concat(state.searchHistory.filter(function(x) { return x !== q; })).slice(0, 10);
                   saveMusicState();
                   state.view = 'search';
                   state.lastTab = 'search';
@@ -4365,31 +3960,10 @@ jobs:
                   state.detailTarget = target;
                   state.view = 'detail';
                   renderMusicScreen();
-                  if (target.ncmId && (!target.tracks || !target.tracks.length)) {
-                    var ncmTracks = await fetchNcmPlaylistTracks(target.ncmId);
-                    if (ncmTracks.length) {
-                      target.tracks = ncmTracks;
-                      if (target.type === 'custom') {
-                        var plRef = state.customPlaylists.find(function(x) { return x.id === target.id; });
-                        if (plRef) { plRef.tracks = ncmTracks; saveMusicState(); }
-                      } else {
-                        state.recCache[target.id] = { cover: target.cover || ncmTracks[0].cover || DEFAULT_COVER, tracks: ncmTracks };
-                        saveMusicState();
-                      }
-                      renderMusicScreen();
-                    }
-                  } else if (target.type === 'rec' && (!target.tracks || !target.tracks.length)) {
-                    var cached = state.recCache[target.id];
-                    if (cached && cached.tracks && cached.tracks.length) {
-                      target.tracks = cached.tracks; target.cover = cached.cover; renderMusicScreen();
-                    } else {
-                      var fetched = await searchOnlineMusic(target.q || target.title);
-                      if (fetched && fetched.length) {
-                        state.recCache[target.id] = { cover: fetched[0].cover || DEFAULT_COVER, tracks: fetched };
-                        target.tracks = fetched; target.cover = fetched[0].cover || DEFAULT_COVER;
-                        saveMusicState(); renderMusicScreen();
-                      }
-                    }
+                  if (target.type === 'rec' && (!target.tracks || !target.tracks.length)) {
+                    target.tracks = await searchOnlineMusic(target.q || target.title);
+                    if (target.tracks[0] && target.tracks[0].cover) target.cover = target.tracks[0].cover;
+                    renderMusicScreen();
                   }
                 }
 
@@ -4413,9 +3987,9 @@ jobs:
 
                 function renderBotNavHtml() {
                   var activeTab = state.view === 'detail' ? state.lastTab : state.view;
-                  return '<div class="ncm-bot-nav">' +
+                  return '<div class="ncm-bot-nav' + (state.view === 'detail' ? ' dark-nav' : '') + '">' +
                     '<button type="button" class="ncm-nav-item' + (activeTab === 'home' ? ' active' : '') + '" data-ntab="home">' + ICONS.home + '<span>首页</span></button>' +
-                    '<button type="button" class="ncm-nav-item' + (activeTab === 'search' ? ' active' : '') + '" data-ntab="search">' + ICONS.searchNav + '<span>搜索</span></button>' +
+                    '<button type="button" class="ncm-nav-item' + (activeTab === 'search' ? ' active' : '') + '" data-ntab="search">' + SVG.search + '<span>搜索</span></button>' +
                     '<button type="button" class="ncm-nav-item' + (activeTab === 'mine' ? ' active' : '') + '" data-ntab="mine">' + ICONS.mine + '<span>我的</span></button>' +
                   '</div>';
                 }
@@ -4430,7 +4004,7 @@ jobs:
                   if (fp) fp.addEventListener('click', function(e) {
                     e.stopPropagation();
                     var cur = state.playlist[state.currentIndex];
-                    if (!cur) { state.view = 'search'; state.lastTab = 'search'; renderMusicScreen(); return; }
+                    if (!cur) { state.view = 'search'; renderMusicScreen(); return; }
                     if (audio.paused) audio.play().then(function() { state.playing = true; renderMusicScreen(); }).catch(function() {});
                     else { audio.pause(); state.playing = false; renderMusicScreen(); }
                   });
@@ -4445,7 +4019,7 @@ jobs:
                   var curTrack = state.playlist[state.currentIndex] || null;
                   var curTime = audio.currentTime || 0, durTime = audio.duration || 0;
                   var pct = durTime ? Math.min(100, Math.round(curTime / durTime * 100)) : 0;
-                  scr.classList.toggle('dark-view', state.view === 'player');
+                  scr.classList.toggle('dark-view', state.view === 'player' || state.view === 'detail');
 
                   // 1) 全屏黑胶播放器
                   if (state.view === 'player') {
@@ -4495,7 +4069,7 @@ jobs:
                     scr.querySelector('#ncm-next-btn').addEventListener('click', playNext);
                     scr.querySelector('#ncm-list-btn').addEventListener('click', openPlaylistSheetModal);
                     scr.querySelector('#ncm-play-btn').addEventListener('click', function() {
-                      if (!curTrack) { state.view = 'search'; state.lastTab = 'search'; renderMusicScreen(); return; }
+                      if (!curTrack) { state.view = 'search'; renderMusicScreen(); return; }
                       if (audio.paused) audio.play().then(function() { state.playing = true; renderMusicScreen(); }).catch(function() {});
                       else { audio.pause(); state.playing = false; renderMusicScreen(); }
                     });
@@ -4508,46 +4082,30 @@ jobs:
                     return;
                   }
 
-                  // 2) 歌单 / 专辑详情页（纯白风格、保留返回键、隐藏底栏导航仅留悬浮音乐条）
+                  // 2) 歌单 / 专辑详情页
                   if (state.view === 'detail' && state.detailTarget) {
                     var dtgt = state.detailTarget;
-                    var plObj = dtgt.type === 'custom' ? state.customPlaylists.find(function(x) { return x.id === dtgt.id; }) : null;
-                    var dTracks = dtgt.type === 'fav' ? state.favorites : (dtgt.type === 'recent' ? state.recentPlays : (plObj ? plObj.tracks : (dtgt.tracks || [])));
-                    var heroCover = dtgt.type === 'fav'
-                      ? (state.favCover || (dTracks[0] && dTracks[0].cover) || DEFAULT_COVER)
-                      : (plObj ? (plObj.cover || (dTracks[0] && dTracks[0].cover) || DEFAULT_COVER) : (dtgt.cover || (dTracks[0] && dTracks[0].cover) || DEFAULT_COVER));
-                    var canDeleteRow = (dtgt.type === 'recent' || dtgt.type === 'custom' || dtgt.type === 'fav');
-
-                    var rightTopBtns = '';
-                    if (dtgt.type === 'fav') {
-                      rightTopBtns = '<button type="button" class="ncm-detail-iconbtn" id="dt-edit-fav" title="自定义封面">' + ICONS.edit + '</button>';
-                    } else if (dtgt.type === 'recent') {
-                      rightTopBtns = '<button type="button" class="ncm-detail-iconbtn" id="dt-clear-rec" title="清空最近播放">' + ICONS.trash + '</button>';
-                    } else if (dtgt.type === 'custom' && plObj) {
-                      rightTopBtns = '<div style="display:flex;gap:8px;"><button type="button" class="ncm-detail-iconbtn" id="dt-addcur" title="收入当前播放歌曲">' + SVG.plus + '</button><button type="button" class="ncm-detail-iconbtn" id="dt-edit-pl" title="编辑歌单封面与名字">' + ICONS.edit + '</button></div>';
-                    }
-
+                    var dTracks = dtgt.type === 'fav' ? state.favorites : (dtgt.type === 'recent' ? state.recentPlays : (dtgt.tracks || []));
                     var dRows = dTracks.length ? dTracks.map(function(t, i) {
                       return '<div class="ncm-detail-row" data-d-idx="' + i + '">' +
                         '<div class="ncm-detail-num">' + (i + 1) + '</div>' +
                         '<img src="' + escHtml(t.cover || DEFAULT_COVER) + '">' +
                         '<div class="ncm-detail-song"><div class="ncm-detail-sname">' + escHtml(t.name) + '</div><div class="ncm-detail-sart">' + escHtml(t.artist) + '</div></div>' +
                         '<button type="button" class="ncm-detail-heart" data-dh-idx="' + i + '">' + (isTrackLiked(t) ? SVG.heartFill : SVG.heart) + '</button>' +
-                        (canDeleteRow ? '<button type="button" class="ncm-detail-del" data-ddel-idx="' + i + '">×</button>' : '') +
                       '</div>';
-                    }).join('') : '<div style="text-align:center;padding:44px 0;color:#9aa0a6;font-size:13px;">' + (dtgt.type === 'rec' || dtgt.ncmId ? '正在加载歌单歌曲...' : '暂无歌曲') + '</div>';
+                    }).join('') : '<div style="text-align:center;padding:40px 0;color:rgba(255,255,255,0.45);font-size:13px;">暂无歌曲</div>';
 
                     scr.innerHTML =
                       '<div class="ncm-detail-shell">' +
                         '<div class="ncm-detail-scroll">' +
-                          '<div class="ncm-detail-hero" style="background-image:url(\'' + escHtml(heroCover) + '\');">' +
+                          '<div class="ncm-detail-hero" style="background-image:url(\'' + escHtml(dtgt.cover || (dTracks[0] && dTracks[0].cover) || DEFAULT_COVER) + '\');">' +
                             '<div class="ncm-detail-topbar">' +
                               '<button type="button" class="ncm-detail-iconbtn" id="dt-back">' + SVG.chevLeft + '</button>' +
-                              rightTopBtns +
+                              (dtgt.type === 'custom' ? '<button type="button" class="ncm-detail-iconbtn" id="dt-addcur" title="收入当前歌曲">' + SVG.plus + '</button>' : '<span></span>') +
                             '</div>' +
                             '<div>' +
                               '<div class="ncm-detail-kicker">PLAYLIST</div>' +
-                              '<div class="ncm-detail-title">' + escHtml(plObj ? plObj.name : dtgt.title) + '</div>' +
+                              '<div class="ncm-detail-title">' + escHtml(dtgt.title) + '</div>' +
                               '<div class="ncm-detail-count">共 ' + dTracks.length + ' 首歌曲</div>' +
                               '<div class="ncm-detail-actions">' +
                                 '<button type="button" class="ncm-playall-btn" id="dt-playall">' + SVG.play + '<span>播放全部</span></button>' +
@@ -4559,23 +4117,16 @@ jobs:
                           '<div>' + dRows + '</div>' +
                         '</div>' +
                         renderFloatBarHtml(curTrack, pct) +
+                        renderBotNavHtml() +
                       '</div>';
 
                     scr.querySelector('#dt-back').addEventListener('click', function() { state.view = state.lastTab || 'home'; renderMusicScreen(); });
-                    var editFav = scr.querySelector('#dt-edit-fav');
-                    if (editFav) editFav.addEventListener('click', function() { openPlaylistEditModal({ mode: 'fav' }); });
-                    var clrRec = scr.querySelector('#dt-clear-rec');
-                    if (clrRec) clrRec.addEventListener('click', function() {
-                      if (!confirm('确定清空最近播放记录吗？')) return;
-                      state.recentPlays = []; saveMusicState(); renderMusicScreen();
-                    });
-                    var editPl = scr.querySelector('#dt-edit-pl');
-                    if (editPl && plObj) editPl.addEventListener('click', function() { openPlaylistEditModal({ mode: 'edit', pl: plObj }); });
                     var addBtn = scr.querySelector('#dt-addcur');
-                    if (addBtn && plObj) addBtn.addEventListener('click', function() {
+                    if (addBtn) addBtn.addEventListener('click', function() {
                       if (!curTrack) return showToast && showToast('当前未在播放歌曲');
-                      if (!Array.isArray(plObj.tracks)) plObj.tracks = [];
-                      if (!plObj.tracks.some(function(x) { return x.name === curTrack.name; })) plObj.tracks.unshift(curTrack);
+                      if (!Array.isArray(dtgt.tracks)) dtgt.tracks = [];
+                      if (!dtgt.tracks.some(function(x) { return x.name === curTrack.name; })) dtgt.tracks.unshift(curTrack);
+                      if (!dtgt.cover || dtgt.cover === DEFAULT_COVER) dtgt.cover = curTrack.cover || DEFAULT_COVER;
                       saveMusicState(); renderMusicScreen();
                       if (typeof showToast === 'function') showToast('已加入歌单');
                     });
@@ -4590,7 +4141,7 @@ jobs:
                     });
                     scr.querySelectorAll('[data-d-idx]').forEach(function(row) {
                       row.addEventListener('click', function(e) {
-                        if (e.target.closest('[data-dh-idx], [data-ddel-idx]')) return;
+                        if (e.target.closest('[data-dh-idx]')) return;
                         var t = dTracks[Number(row.dataset.dIdx)];
                         if (t) playTrackObj(t, true);
                       });
@@ -4598,43 +4149,29 @@ jobs:
                     scr.querySelectorAll('[data-dh-idx]').forEach(function(btn) {
                       btn.addEventListener('click', function(e) { e.stopPropagation(); toggleLike(dTracks[Number(btn.dataset.dhIdx)]); });
                     });
-                    scr.querySelectorAll('[data-ddel-idx]').forEach(function(btn) {
-                      btn.addEventListener('click', function(e) {
-                        e.stopPropagation();
-                        var idx = Number(btn.dataset.ddelIdx);
-                        if (dtgt.type === 'recent') state.recentPlays.splice(idx, 1);
-                        else if (dtgt.type === 'fav') state.favorites.splice(idx, 1);
-                        else if (dtgt.type === 'custom' && plObj) plObj.tracks.splice(idx, 1);
-                        saveMusicState(); renderMusicScreen();
-                      });
-                    });
                     bindCommonControls();
                     return;
                   }
 
-                  // 3) 我的页面（左上角隐形退出、右上角扫码登录/新建歌单/铅笔编辑）
+                  // 3) 我的页面
                   if (state.view === 'mine') {
                     var p = state.profile;
-                    var blurPx = (typeof p.bgBlur === 'number') ? p.bgBlur : 18;
-                    var bgUrl = p.bgImage || DEFAULT_BG;
-                    var favCover = state.favCover || (state.favorites[0] && state.favorites[0].cover) || DEFAULT_COVER;
+                    var favCover = (state.favorites[0] && state.favorites[0].cover) || DEFAULT_COVER;
                     var recCover = (state.recentPlays[0] && state.recentPlays[0].cover) || DEFAULT_COVER;
                     var cplHtml = state.customPlaylists.length ? state.customPlaylists.map(function(pl, i) {
-                      var cov = pl.cover || (pl.tracks && pl.tracks[0] && pl.tracks[0].cover) || DEFAULT_COVER;
-                      return '<div class="ncm-pl-mini" data-cpl-idx="' + i + '"><img src="' + escHtml(cov) + '"><div class="ncm-pl-mini-name">' + escHtml(pl.name) + '</div></div>';
+                      return '<div class="ncm-pl-mini" data-cpl-idx="' + i + '"><img src="' + escHtml(pl.cover || DEFAULT_COVER) + '"><div class="ncm-pl-mini-name">' + escHtml(pl.name) + '</div></div>';
                     }).join('') : '<div style="grid-column:1/-1;text-align:center;color:#9aa0a6;font-size:12px;padding:18px 0;">点右上角 ＋ 创建你的第一个歌单</div>';
 
                     scr.innerHTML =
                       '<div class="ncm-mine-shell">' +
-                        '<div class="ncm-mine-bg" style="background-image:url(\'' + escHtml(bgUrl) + '\');filter:blur(' + blurPx + 'px);"></div>' +
+                        '<div class="ncm-mine-bg" style="background-image:url(\'' + escHtml(p.bgImage || DEFAULT_BG) + '\');filter:blur(18px);"></div>' +
                         '<div class="ncm-mine-veil"></div>' +
                         '<div class="ncm-mine-content">' +
                           '<div class="ncm-mine-top">' +
-                            '<button type="button" id="m-exit-invis" style="width:48px;height:36px;border:0;background:transparent;padding:0;cursor:pointer;" aria-label="返回桌面"></button>' +
+                            '<button type="button" class="ncm-glass-btn" id="m-edit-btn">' + ICONS.edit + '</button>' +
                             '<div style="display:flex;gap:8px;">' +
-                              '<button type="button" class="ncm-glass-btn" id="m-qr-btn" title="网易云扫码登录">' + SVG.qr + '</button>' +
-                              '<button type="button" class="ncm-glass-btn" id="m-newpl-btn" title="新建歌单">' + SVG.plus + '</button>' +
-                              '<button type="button" class="ncm-glass-btn" id="m-edit-btn" title="编辑主页">' + ICONS.edit + '</button>' +
+                              '<button type="button" class="ncm-glass-btn" id="m-newpl-btn">' + SVG.plus + '</button>' +
+                              '<button type="button" class="ncm-glass-btn" id="m-exit-btn">' + SVG.close + '</button>' +
                             '</div>' +
                           '</div>' +
                           '<div class="ncm-mine-prof">' +
@@ -4642,11 +4179,11 @@ jobs:
                             '<div class="ncm-mine-name">' + escHtml(p.nickname || '云村听友') + '</div>' +
                             '<div class="ncm-mine-bio">' + escHtml(p.bio || '把喜欢的旋律装进口袋') + '</div>' +
                           '</div>' +
-                          '<div class="ncm-mine-stats" id="m-stats-tap" style="cursor:pointer;">' +
-                            '<div><div class="ncm-stat-val">' + escHtml(p.statListen || '0') + '</div><div class="ncm-stat-lbl">听歌</div></div>' +
-                            '<div><div class="ncm-stat-val">' + escHtml(p.statLevel || 'Lv.7') + '</div><div class="ncm-stat-lbl">等级</div></div>' +
-                            '<div><div class="ncm-stat-val">' + escHtml(p.statFollowing || '0') + '</div><div class="ncm-stat-lbl">关注</div></div>' +
-                            '<div><div class="ncm-stat-val">' + escHtml(p.statFans || '0') + '</div><div class="ncm-stat-lbl">粉丝</div></div>' +
+                          '<div class="ncm-mine-stats">' +
+                            '<div><div class="ncm-stat-val">' + state.favorites.length + '</div><div class="ncm-stat-lbl">喜欢</div></div>' +
+                            '<div><div class="ncm-stat-val">' + state.recentPlays.length + '</div><div class="ncm-stat-lbl">最近</div></div>' +
+                            '<div><div class="ncm-stat-val">' + state.customPlaylists.length + '</div><div class="ncm-stat-lbl">歌单</div></div>' +
+                            '<div><div class="ncm-stat-val">' + (p.playCountTotal || 0) + '</div><div class="ncm-stat-lbl">听歌</div></div>' +
                           '</div>' +
                           '<div class="ncm-mine-sec-head"><div class="ncm-mine-sec-title">音乐收藏</div></div>' +
                           '<div class="ncm-album-row">' +
@@ -4660,91 +4197,63 @@ jobs:
                         renderBotNavHtml() +
                       '</div>';
 
-                    scr.querySelector('#m-exit-invis').addEventListener('click', function() { scr.classList.remove('active'); });
-                    scr.querySelector('#m-qr-btn').addEventListener('click', openNcmLoginModal);
                     scr.querySelector('#m-edit-btn').addEventListener('click', openEditProfileModal);
                     scr.querySelector('#m-av-tap').addEventListener('click', openEditProfileModal);
-                    scr.querySelector('#m-stats-tap').addEventListener('click', openEditProfileModal);
-                    scr.querySelector('#m-newpl-btn').addEventListener('click', function() { openPlaylistEditModal({ mode: 'new' }); });
+                    scr.querySelector('#m-newpl-btn').addEventListener('click', openNewPlaylistModal);
+                    scr.querySelector('#m-exit-btn').addEventListener('click', function() { scr.classList.remove('active'); });
                     scr.querySelector('#m-fav-card').addEventListener('click', function() { openDetailView({ type: 'fav', title: '我喜欢的音乐', cover: favCover }); });
                     scr.querySelector('#m-rec-card').addEventListener('click', function() { openDetailView({ type: 'recent', title: '最近播放', cover: recCover }); });
                     scr.querySelectorAll('[data-cpl-idx]').forEach(function(el) {
                       el.addEventListener('click', function() {
                         var pl = state.customPlaylists[Number(el.dataset.cplIdx)];
-                        if (pl) openDetailView({ type: 'custom', id: pl.id, ncmId: pl.ncmId || '', title: pl.name, cover: pl.cover, tracks: pl.tracks || [] });
+                        if (pl) openDetailView({ type: 'custom', title: pl.name, cover: pl.cover, tracks: pl.tracks, id: pl.id });
                       });
                     });
                     bindCommonControls();
                     return;
                   }
 
-                  // 4) 搜索页面（实时榜单 + 历史可删 + 清空搜索框自动回主页）
+                  // 4) 搜索页面
                   if (state.view === 'search') {
                     var resHtml = state.searchResults.length ? '<div class="ncm-song-list">' + state.searchResults.map(function(s, i) {
                       return '<div class="ncm-song-row" data-sr-idx="' + i + '"><img src="' + escHtml(s.cover || DEFAULT_COVER) + '"><div class="ncm-song-meta"><div class="ncm-song-name">' + escHtml(s.name) + '</div><div class="ncm-song-artist">' + escHtml(s.artist) + '</div></div><button type="button" class="ncm-song-playbtn">' + SVG.play + '</button></div>';
                     }).join('') + '</div>' : '';
 
-                    var histHtml = state.searchHistory.length ? '<div class="ncm-hist-wrap"><div style="display:flex;align-items:center;justify-content:space-between;"><span style="font-size:13px;font-weight:700;color:#191919;">搜索历史</span><button type="button" id="ncm-h-clear" style="border:0;background:transparent;color:#9aa0a6;font-size:12px;cursor:pointer;">清空</button></div><div class="ncm-hist-tags">' +
-                      state.searchHistory.map(function(h, idx) {
-                        return '<span class="ncm-hist-chip" data-kw="' + escHtml(h) + '"><span>' + escHtml(h) + '</span><span class="ncm-hist-x" data-hdel="' + idx + '">×</span></span>';
-                      }).join('') + '</div></div>' : '';
+                    var histHtml = state.searchHistory.length ? '<div class="ncm-hist-wrap"><div style="font-size:13px;font-weight:700;color:#191919;">搜索历史</div><div class="ncm-hist-tags">' +
+                      state.searchHistory.map(function(h) { return '<span class="ncm-hist-chip" data-kw="' + escHtml(h) + '">' + escHtml(h) + '</span>'; }).join('') + '</div></div>' : '';
 
-                    var activeRanks = state.liveRanks.length ? state.liveRanks : DEFAULT_RANKS;
-                    var ranksHtml = '<div class="ncm-rank-row">' + activeRanks.map(function(card, cIdx) {
+                    var ranksHtml = '<div class="ncm-rank-row">' + RANK_CARDS.map(function(card) {
                       return '<div class="ncm-rank-card"><div class="ncm-rank-head"><span>' + escHtml(card.title) + '</span></div>' +
                         card.items.map(function(kw, idx) {
-                          return '<div class="ncm-rank-item" data-rk-c="' + cIdx + '" data-rk-i="' + idx + '" data-kw="' + escHtml(kw) + '"><span class="ncm-rank-num" style="' + (idx < 3 ? 'color:#e04848;' : '') + '">' + (idx + 1) + '</span><span class="ncm-rank-kw">' + escHtml(kw) + '</span></div>';
+                          return '<div class="ncm-rank-item" data-kw="' + escHtml(kw) + '"><span class="ncm-rank-num">' + (idx + 1) + '</span><span class="ncm-rank-kw">' + escHtml(kw) + '</span><span class="ncm-rank-hot">' + (idx < 2 ? '热' : '') + '</span></div>';
                         }).join('') + '</div>';
                     }).join('') + '</div>';
 
                     scr.innerHTML =
                       '<div class="ncm-shell">' +
                         '<div class="ncm-search-top">' +
-                          '<div class="ncm-search-box">' + SVG.search + '<input type="text" id="ncm-s-inp" placeholder="搜索歌曲、歌手" value="' + escHtml(state.lastQuery) + '">' +
-                            '<button type="button" id="ncm-s-clr" style="display:' + (state.lastQuery ? 'flex' : 'none') + ';align-items:center;justify-content:center;width:18px;height:18px;border:0;border-radius:50%;background:#d8dce2;color:#fff;font-size:12px;padding:0;cursor:pointer;flex:none;">×</button>' +
-                          '</div>' +
+                          '<div class="ncm-search-box">' + SVG.search + '<input type="text" id="ncm-s-inp" placeholder="搜索歌曲、歌手" value="' + escHtml(state.lastQuery) + '"></div>' +
                           '<button type="button" class="ncm-search-go" id="ncm-s-go">搜索</button>' +
+                          '<button type="button" class="ncm-top-icon" id="ncm-s-exit">' + SVG.close + '</button>' +
                         '</div>' +
-                        '<div class="ncm-scroll">' + (resHtml || (histHtml + ranksHtml)) + '</div>' +
+                        '<div class="ncm-scroll">' +
+                          '<div class="ncm-cat-row">' +
+                            '<button type="button" class="ncm-cat-btn" data-kw="华语流行">华语</button>' +
+                            '<button type="button" class="ncm-cat-btn" data-kw="欧美热歌">欧美</button>' +
+                            '<button type="button" class="ncm-cat-btn" data-kw="日语抒情">日语</button>' +
+                            '<button type="button" class="ncm-cat-btn" data-kw="纯音乐">纯音乐</button>' +
+                          '</div>' +
+                          (resHtml || (histHtml + ranksHtml)) +
+                        '</div>' +
                         renderFloatBarHtml(curTrack, pct) +
                         renderBotNavHtml() +
                       '</div>';
 
                     var sInp = scr.querySelector('#ncm-s-inp');
-                    var sClr = scr.querySelector('#ncm-s-clr');
-                    sInp.addEventListener('input', function() {
-                      state.lastQuery = sInp.value;
-                      if (sClr) sClr.style.display = sInp.value ? 'flex' : 'none';
-                      if (!sInp.value.trim() && state.searchResults.length) {
-                        state.searchResults = [];
-                        renderMusicScreen();
-                        var re = scr.querySelector('#ncm-s-inp');
-                        if (re) re.focus();
-                      }
-                    });
-                    if (sClr) sClr.addEventListener('click', function() { state.lastQuery = ''; state.searchResults = []; renderMusicScreen(); });
                     scr.querySelector('#ncm-s-go').addEventListener('click', function() { runSearch(sInp.value); });
                     sInp.addEventListener('keydown', function(e) { if (e.key === 'Enter') runSearch(sInp.value); });
-                    var hClear = scr.querySelector('#ncm-h-clear');
-                    if (hClear) hClear.addEventListener('click', function() { state.searchHistory = []; saveMusicState(); renderMusicScreen(); });
-                    scr.querySelectorAll('[data-hdel]').forEach(function(x) {
-                      x.addEventListener('click', function(e) {
-                        e.stopPropagation();
-                        state.searchHistory.splice(Number(x.dataset.hdel), 1);
-                        saveMusicState(); renderMusicScreen();
-                      });
-                    });
-                    scr.querySelectorAll('[data-kw]').forEach(function(el) {
-                      el.addEventListener('click', function(e) {
-                        if (e.target.closest('[data-hdel]')) return;
-                        if (el.dataset.rkC != null) {
-                          var card = activeRanks[Number(el.dataset.rkC)];
-                          var tr = card && card.tracks && card.tracks[Number(el.dataset.rkI)];
-                          if (tr) { playTrackObj(tr, true); return; }
-                        }
-                        runSearch(el.dataset.kw);
-                      });
-                    });
+                    scr.querySelector('#ncm-s-exit').addEventListener('click', function() { scr.classList.remove('active'); });
+                    scr.querySelectorAll('[data-kw]').forEach(function(el) { el.addEventListener('click', function() { runSearch(el.dataset.kw); }); });
                     scr.querySelectorAll('[data-sr-idx]').forEach(function(row) {
                       row.addEventListener('click', function() { playTrackObj(state.searchResults[Number(row.dataset.srIdx)], true); });
                     });
@@ -4752,14 +4261,11 @@ jobs:
                     return;
                   }
 
-                  // 5) 首页（左上角隐形返回、真推荐歌单 + 登录后日推猜你喜欢）
-                  var curBatch = getCurrentRecBatch();
-                  prefetchRecBatch();
+                  // 5) 首页（推荐歌单 + 猜你喜欢）
                   var guessList = state.homeSongs.length ? state.homeSongs : (state.recentPlays.length ? state.recentPlays : state.favorites);
-                  var recHtml = curBatch.map(function(r, idx) {
-                    var cov = r.cover || (state.recCache[r.id] && state.recCache[r.id].cover) || DEFAULT_COVER;
+                  var recHtml = REC_PLAYLISTS.map(function(r, idx) {
                     return '<div class="ncm-rec-card" data-rec-idx="' + idx + '">' +
-                      '<div class="ncm-rec-cover"><img src="' + escHtml(cov) + '"><span class="ncm-rec-tag">' + escHtml(r.tag || '精选') + '</span><span class="ncm-rec-play">' + SVG.play + '</span></div>' +
+                      '<div class="ncm-rec-cover"><img src="' + escHtml(r.cover) + '"><span class="ncm-rec-tag">' + escHtml(r.tag) + '</span><span class="ncm-rec-play">' + SVG.play + '</span></div>' +
                       '<div class="ncm-rec-name">' + escHtml(r.name) + '</div>' +
                     '</div>';
                   }).join('');
@@ -4771,12 +4277,12 @@ jobs:
                   scr.innerHTML =
                     '<div class="ncm-shell">' +
                       '<div class="ncm-home-top">' +
-                        '<button type="button" id="h-exit-invis" style="width:48px;height:36px;border:0;background:transparent;padding:0;cursor:pointer;" aria-label="返回桌面"></button>' +
+                        '<button type="button" class="ncm-top-icon" id="h-search-btn">' + SVG.search + '</button>' +
                         '<div class="ncm-home-tab-title">发现音乐</div>' +
-                        '<span style="width:48px;height:36px;display:inline-block;"></span>' +
+                        '<button type="button" class="ncm-top-icon" id="h-exit-btn">' + SVG.close + '</button>' +
                       '</div>' +
                       '<div class="ncm-scroll">' +
-                        '<div class="ncm-sec-head"><div class="ncm-sec-title">推荐歌单 ›</div><span class="ncm-sec-sub" id="h-rec-switch" style="cursor:pointer;">每日精选 · 换一批</span></div>' +
+                        '<div class="ncm-sec-head"><div class="ncm-sec-title">推荐歌单 ›</div><span class="ncm-sec-sub">每日精选</span></div>' +
                         '<div class="ncm-rec-row">' + recHtml + '</div>' +
                         '<div class="ncm-sec-head"><div class="ncm-sec-title">猜你喜欢</div><span class="ncm-sec-sub" id="h-refresh-btn" style="cursor:pointer;">换一批</span></div>' +
                         '<div class="ncm-song-list">' + songRowsHtml + '</div>' +
@@ -4785,33 +4291,17 @@ jobs:
                       renderBotNavHtml() +
                     '</div>';
 
-                  scr.querySelector('#h-exit-invis').addEventListener('click', function() { scr.classList.remove('active'); });
-                  scr.querySelector('#h-rec-switch').addEventListener('click', function() {
-                    var poolLen = getRecPool().length || 1;
-                    state.recOffset = (state.recOffset + 4) % poolLen;
-                    saveMusicState();
-                    renderMusicScreen();
-                  });
+                  scr.querySelector('#h-search-btn').addEventListener('click', function() { state.view = 'search'; state.lastTab = 'search'; renderMusicScreen(); });
+                  scr.querySelector('#h-exit-btn').addEventListener('click', function() { scr.classList.remove('active'); });
                   scr.querySelector('#h-refresh-btn').addEventListener('click', async function() {
-                    if (state.dailySongs.length > 12) {
-                      state.dailyOffset = (state.dailyOffset + 12) % state.dailySongs.length;
-                      var nextSlice = [];
-                      for (var k = 0; k < 12; k++) nextSlice.push(state.dailySongs[(state.dailyOffset + k) % state.dailySongs.length]);
-                      state.homeSongs = nextSlice;
-                      renderMusicScreen();
-                      return;
-                    }
-                    state.guessCursor = (state.guessCursor + 1) % GUESS_POOL.length;
-                    saveMusicState();
-                    state.homeSongs = await searchOnlineMusic(GUESS_POOL[state.guessCursor]);
+                    var pool = ['华语抒情', '周杰伦', '陈奕迅', '粤语经典', '林俊杰'];
+                    state.homeSongs = await searchOnlineMusic(pool[Math.floor(Math.random() * pool.length)]);
                     renderMusicScreen();
                   });
                   scr.querySelectorAll('[data-rec-idx]').forEach(function(card) {
                     card.addEventListener('click', function() {
-                      var r = curBatch[Number(card.dataset.recIdx)];
-                      if (!r) return;
-                      var cached = state.recCache[r.id];
-                      openDetailView({ type: 'rec', id: r.id, ncmId: r.ncmId || '', title: r.name, cover: r.cover || (cached && cached.cover) || DEFAULT_COVER, q: r.q || '', tracks: (cached && cached.tracks) || [] });
+                      var r = REC_PLAYLISTS[Number(card.dataset.recIdx)];
+                      if (r) openDetailView({ type: 'rec', title: r.name, cover: r.cover, q: r.q, tracks: [] });
                     });
                   });
                   scr.querySelectorAll('[data-hs-idx]').forEach(function(row) {
@@ -4820,6 +4310,7 @@ jobs:
                   bindCommonControls();
                 }
 
+                // 实时更新进度条、歌词与悬浮条环形进度（不触发整页闪烁重绘）
                 if (!audio.__ncmEventsBound) {
                   audio.__ncmEventsBound = true;
                   audio.addEventListener('timeupdate', function() {
@@ -4837,7 +4328,7 @@ jobs:
                       ring.setAttribute('stroke-dashoffset', (circ * (1 - pct / 100)).toFixed(1));
                     }
                   });
-                  audio.addEventListener('ended', playNext);
+                  audio.addEventListener('ended', function() { playNext(); });
                   audio.addEventListener('play', function() { state.playing = true; });
                   audio.addEventListener('pause', function() { state.playing = false; });
                 }
@@ -4845,14 +4336,14 @@ jobs:
                 window.openMusicStandaloneApp = function() {
                   scr.classList.add('active');
                   renderMusicScreen();
-                  syncLiveNeteaseData(false);
                   if (!state.homeSongs.length) {
-                    searchOnlineMusic(GUESS_POOL[state.guessCursor % GUESS_POOL.length]).then(function(list) {
-                      if (list && list.length && !state.dailySongs.length) { state.homeSongs = list; if (state.view === 'home') renderMusicScreen(); }
+                    searchOnlineMusic('华语热门').then(function(list) {
+                      if (list && list.length) { state.homeSongs = list; if (state.view === 'home') renderMusicScreen(); }
                     }).catch(function() {});
                   }
                 };
 
+                // 绑定桌面音乐图标点击
                 if (!window.__musicIconClickBound) {
                   window.__musicIconClickBound = true;
                   document.addEventListener('click', function(e) {
@@ -4862,18 +4353,6 @@ jobs:
                     window.openMusicStandaloneApp();
                   }, true);
                 }
-
-                  showCenterModal(
-                    '<div class="ext-cmodal-head"><div><h3>分享歌曲</h3><div class="ext-cmodal-sub">《' + escHtml(track.name) + '》- ' + escHtml(track.artist) + '</div></div><button type="button" class="ext-cmodal-close" id="shc-close">' + SVG.close + '</button></div>' +
-                    '<div class="ext-cmodal-body">' + rows + '</div>' +
-                    '<div class="ext-cmodal-foot"><button type="button" id="shc-mom" class="ext-cbtn ghost">发到朋友圈动态</button></div>',
-                    function(ov, close) {
-                      ov.querySelector('#shc-close').addEventListener('click', close);
-                      ov.querySelectorAll('[data-sh-cid]').forEach(function(btn) {
-                        btn.addEventListener('click', async function() {
-                          var target = chars.find(function(x) { return x.id === btn.dataset.shCid; }); if (!target) return;
-                          var content = '[' + (target.myName || '我') + '分享了歌曲：《' + track.name + '》- ' + track.artist + ']';
-                          var msg = { id: 'msg_' + Date.now(),
 
                 function openMusicApp(e) { if (e) { e.preventDefault(); e.stopPropagation(); } scr.classList.add('active'); renderMusicScreen(); }
 
@@ -5267,22 +4746,7 @@ jobs:
             }
           }
           EOF
-                    # 开启 CapacitorHttp 原生直连（供网易云 weapi 免跨域请求与 Cookie 持久化）
-          node -e '
-            const fs = require("fs");
-            const p = "capacitor.config.json";
-            if (fs.existsSync(p)) {
-              const cfg = JSON.parse(fs.readFileSync(p, "utf8"));
-              cfg.plugins = cfg.plugins || {};
-              cfg.plugins.CapacitorHttp = { enabled: true };
-              fs.writeFileSync(p, JSON.stringify(cfg, null, 2));
-            }
-          '
           npx cap add ios
-
-                    PLIST="ios/App/App/Info.plist"
-          /usr/libexec/PlistBuddy -c "Add :UIBackgroundModes array" "$PLIST" 2>/dev/null || true
-          /usr/libexec/PlistBuddy -c "Add :UIBackgroundModes:0 string audio" "$PLIST" 2>/dev/null || true
 
       - name: Allow Local HTTP Networking
         run: |
