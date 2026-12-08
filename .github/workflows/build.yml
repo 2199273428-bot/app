@@ -454,7 +454,7 @@ jobs:
             body.dark-mode .wx-file-size,
             body.dark .wx-file-size { color: #9a9ea4; }
 
-            /* 404 聊天区域音乐分享卡片 & 邀请一起听卡片（带 by 网易云网名） */
+            /* 404 聊天区域音乐分享卡片 & 邀请一起听卡片 */
             .wx-music-card { width: 242px; border-radius: 10px; overflow: hidden; background: #ffffff; box-shadow: 0 1px 4px rgba(0,0,0,0.08), 0 0 0 1px rgba(0,0,0,0.05); color: #191919; text-align: left; cursor: pointer; }
             .wx-music-body { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 12px 13px 10px; }
             .wx-music-txt { flex: 1; min-width: 0; }
@@ -670,7 +670,7 @@ jobs:
 
               var DEFAULT_AVATAR = 'https://i.postimg.cc/Y96LPskq/o-o-2.jpg';
               var PIXEL_MAIL_SVG = "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" shape-rendering="crispEdges"><rect x="3" y="5" width="18" height="2" fill="#000"/><rect x="3" y="17" width="18" height="2" fill="#000"/><rect x="2" y="7" width="2" height="10" fill="#000"/><rect x="20" y="7" width="2" height="10" fill="#000"/><rect x="4" y="7" width="16" height="10" fill="#fff"/><rect x="4" y="7" width="2" height="2" fill="#000"/><rect x="6" y="9" width="2" height="2" fill="#000"/><rect x="8" y="11" width="2" height="2" fill="#000"/><rect x="10" y="13" width="4" height="2" fill="#000"/><rect x="14" y="11" width="2" height="2" fill="#000"/><rect x="16" y="9" width="2" height="2" fill="#000"/><rect x="18" y="7" width="2" height="2" fill="#000"/></svg>');
-              var MUSIC_ICON_SVG = "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" rx="6" fill="#ec4141"/><circle cx="12" cy="12" r="7" fill="#18191c"/><circle cx="12" cy="12" r="2.6" fill="#ec4141"/><circle cx="12" cy="12" r="1" fill="#fff"/></svg>');
+              var MUSIC_ICON_SVG = "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" shape-rendering="crispEdges"><rect x="7" y="4" width="10" height="2" fill="#000"/><rect x="5" y="6" width="2" height="2" fill="#000"/><rect x="17" y="6" width="2" height="2" fill="#000"/><rect x="4" y="8" width="2" height="8" fill="#000"/><rect x="18" y="8" width="2" height="8" fill="#000"/><rect x="5" y="16" width="2" height="2" fill="#000"/><rect x="17" y="16" width="2" height="2" fill="#000"/><rect x="7" y="18" width="10" height="2" fill="#000"/><rect x="7" y="6" width="10" height="12" fill="#fff"/><rect x="6" y="8" width="12" height="8" fill="#fff"/><rect x="10" y="9" width="4" height="2" fill="#000"/><rect x="9" y="10" width="2" height="4" fill="#000"/><rect x="13" y="10" width="2" height="4" fill="#000"/><rect x="10" y="13" width="4" height="2" fill="#000"/><rect x="11" y="11" width="2" height="2" fill="#fff"/></svg>');
               var NCM_MINI_BADGE_SVG = '<svg viewBox="0 0 20 20" width="13" height="13" style="flex:none;"><rect width="20" height="20" rx="4" fill="#ec4141"/><path d="M11.5 5v6.2a2.6 2.6 0 1 1-1.4-2.3V6.8l3.6-.8v2.2l-2.2.5" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
               var SVG = {
@@ -713,7 +713,7 @@ jobs:
                 return db.characters.find(function(c) { return c && c.id === cid; }) || null;
               }
 
-              // 自定义图标读取与写入（同步覆盖底包旧音乐与桌面新音乐）
+              // 自定义图标读取与写入（默认音乐图标为像素风黑白唱片，文字为“音乐”）
               function getCustomAppIconUrl(appKey, fallbackUrl) {
                 try {
                   var map = JSON.parse(localStorage.getItem('uwu_ext_custom_icons') || '{}');
@@ -733,6 +733,9 @@ jobs:
                 var musicUrl = getCustomAppIconUrl('music', MUSIC_ICON_SVG);
                 document.querySelectorAll('#app-music-item img, [data-id="app-music"] img').forEach(function(im) {
                   if (im.src !== musicUrl) im.src = musicUrl;
+                });
+                document.querySelectorAll('#app-music-item .app-name, [data-id="app-music"] .app-name').forEach(function(sp) {
+                  if (sp.textContent !== '音乐') sp.textContent = '音乐';
                 });
               }
 
@@ -1075,7 +1078,8 @@ jobs:
                   }
                 } catch (e) {}
               }
-                            // 壓縮包解析（支援 ZIP / IPA / RAR4 / RAR5 目錄讀取）與 .docx 正文提取
+
+              // 压缩包解析与 .docx 正文提取
               function formatFileSize(bytes) {
                 var b = Number(bytes) || 0;
                 if (b < 1024) return b + 'B';
@@ -1115,72 +1119,52 @@ jobs:
               }
 
               function decodeArchiveEntryName(u8) {
-                try {
-                  return new TextDecoder('utf-8', { fatal: true }).decode(u8);
-                } catch (e) {
-                  try { return new TextDecoder('gbk').decode(u8); } catch (e2) {}
-                  return new TextDecoder('utf-8').decode(u8);
-                }
+                try { return new TextDecoder('utf-8', { fatal: true }).decode(u8); }
+                catch (e) { try { return new TextDecoder('gbk').decode(u8); } catch (e2) {} return new TextDecoder('utf-8').decode(u8); }
               }
 
               function parseZipCentralDirectory(arrayBuffer) {
                 var entries = [];
                 try {
-                  var view = new DataView(arrayBuffer);
-                  var bytes = new Uint8Array(arrayBuffer);
-                  var eocdOffset = -1;
+                  var view = new DataView(arrayBuffer), bytes = new Uint8Array(arrayBuffer), eocdOffset = -1;
                   for (var i = bytes.length - 22; i >= Math.max(0, bytes.length - 65558); i--) {
                     if (view.getUint32(i, true) === 0x06054b50) { eocdOffset = i; break; }
                   }
                   if (eocdOffset < 0) return entries;
-                  var totalEntries = view.getUint16(eocdOffset + 10, true);
-                  var cdOffset = view.getUint32(eocdOffset + 16, true);
-                  var pos = cdOffset;
+                  var totalEntries = view.getUint16(eocdOffset + 10, true), cdOffset = view.getUint32(eocdOffset + 16, true), pos = cdOffset;
                   for (var n = 0; n < totalEntries && pos + 46 <= bytes.length; n++) {
                     if (view.getUint32(pos, true) !== 0x02014b50) break;
-                    var method = view.getUint16(pos + 10, true);
-                    var compSize = view.getUint32(pos + 20, true);
-                    var uncompSize = view.getUint32(pos + 24, true);
-                    var nameLen = view.getUint16(pos + 28, true);
-                    var extraLen = view.getUint16(pos + 30, true);
-                    var commentLen = view.getUint16(pos + 32, true);
-                    var extAttr = view.getUint32(pos + 38, true);
-                    var localHeaderOffset = view.getUint32(pos + 42, true);
+                    var method = view.getUint16(pos + 10, true), compSize = view.getUint32(pos + 20, true), uncompSize = view.getUint32(pos + 24, true);
+                    var nameLen = view.getUint16(pos + 28, true), extraLen = view.getUint16(pos + 30, true), commentLen = view.getUint16(pos + 32, true);
+                    var extAttr = view.getUint32(pos + 38, true), localHeaderOffset = view.getUint32(pos + 42, true);
                     var name = decodeArchiveEntryName(bytes.subarray(pos + 46, pos + 46 + nameLen));
                     var isDir = /\/$/.test(name) || ((extAttr & 0x10) !== 0);
                     entries.push({ name: name.replace(/\/$/, ''), isDir: isDir, method: method, compSize: compSize, size: uncompSize, localHeaderOffset: localHeaderOffset });
                     pos += 46 + nameLen + extraLen + commentLen;
                   }
-                } catch (e) { console.warn('[ZIP CD]', e); }
+                } catch (e) {}
                 return entries;
               }
 
               function parseRarDirectory(arrayBuffer) {
                 var entries = [];
                 try {
-                  var view = new DataView(arrayBuffer);
-                  var bytes = new Uint8Array(arrayBuffer);
+                  var view = new DataView(arrayBuffer), bytes = new Uint8Array(arrayBuffer);
                   if (bytes.length < 16) return entries;
                   var isRar5 = (bytes[0] === 0x52 && bytes[1] === 0x61 && bytes[2] === 0x72 && bytes[3] === 0x21 && bytes[4] === 0x1A && bytes[5] === 0x07 && bytes[6] === 0x01 && bytes[7] === 0x00);
                   var isRar4 = !isRar5 && (bytes[0] === 0x52 && bytes[1] === 0x61 && bytes[2] === 0x72 && bytes[3] === 0x21 && bytes[4] === 0x1A && bytes[5] === 0x07 && bytes[6] === 0x00);
-
                   if (isRar4) {
                     var pos = 7;
                     while (pos + 7 <= bytes.length) {
-                      var headType = bytes[pos + 2];
-                      var headFlags = view.getUint16(pos + 3, true);
-                      var headSize = view.getUint16(pos + 5, true);
+                      var headType = bytes[pos + 2], headFlags = view.getUint16(pos + 3, true), headSize = view.getUint16(pos + 5, true);
                       if (headSize < 7) break;
                       var hasAdd = ((headFlags & 0x8000) !== 0) || (headType === 0x74);
                       var addSize = (hasAdd && pos + 11 <= bytes.length) ? view.getUint32(pos + 7, true) : 0;
                       if (headType === 0x74 && pos + 32 <= bytes.length) {
-                        var unpSize = view.getUint32(pos + 11, true);
-                        var nameSize = view.getUint16(pos + 26, true);
-                        var attr = view.getUint32(pos + 28, true);
+                        var unpSize = view.getUint32(pos + 11, true), nameSize = view.getUint16(pos + 26, true), attr = view.getUint32(pos + 28, true);
                         var nameOff = pos + ((headFlags & 0x0100) !== 0 ? 40 : 32);
                         if (nameOff + nameSize <= pos + headSize) {
-                          var rawBytes = bytes.subarray(nameOff, nameOff + nameSize);
-                          var zeroIdx = rawBytes.indexOf(0);
+                          var rawBytes = bytes.subarray(nameOff, nameOff + nameSize), zeroIdx = rawBytes.indexOf(0);
                           if (zeroIdx !== -1) rawBytes = rawBytes.subarray(0, zeroIdx);
                           var rawName = decodeArchiveEntryName(rawBytes);
                           var isDir = ((attr & 0x10) !== 0) || ((headFlags & 0x00e0) === 0x00e0) || /[\/\\]$/.test(rawName);
@@ -1194,30 +1178,22 @@ jobs:
                     function readVint() {
                       var val = 0, shift = 0;
                       while (p5 < bytes.length) {
-                        var b = bytes[p5++];
-                        val += (b & 0x7F) * Math.pow(2, shift);
-                        if ((b & 0x80) === 0) break;
-                        shift += 7;
+                        var b = bytes[p5++]; val += (b & 0x7F) * Math.pow(2, shift);
+                        if ((b & 0x80) === 0) break; shift += 7;
                       }
                       return val;
                     }
                     while (p5 + 6 <= bytes.length) {
-                      p5 += 4;
-                      var hSize = readVint();
-                      var bodyStart = p5;
+                      p5 += 4; var hSize = readVint(), bodyStart = p5;
                       if (hSize <= 0 || bodyStart + hSize > bytes.length) break;
-                      var hType = readVint();
-                      var hFlags = readVint();
+                      var hType = readVint(), hFlags = readVint();
                       if ((hFlags & 0x0001) !== 0) readVint();
                       var dataSize = ((hFlags & 0x0002) !== 0) ? readVint() : 0;
                       if (hType === 2) {
-                        var fFlags = readVint();
-                        var uSize = readVint();
-                        readVint();
+                        var fFlags = readVint(), uSize = readVint(); readVint();
                         if ((fFlags & 0x0002) !== 0) p5 += 4;
                         if ((fFlags & 0x0004) !== 0) p5 += 4;
-                        readVint();
-                        readVint();
+                        readVint(); readVint();
                         var nLen = readVint();
                         if (p5 + nLen <= bodyStart + hSize) {
                           var fn5 = decodeArchiveEntryName(bytes.subarray(p5, p5 + nLen)).replace(/\\/g, '/');
@@ -1228,58 +1204,42 @@ jobs:
                       p5 = bodyStart + hSize + dataSize;
                     }
                   }
-                } catch (e) { console.warn('[RAR Parse]', e); }
+                } catch (e) {}
                 return entries;
               }
 
               async function extractDocxTextFromArrayBuffer(arrayBuffer) {
                 try {
-                  var view = new DataView(arrayBuffer);
-                  var bytes = new Uint8Array(arrayBuffer);
+                  var view = new DataView(arrayBuffer), bytes = new Uint8Array(arrayBuffer);
                   var entries = parseZipCentralDirectory(arrayBuffer);
                   var target = entries.find(function(e) { return e.name === 'word/document.xml'; });
                   if (!target) return '';
                   var lh = target.localHeaderOffset;
                   if (lh + 30 > bytes.length || view.getUint32(lh, true) !== 0x04034b50) return '';
-                  var lhNameLen = view.getUint16(lh + 26, true);
-                  var lhExtraLen = view.getUint16(lh + 28, true);
-                  var dataStart = lh + 30 + lhNameLen + lhExtraLen;
-                  var dataEnd = dataStart + target.compSize;
+                  var dataStart = lh + 30 + view.getUint16(lh + 26, true) + view.getUint16(lh + 28, true), dataEnd = dataStart + target.compSize;
                   if (dataEnd > bytes.length) return '';
-
-                  var slice = bytes.subarray(dataStart, dataEnd);
-                  var xmlStr = '';
-                  if (target.method === 0) {
-                    xmlStr = new TextDecoder('utf-8').decode(slice);
-                  } else if (target.method === 8 && typeof DecompressionStream !== 'undefined') {
-                    var ds = new DecompressionStream('deflate-raw');
-                    var writer = ds.writable.getWriter();
-                    writer.write(slice);
-                    writer.close();
-                    var outBuf = await new Response(ds.readable).arrayBuffer();
-                    xmlStr = new TextDecoder('utf-8').decode(outBuf);
+                  var slice = bytes.subarray(dataStart, dataEnd), xmlStr = '';
+                  if (target.method === 0) xmlStr = new TextDecoder('utf-8').decode(slice);
+                  else if (target.method === 8 && typeof DecompressionStream !== 'undefined') {
+                    var ds = new DecompressionStream('deflate-raw'), writer = ds.writable.getWriter();
+                    writer.write(slice); writer.close();
+                    xmlStr = new TextDecoder('utf-8').decode(await new Response(ds.readable).arrayBuffer());
                   }
                   if (xmlStr) {
                     var doc = new DOMParser().parseFromString(xmlStr, 'application/xml');
-                    var paras = Array.from(doc.getElementsByTagName('w:p'));
-                    var lines = paras.map(function(p) {
+                    return Array.from(doc.getElementsByTagName('w:p')).map(function(p) {
                       return Array.from(p.getElementsByTagName('w:t')).map(function(t) { return t.textContent || ''; }).join('');
-                    }).filter(function(l) { return l.trim().length > 0; });
-                    return lines.join('\n\n');
+                    }).filter(function(l) { return l.trim().length > 0; }).join('\n\n');
                   }
-                } catch (e) { console.warn('[DOCX Parse]', e); }
+                } catch (e) {}
                 return '';
               }
 
               function decodeTextArrayBuffer(ab) {
                 var bytes = new Uint8Array(ab);
                 if (!bytes.length) return '';
-                try {
-                  return new TextDecoder('utf-8', { fatal: true }).decode(bytes).replace(/^\uFEFF/, '');
-                } catch (e) {
-                  try { return new TextDecoder('gbk').decode(bytes); } catch (e2) {}
-                  return new TextDecoder('utf-8').decode(bytes);
-                }
+                try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes).replace(/^\uFEFF/, ''); }
+                catch (e) { try { return new TextDecoder('gbk').decode(bytes); } catch (e2) {} return new TextDecoder('utf-8').decode(bytes); }
               }
 
               function buildArchiveEntryIcon(name, isDir) {
@@ -1299,13 +1259,11 @@ jobs:
               function openArchiveViewerModal(fileCard) {
                 var allEntries = Array.isArray(fileCard.archiveEntries) ? fileCard.archiveEntries : [];
                 var curPrefix = '';
-
                 function getDirItems(prefix) {
                   var folderMap = {}, files = [];
                   allEntries.forEach(function(item) {
                     var p = String(item.name || '').replace(/^\/+/, '');
-                    if (!p) return;
-                    if (prefix && p.indexOf(prefix) !== 0) return;
+                    if (!p || (prefix && p.indexOf(prefix) !== 0)) return;
                     var rest = prefix ? p.slice(prefix.length) : p;
                     if (!rest) return;
                     var slashIdx = rest.indexOf('/');
@@ -1318,90 +1276,56 @@ jobs:
                       files.push({ name: rest, fullPath: p, size: item.size || 0, isDir: false });
                     }
                   });
-                  var folders = Object.keys(folderMap).sort().map(function(fn) { return { name: fn, isDir: true }; });
-                  files.sort(function(a, b) { return a.name.localeCompare(b.name); });
-                  return folders.concat(files);
+                  return Object.keys(folderMap).sort().map(function(fn) { return { name: fn, isDir: true }; }).concat(files.sort(function(a, b) { return a.name.localeCompare(b.name); }));
                 }
 
                 function renderArchiveView() {
                   var items = getDirItems(curPrefix);
                   var fileOnlyCount = allEntries.filter(function(x) { return !x.isDir && x.name.indexOf('__MACOSX') !== 0; }).length || items.length;
                   var displayTitle = curPrefix ? curPrefix.replace(/\/$/, '').split('/').pop() : (fileCard.name || '压缩包.zip');
-
                   var listHtml = items.length ? items.map(function(it, idx) {
                     var sz = it.isDir ? '' : ('<div style="font-size:12px;color:#9aa0a6;margin-top:3px;">' + escHtml(formatFileSize(it.size)) + '</div>');
                     return '<div data-arc-idx="' + idx + '" style="display:flex;align-items:center;gap:14px;padding:12px 18px;border-bottom:1px solid #f2f3f5;cursor:pointer;">' +
                       '<div style="flex:none;width:38px;display:flex;align-items:center;justify-content:center;">' + buildArchiveEntryIcon(it.name, it.isDir) + '</div>' +
-                      '<div style="flex:1;min-width:0;"><div style="font-size:15px;color:#191919;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + escHtml(it.name) + '</div>' + sz + '</div>' +
-                    '</div>';
+                      '<div style="flex:1;min-width:0;"><div style="font-size:15px;color:#191919;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + escHtml(it.name) + '</div>' + sz + '</div></div>';
                   }).join('') : '<div class="ext-cempty" style="padding:36px 0;">空文件夹</div>';
 
-                  var html =
-                    '<div style="display:flex;flex-direction:column;height:78vh;background:#ffffff;color:#191919;">' +
+                  var html = '<div style="display:flex;flex-direction:column;height:78vh;background:#ffffff;color:#191919;">' +
                       '<div style="flex:none;display:flex;align-items:center;justify-content:space-between;padding:12px 14px;">' +
                         '<button type="button" id="arc-back" style="border:0;background:transparent;color:#191919;padding:4px;display:flex;align-items:center;cursor:pointer;">' + SVG.chevLeft + '</button>' +
-                        '<button type="button" id="arc-more" style="border:0;background:transparent;color:#191919;padding:4px 6px;font-size:18px;font-weight:700;letter-spacing:1px;cursor:pointer;">•••</button>' +
-                      '</div>' +
+                        '<button type="button" id="arc-more" style="border:0;background:transparent;color:#191919;padding:4px 6px;font-size:18px;font-weight:700;letter-spacing:1px;cursor:pointer;">•••</button></div>' +
                       '<div style="flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;">' +
-                        '<div style="text-align:center;padding:8px 20px 22px;">' +
-                          '<div style="display:inline-flex;justify-content:center;transform:scale(1.22);margin-bottom:12px;">' + buildFileSvgIcon(fileCard.name) + '</div>' +
-                          '<div style="font-size:17px;font-weight:700;color:#191919;word-break:break-all;line-height:1.4;">' + escHtml(displayTitle) + '</div>' +
-                        '</div>' +
-                        '<div style="display:flex;align-items:center;justify-content:space-between;padding:8px 18px 10px;border-bottom:1px solid #f2f3f5;font-size:13px;color:#8c8c8c;">' +
-                          '<span>' + (curPrefix ? ('目录：/' + escHtml(curPrefix)) : ('共' + fileOnlyCount + '个文件')) + '</span>' +
-                          '<span style="color:#555;display:flex;">' + SVG.list + '</span>' +
-                        '</div>' +
-                        '<div>' + listHtml + '</div>' +
-                      '</div>' +
-                    '</div>';
+                        '<div style="text-align:center;padding:8px 20px 22px;"><div style="display:inline-flex;justify-content:center;transform:scale(1.22);margin-bottom:12px;">' + buildFileSvgIcon(fileCard.name) + '</div><div style="font-size:17px;font-weight:700;color:#191919;word-break:break-all;line-height:1.4;">' + escHtml(displayTitle) + '</div></div>' +
+                        '<div style="display:flex;align-items:center;justify-content:space-between;padding:8px 18px 10px;border-bottom:1px solid #f2f3f5;font-size:13px;color:#8c8c8c;"><span>' + (curPrefix ? ('目录：/' + escHtml(curPrefix)) : ('共' + fileOnlyCount + '个文件')) + '</span><span style="color:#555;display:flex;">' + SVG.list + '</span></div>' +
+                        '<div>' + listHtml + '</div></div></div>';
 
                   showCenterModal(html, function(ov, close) {
-                    var box = ov.querySelector('.ext-cmodal-box');
-                    box.style.width = '94%';
-                    box.style.maxWidth = '390px';
+                    var box = ov.querySelector('.ext-cmodal-box'); box.style.width = '94%'; box.style.maxWidth = '390px';
                     ov.querySelector('#arc-back').addEventListener('click', function() {
-                      if (curPrefix) {
-                        var parts = curPrefix.replace(/\/$/, '').split('/');
-                        parts.pop();
-                        curPrefix = parts.length ? (parts.join('/') + '/') : '';
-                        renderArchiveView();
-                      } else {
-                        close();
-                      }
+                      if (curPrefix) { var parts = curPrefix.replace(/\/$/, '').split('/'); parts.pop(); curPrefix = parts.length ? (parts.join('/') + '/') : ''; renderArchiveView(); }
+                      else close();
                     });
-                    ov.querySelector('#arc-more').addEventListener('click', function() {
-                      shareOrDownloadFile(fileCard);
-                    });
+                    ov.querySelector('#arc-more').addEventListener('click', function() { shareOrDownloadFile(fileCard); });
                     ov.querySelectorAll('[data-arc-idx]').forEach(function(row) {
                       row.addEventListener('click', function() {
-                        var target = items[Number(row.dataset.arcIdx)];
-                        if (!target) return;
-                        if (target.isDir) {
-                          curPrefix = curPrefix + target.name + '/';
-                          renderArchiveView();
-                        } else if (fileCard.rawBuffer && /\.(txt|md|json|csv|js|ts|html|htm|css|xml|yaml|yml|log|py|sql|ini|conf)$/i.test(target.name)) {
+                        var target = items[Number(row.dataset.arcIdx)]; if (!target) return;
+                        if (target.isDir) { curPrefix = curPrefix + target.name + '/'; renderArchiveView(); }
+                        else if (fileCard.rawBuffer && /\.(txt|md|json|csv|js|ts|html|htm|css|xml|yaml|yml|log|py|sql|ini|conf)$/i.test(target.name)) {
                           (async function() {
                             try {
-                              var fullEntry = allEntries.find(function(x) { return x.name === target.fullPath; });
-                              if (!fullEntry) return;
-                              var view = new DataView(fileCard.rawBuffer), bytes = new Uint8Array(fileCard.rawBuffer);
-                              var lh = fullEntry.localHeaderOffset;
+                              var fullEntry = allEntries.find(function(x) { return x.name === target.fullPath; }); if (!fullEntry) return;
+                              var view = new DataView(fileCard.rawBuffer), bytes = new Uint8Array(fileCard.rawBuffer), lh = fullEntry.localHeaderOffset;
                               var dataStart = lh + 30 + view.getUint16(lh + 26, true) + view.getUint16(lh + 28, true);
                               var slice = bytes.subarray(dataStart, dataStart + fullEntry.compSize);
                               var outAb = slice.buffer.slice(slice.byteOffset, slice.byteOffset + slice.byteLength);
                               if (fullEntry.method === 8 && typeof DecompressionStream !== 'undefined') {
-                                var ds = new DecompressionStream('deflate-raw'), w = ds.writable.getWriter();
-                                w.write(slice); w.close();
+                                var ds = new DecompressionStream('deflate-raw'), w = ds.writable.getWriter(); w.write(slice); w.close();
                                 outAb = await new Response(ds.readable).arrayBuffer();
                               }
                               openFilePreviewModal({ name: target.name, size: fullEntry.size, sizeText: formatFileSize(fullEntry.size), content: decodeTextArrayBuffer(outAb), isText: true });
-                            } catch (err) {
-                              if (typeof showToast === 'function') showToast(target.name + ' (' + formatFileSize(target.size) + ')');
-                            }
+                            } catch (err) { if (typeof showToast === 'function') showToast(target.name + ' (' + formatFileSize(target.size) + ')'); }
                           })();
-                        } else {
-                          if (typeof showToast === 'function') showToast(target.name + ' (' + formatFileSize(target.size) + ')');
-                        }
+                        } else if (typeof showToast === 'function') showToast(target.name + ' (' + formatFileSize(target.size) + ')');
                       });
                     });
                   });
@@ -1412,158 +1336,73 @@ jobs:
               function formatChatListSummary(rawText) {
                 var text = String(rawText || '').replace(/\s+/g, ' ').trim();
                 if (!text) return '';
-
                 var fileMatch = text.match(/^[\[［]\s*(?:[^\]］:：]{0,30}?(?:发送了|分享了))?\s*(?:文件|檔案|文档|文檔|file|doc)\s*[:：]\s*([\s\S]+)$/i);
                 if (fileMatch) {
-                  var fName = fileMatch[1]
-                    .split(/[|｜]/)[0]
-                    .replace(/，文件内容如下[\s\S]*$/i, '')
-                    .replace(/\s*[\(（]\s*[\d.]+\s*(?:B|KB|MB|GB)\s*[\)）][\s\S]*$/i, '')
-                    .replace(/[\]］]+$/, '')
-                    .trim();
+                  var fName = fileMatch[1].split(/[|｜]/)[0].replace(/，文件内容如下[\s\S]*$/i, '').replace(/\s*[\(（]\s*[\d.]+\s*(?:B|KB|MB|GB)\s*[\)）][\s\S]*$/i, '').replace(/[\]］]+$/, '').trim();
                   if (fName) return '[檔案] ' + fName;
                 }
                 var fileSizeTail = text.match(/^([^\s(（\[［][^(（\n]*?\.[a-z0-9]{1,8})\s*[\(（]\s*[\d.]+\s*(?:B|KB|MB|GB)\s*[\)）][\s\S]*$/i);
-                if (fileSizeTail) {
-                  return '[檔案] ' + fileSizeTail[1].trim();
-                }
-
+                if (fileSizeTail) return '[檔案] ' + fileSizeTail[1].trim();
                 var cardMatch = text.match(/^[\[［]\s*(?:[^\]］:：]{0,30}?(?:发送了|分享了|推荐了|推薦了))?\s*(?:个人名片|個人名片|好友名片|名片|推荐好友|推薦好友|contact|card)\s*[:：]\s*([^\]］|｜]+)/i);
-                if (cardMatch) {
-                  var cName = cardMatch[1].replace(/[\]］]+$/, '').trim();
-                  if (cName) return '[個人名片] ' + cName;
-                }
-
+                if (cardMatch) { var cName = cardMatch[1].replace(/[\]］]+$/, '').trim(); if (cName) return '[個人名片] ' + cName; }
                 var locMatch = text.match(/^[\[［]\s*(?:[^\]］:：]{0,30}?(?:发送了|分享了))?\s*(?:位置|定位|共享位置|发送位置|地点|地點|location)\s*[:：]\s*([^\]］|｜]+)/i);
-                if (locMatch) {
-                  var lName = locMatch[1].replace(/[\]］]+$/, '').trim();
-                  if (lName) return '[位置] ' + lName;
-                }
-
+                if (locMatch) { var lName = locMatch[1].replace(/[\]］]+$/, '').trim(); if (lName) return '[位置] ' + lName; }
                 return text;
               }
 
               (function hookChatsListPreview() {
                 if (window.__chatsPreviewHooked) return;
                 window.__chatsPreviewHooked = true;
-
                 function getLastMsgSummaryFromDb(chatId) {
                   if (!chatId || typeof db === 'undefined' || !Array.isArray(db.characters)) return '';
                   var ch = db.characters.find(function(c) { return c && c.id === chatId; });
                   if (!ch || !Array.isArray(ch.history) || !ch.history.length) return '';
                   for (var i = ch.history.length - 1; i >= 0; i--) {
                     var m = ch.history[i];
-                    if (!m) continue;
-                    if (m.role === 'system' && /^\[system:/i.test(String(m.content || ''))) continue;
+                    if (!m || (m.role === 'system' && /^\[system:/i.test(String(m.content || '')))) continue;
                     if (m.fileCard && m.fileCard.name) return '[檔案] ' + String(m.fileCard.name).trim();
                     if (m.contactCard && m.contactCard.name) return '[個人名片] ' + String(m.contactCard.name).trim();
-                    if (m.location) {
-                      var lName = String(m.location.name || '').trim();
-                      return (!lName || lName === '[位置]') ? '[位置]' : ('[位置] ' + lName);
-                    }
+                    if (m.location) { var lName = String(m.location.name || '').trim(); return (!lName || lName === '[位置]') ? '[位置]' : ('[位置] ' + lName); }
                     return formatChatListSummary(m.content || '');
                   }
                   return '';
                 }
-
-                function findPreviewNodeInItem(item, ch) {
-                  var candidates = item.querySelectorAll('[class*="preview"], [class*="last-msg"], [class*="last-message"], [class*="subtitle"], [class*="desc"], [class*="msg"], [class*="message"]');
-                  for (var i = 0; i < candidates.length; i++) {
-                    var c = candidates[i];
-                    if (c.children.length === 0 && !c.closest('[class*="time"], [class*="badge"], [class*="unread"], [class*="name"], [class*="title"]')) {
-                      return c;
-                    }
-                  }
-                  var nameSet = {};
-                  if (ch) {
-                    [ch.remarkName, ch.realName, ch.name, ch.charNickname].forEach(function(n) {
-                      if (n) nameSet[String(n).trim()] = 1;
-                    });
-                  }
-                  var leaves = item.querySelectorAll('div, p, span');
-                  for (var j = leaves.length - 1; j >= 0; j--) {
-                    var el = leaves[j];
-                    if (el.children.length > 0) continue;
-                    if (el.closest('[class*="time"], [class*="date"], [class*="badge"], [class*="unread"], [class*="count"], [class*="avatar"], [class*="name"], [class*="title"]')) continue;
-                    var t = (el.textContent || '').trim();
-                    if (!t || nameSet[t]) continue;
-                    if (/^\d{1,2}:\d{2}$|^\d{1,2}[\/-]\d{1,2}$|^\d+$|^99\+$|^昨天$|^前天$|^刚刚$/.test(t)) continue;
-                    return el;
-                  }
-                  return null;
-                }
-
                 function rewriteChatListSummaries() {
-                  var items = document.querySelectorAll('#chat-list-container [data-id], #chat-list [data-id], .chat-list [data-id], .chat-item[data-id], .chat-list-item[data-id], [data-chat-id]');
-                  items.forEach(function(item) {
-                    if (item.closest('#message-area, #chat-room-screen, #chat-screen')) return;
-                    var cid = item.dataset.id || item.dataset.chatId || '';
-                    if (!cid) return;
+                  var container = document.getElementById('chat-list-container') || document.querySelector('.chat-list');
+                  if (!container) return;
+                  container.querySelectorAll('[data-id], [data-chat-id]').forEach(function(item) {
+                    var cid = item.dataset.id || item.dataset.chatId || ''; if (!cid) return;
                     var summary = getLastMsgSummaryFromDb(cid);
                     if (!summary || !/^\[(?:檔案|個人名片|位置)\](?: |$)/.test(summary)) return;
-                    var ch = (typeof db !== 'undefined' && Array.isArray(db.characters)) ? db.characters.find(function(x) { return x && x.id === cid; }) : null;
-                    var previewEl = findPreviewNodeInItem(item, ch);
-                    if (previewEl && previewEl.textContent !== summary) {
-                      previewEl.textContent = summary;
+                    var candidates = item.querySelectorAll('[class*="preview"], [class*="last-msg"], [class*="last-message"], [class*="subtitle"], [class*="desc"], [class*="msg"]');
+                    for (var i = 0; i < candidates.length; i++) {
+                      var c = candidates[i];
+                      if (c.children.length === 0 && !c.closest('[class*="time"], [class*="badge"], [class*="unread"], [class*="name"], [class*="title"]')) {
+                        if (c.textContent !== summary) c.textContent = summary;
+                        break;
+                      }
                     }
                   });
-
-                  var nodes = document.querySelectorAll('#chat-list-container div, #chat-list-container p, #chat-list-container span, .chat-list div, .chat-list p, .chat-list span');
-                  for (var i = 0; i < nodes.length; i++) {
-                    var el = nodes[i];
-                    if (el.children.length > 0) continue;
-                    if (el.closest('.wx-file-card, .wx-card-bubble, .wx-loc-card, [class*="bubble"], [class*="message-content"], textarea, input')) continue;
-                    var txt = (el.textContent || '').trim();
-                    if (!txt) continue;
-                    var formatted = formatChatListSummary(txt);
-                    if (formatted && formatted !== txt) {
-                      el.textContent = formatted;
-                    }
-                  }
                 }
-
                 var origRender = window.renderChatList;
                 if (typeof origRender === 'function' && !origRender.__previewHooked) {
-                  window.renderChatList = function() {
-                    var r = origRender.apply(this, arguments);
-                    setTimeout(rewriteChatListSummaries, 0);
-                    return r;
-                  };
+                  window.renderChatList = function() { var r = origRender.apply(this, arguments); setTimeout(rewriteChatListSummaries, 0); return r; };
                   window.renderChatList.__previewHooked = true;
                 }
-
-                var observer = new MutationObserver(function() {
-                  rewriteChatListSummaries();
-                });
-                function startObserve() {
-                  if (!document.body) return;
-                  observer.observe(document.body, { childList: true, subtree: true, characterData: true });
-                  rewriteChatListSummaries();
-                }
-                if (document.body) startObserve();
-                else document.addEventListener('DOMContentLoaded', startObserve);
-                setInterval(rewriteChatListSummaries, 800);
+                setInterval(rewriteChatListSummaries, 1200);
               })();
 
               function buildFileCardHtml(msg) {
-                var f = msg.fileCard || {};
-                var name = f.name || '未命名文件.txt';
+                var f = msg.fileCard || {}, name = f.name || '未命名文件.txt';
                 var sizeText = f.sizeText || formatFileSize(f.size || (f.content ? new Blob([f.content]).size : 0));
-                return '<div class="wx-file-card" data-file-card="1">' +
-                  '<div class="wx-file-info"><div class="wx-file-name">' + escHtml(name) + '</div><div class="wx-file-size">' + escHtml(sizeText) + '</div></div>' +
-                  '<div class="wx-file-icon">' + buildFileSvgIcon(name) + '</div>' +
-                  '</div>';
+                return '<div class="wx-file-card" data-file-card="1"><div class="wx-file-info"><div class="wx-file-name">' + escHtml(name) + '</div><div class="wx-file-size">' + escHtml(sizeText) + '</div></div><div class="wx-file-icon">' + buildFileSvgIcon(name) + '</div></div>';
               }
 
               function shareOrDownloadFile(fileCard) {
-                var name = fileCard.name || '文档.txt';
-                var mime = fileCard.mime || 'text/plain;charset=utf-8';
-                var content = fileCard.content || '';
-                var dataUrl = fileCard.dataUrl || '';
+                var name = fileCard.name || '文档.txt', mime = fileCard.mime || 'text/plain;charset=utf-8', content = fileCard.content || '', dataUrl = fileCard.dataUrl || '';
                 function fallbackHref() {
                   var href = dataUrl || ('data:text/plain;charset=utf-8,' + encodeURIComponent(content || name));
-                  var a = document.createElement('a'); a.href = href; a.download = name;
-                  document.body.appendChild(a); a.click(); a.remove();
+                  var a = document.createElement('a'); a.href = href; a.download = name; document.body.appendChild(a); a.click(); a.remove();
                   if (typeof showToast === 'function') showToast('已触发下载：' + name);
                 }
                 try {
@@ -1572,77 +1411,38 @@ jobs:
                     var parts = dataUrl.split('base64,'), bin = atob(parts[1]), arr = new Uint8Array(bin.length);
                     for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
                     fileObj = new File([arr], name, { type: mime || 'application/octet-stream' });
-                  } else {
-                    fileObj = new File([content], name, { type: 'text/plain;charset=utf-8' });
-                  }
-                  if (navigator.canShare && navigator.canShare({ files: [fileObj] })) {
-                    navigator.share({ files: [fileObj], title: name }).catch(function() {});
-                    return;
-                  }
+                  } else fileObj = new File([content], name, { type: 'text/plain;charset=utf-8' });
+                  if (navigator.canShare && navigator.canShare({ files: [fileObj] })) { navigator.share({ files: [fileObj], title: name }).catch(function() {}); return; }
                 } catch (e) {}
                 fallbackHref();
               }
 
               function openFilePreviewModal(fileCard) {
                 if (!fileCard) return;
-                if (Array.isArray(fileCard.archiveEntries) && fileCard.archiveEntries.length > 0) {
-                  openArchiveViewerModal(fileCard);
-                  return;
-                }
-
+                if (Array.isArray(fileCard.archiveEntries) && fileCard.archiveEntries.length > 0) { openArchiveViewerModal(fileCard); return; }
                 var editing = false;
                 function renderPreview() {
-                  var name = fileCard.name || '文件.txt';
-                  var sizeText = fileCard.sizeText || formatFileSize(fileCard.size || 0);
-                  var textContent = (fileCard.content != null) ? String(fileCard.content) : '';
-                  var dataUrl = fileCard.dataUrl || '';
+                  var name = fileCard.name || '文件.txt', sizeText = fileCard.sizeText || formatFileSize(fileCard.size || 0);
+                  var textContent = (fileCard.content != null) ? String(fileCard.content) : '', dataUrl = fileCard.dataUrl || '';
                   var isImage = /^image\//i.test(fileCard.mime || '') && dataUrl;
                   var isEditableText = !!fileCard.isText || /\.(txt|md|json|csv|js|ts|jsx|tsx|html|css|xml|yaml|yml|log|py|java|c|cpp|sh|sql|ini|conf|docx)$/i.test(name);
-
-                  var bodyInner = '';
-                  if (isImage) {
-                    bodyInner = '<img src="' + escHtml(dataUrl) + '" style="width:100%;max-height:280px;object-fit:contain;border-radius:10px;background:#f2f3f5;">';
-                  } else if (editing) {
-                    bodyInner = '<textarea id="fp-edit-ta" style="width:100%;box-sizing:border-box;min-height:200px;border:0;border-radius:12px;background:#f4f5f7;padding:11px;font-size:13px;line-height:1.5;color:#222;">' + escHtml(textContent) + '</textarea>';
-                  } else if (textContent) {
-                    bodyInner = '<pre style="margin:0;white-space:pre-wrap;word-break:break-word;font-size:13px;line-height:1.55;background:#f4f5f7;padding:12px;border-radius:12px;max-height:260px;overflow-y:auto;color:#222;user-select:text;-webkit-user-select:text;">' + escHtml(textContent) + '</pre>';
-                  } else if (isEditableText) {
-                    bodyInner = '<div class="ext-cempty" style="padding:18px 0;">（空文本文件，可点击下方「编辑内容」直接写入文字）</div>';
-                  } else {
-                    bodyInner = '<div class="ext-cempty" style="padding:18px 0;">该文件为二进制格式（' + escHtml(sizeText) + '），可点击下方下载保存</div>';
-                  }
-
-                  var footBtns = isImage
-                    ? '<button type="button" id="fp-dl" class="ext-cbtn wxgreen">保存 / 分享</button>'
-                    : (editing
-                      ? '<button type="button" id="fp-save-edit" class="ext-cbtn">保存修改</button>'
-                      : '<button type="button" id="fp-edit-btn" class="ext-cbtn ghost">编辑内容</button><button type="button" id="fp-dl" class="ext-cbtn wxgreen">下载</button>');
-
-                  var html = '<div class="ext-cmodal-head"><div style="display:flex;align-items:center;gap:10px;min-width:0;">' + buildFileSvgIcon(name) +
-                    '<div style="min-width:0;"><h3 style="word-break:break-all;font-size:15px;">' + escHtml(name) + '</h3><div class="ext-cmodal-sub">' + escHtml(sizeText) + '</div></div></div>' +
-                    '<button type="button" class="ext-cmodal-close" id="fp-close">' + SVG.close + '</button></div>' +
-                    '<div class="ext-cmodal-body">' + bodyInner + '</div>' +
-                    '<div class="ext-cmodal-foot">' + footBtns + '</div>';
-
+                  var bodyInner = isImage ? '<img src="' + escHtml(dataUrl) + '" style="width:100%;max-height:280px;object-fit:contain;border-radius:10px;background:#f2f3f5;">'
+                    : (editing ? '<textarea id="fp-edit-ta" style="width:100%;box-sizing:border-box;min-height:200px;border:0;border-radius:12px;background:#f4f5f7;padding:11px;font-size:13px;line-height:1.5;color:#222;">' + escHtml(textContent) + '</textarea>'
+                    : (textContent ? '<pre style="margin:0;white-space:pre-wrap;word-break:break-word;font-size:13px;line-height:1.55;background:#f4f5f7;padding:12px;border-radius:12px;max-height:260px;overflow-y:auto;color:#222;user-select:text;-webkit-user-select:text;">' + escHtml(textContent) + '</pre>'
+                    : (isEditableText ? '<div class="ext-cempty" style="padding:18px 0;">（空文本文件，可点击下方「编辑内容」直接写入文字）</div>' : '<div class="ext-cempty" style="padding:18px 0;">该文件为二进制格式（' + escHtml(sizeText) + '），可点击下方下载保存</div>')));
+                  var footBtns = isImage ? '<button type="button" id="fp-dl" class="ext-cbtn wxgreen">保存 / 分享</button>'
+                    : (editing ? '<button type="button" id="fp-save-edit" class="ext-cbtn">保存修改</button>' : '<button type="button" id="fp-edit-btn" class="ext-cbtn ghost">编辑内容</button><button type="button" id="fp-dl" class="ext-cbtn wxgreen">下载</button>');
+                  var html = '<div class="ext-cmodal-head"><div style="display:flex;align-items:center;gap:10px;min-width:0;">' + buildFileSvgIcon(name) + '<div style="min-width:0;"><h3 style="word-break:break-all;font-size:15px;">' + escHtml(name) + '</h3><div class="ext-cmodal-sub">' + escHtml(sizeText) + '</div></div></div><button type="button" class="ext-cmodal-close" id="fp-close">' + SVG.close + '</button></div><div class="ext-cmodal-body">' + bodyInner + '</div><div class="ext-cmodal-foot">' + footBtns + '</div>';
                   showCenterModal(html, function(ov, close) {
                     ov.querySelector('#fp-close').addEventListener('click', close);
-                    var editBtn = ov.querySelector('#fp-edit-btn');
-                    if (editBtn) editBtn.addEventListener('click', function() { editing = true; renderPreview(); });
+                    var editBtn = ov.querySelector('#fp-edit-btn'); if (editBtn) editBtn.addEventListener('click', function() { editing = true; renderPreview(); });
                     var saveEditBtn = ov.querySelector('#fp-save-edit');
                     if (saveEditBtn) saveEditBtn.addEventListener('click', async function() {
                       var ta = ov.querySelector('#fp-edit-ta');
-                      if (ta) {
-                        fileCard.content = ta.value;
-                        fileCard.isText = true;
-                        fileCard.size = new Blob([ta.value]).size;
-                        fileCard.sizeText = formatFileSize(fileCard.size);
-                        if (typeof saveData === 'function') await saveData();
-                        scheduleUpgradeBubbles();
-                      }
+                      if (ta) { fileCard.content = ta.value; fileCard.isText = true; fileCard.size = new Blob([ta.value]).size; fileCard.sizeText = formatFileSize(fileCard.size); if (typeof saveData === 'function') await saveData(); scheduleUpgradeBubbles(); }
                       editing = false; renderPreview();
                     });
-                    var dlBtn = ov.querySelector('#fp-dl');
-                    if (dlBtn) dlBtn.addEventListener('click', function() { shareOrDownloadFile(fileCard); });
+                    var dlBtn = ov.querySelector('#fp-dl'); if (dlBtn) dlBtn.addEventListener('click', function() { shareOrDownloadFile(fileCard); });
                   });
                 }
                 renderPreview();
@@ -1652,60 +1452,21 @@ jobs:
                 var chat = getCurrentPrivateChat();
                 if (!chat) return showToast && showToast('发送文件目前只支持私聊');
                 if (typeof showPanel === 'function') showPanel('none');
-
                 var picker = document.getElementById('ext-device-file-input');
-                if (!picker) {
-                  picker = document.createElement('input');
-                  picker.type = 'file';
-                  picker.id = 'ext-device-file-input';
-                  picker.style.cssText = 'position:fixed;left:-9999px;top:-9999px;opacity:0;';
-                  document.body.appendChild(picker);
-                }
+                if (!picker) { picker = document.createElement('input'); picker.type = 'file'; picker.id = 'ext-device-file-input'; picker.style.cssText = 'position:fixed;left:-9999px;top:-9999px;opacity:0;'; document.body.appendChild(picker); }
                 picker.value = '';
                 picker.onchange = async function() {
-                  var file = picker.files && picker.files[0];
-                  if (!file) return;
-                  var curChat = getCurrentPrivateChat();
-                  if (!curChat) return;
-
-                  var isDocx = /\.docx$/i.test(file.name);
-                  var isZip = /\.(zip|ipa)$/i.test(file.name);
-                  var isRar = /\.rar$/i.test(file.name);
+                  var file = picker.files && picker.files[0]; if (!file) return;
+                  var curChat = getCurrentPrivateChat(); if (!curChat) return;
+                  var isDocx = /\.docx$/i.test(file.name), isZip = /\.(zip|ipa)$/i.test(file.name), isRar = /\.rar$/i.test(file.name);
                   var isTextLike = /^text\//i.test(file.type) || /\.(txt|md|json|csv|js|ts|jsx|tsx|html|css|xml|yaml|yml|log|py|java|c|cpp|sh|sql|ini|conf)$/i.test(file.name);
-                  var ab = await file.arrayBuffer();
-                  var realSize = ab.byteLength || file.size || 0;
-                  var sizeText = formatFileSize(realSize);
-                  var textSnippet = '';
-                  var archiveEntries = [];
-                  var dataUrl = '';
-
-                  if (isDocx) {
-                    var extracted = await extractDocxTextFromArrayBuffer(ab);
-                    textSnippet = (extracted || '').slice(0, 12000);
-                  } else if (isZip) {
-                    archiveEntries = parseZipCentralDirectory(ab);
-                    if (archiveEntries.length) {
-                      textSnippet = '【压缩包内文件目录（共 ' + archiveEntries.length + ' 项）】\n' +
-                        archiveEntries.slice(0, 80).map(function(z) { return '• ' + z.name + (z.isDir ? '/' : (' (' + formatFileSize(z.size) + ')')); }).join('\n');
-                    }
-                  } else if (isRar) {
-                    archiveEntries = parseRarDirectory(ab);
-                    if (archiveEntries.length) {
-                      textSnippet = '【RAR压缩包内文件目录（共 ' + archiveEntries.length + ' 项）】\n' +
-                        archiveEntries.slice(0, 80).map(function(z) { return '• ' + z.name + (z.isDir ? '/' : (' (' + formatFileSize(z.size) + ')')); }).join('\n');
-                    }
-                  } else if (isTextLike) {
-                    textSnippet = decodeTextArrayBuffer(ab).slice(0, 12000);
-                  }
-
-                  if (!isTextLike && ab.byteLength <= 3 * 1024 * 1024) {
-                    dataUrl = await new Promise(function(res) {
-                      var rd = new FileReader();
-                      rd.onload = function() { res(typeof rd.result === 'string' ? rd.result : ''); };
-                      rd.readAsDataURL(file);
-                    });
-                  }
-
+                  var ab = await file.arrayBuffer(), realSize = ab.byteLength || file.size || 0, sizeText = formatFileSize(realSize);
+                  var textSnippet = '', archiveEntries = [], dataUrl = '';
+                  if (isDocx) textSnippet = ((await extractDocxTextFromArrayBuffer(ab)) || '').slice(0, 12000);
+                  else if (isZip) { archiveEntries = parseZipCentralDirectory(ab); if (archiveEntries.length) textSnippet = '【压缩包内文件目录（共 ' + archiveEntries.length + ' 项）】\n' + archiveEntries.slice(0, 80).map(function(z) { return '• ' + z.name + (z.isDir ? '/' : (' (' + formatFileSize(z.size) + ')')); }).join('\n'); }
+                  else if (isRar) { archiveEntries = parseRarDirectory(ab); if (archiveEntries.length) textSnippet = '【RAR压缩包内文件目录（共 ' + archiveEntries.length + ' 项）】\n' + archiveEntries.slice(0, 80).map(function(z) { return '• ' + z.name + (z.isDir ? '/' : (' (' + formatFileSize(z.size) + ')')); }).join('\n'); }
+                  else if (isTextLike) textSnippet = decodeTextArrayBuffer(ab).slice(0, 12000);
+                  if (!isTextLike && ab.byteLength <= 3 * 1024 * 1024) dataUrl = await new Promise(function(res) { var rd = new FileReader(); rd.onload = function() { res(typeof rd.result === 'string' ? rd.result : ''); }; rd.readAsDataURL(file); });
                   var fCard = { name: file.name, size: realSize, sizeText: sizeText, mime: file.type || '', content: textSnippet, dataUrl: dataUrl, isText: (isTextLike || isDocx), archiveEntries: archiveEntries, rawBuffer: (isZip && ab.byteLength <= 4 * 1024 * 1024 ? ab : null) };
                   var promptMsg = '[' + (curChat.myName || '我') + '发送了文件：' + file.name + ' (' + sizeText + ')' + (textSnippet ? ('，文件内容如下：\n' + textSnippet.slice(0, 4000)) : '') + ']';
                   var msg = { id: 'msg_' + Date.now(), role: 'user', content: promptMsg, parts: [{ type: 'text', text: promptMsg }], timestamp: Date.now(), fileCard: fCard };
@@ -1718,60 +1479,34 @@ jobs:
                 picker.click();
               }
 
-              // 雙模式消息刪除
+              // 双模式消息删除
               function setupDualModeMessageDelete() {
                 if (window.__dualDelHooked) return;
                 window.__dualDelHooked = true;
-
                 function collectSelectedMessageIds() {
                   var idSet = new Set();
                   var globalPool = (typeof selectedMessageIds !== 'undefined' ? selectedMessageIds : null) || window.selectedMessageIds || window.selectedIds;
                   if (globalPool) {
-                    if (typeof globalPool.forEach === 'function') {
-                      globalPool.forEach(function(id) { if (id) idSet.add(String(id)); });
-                    } else if (Array.isArray(globalPool)) {
-                      globalPool.forEach(function(id) { if (id) idSet.add(String(id)); });
-                    }
+                    if (typeof globalPool.forEach === 'function') globalPool.forEach(function(id) { if (id) idSet.add(String(id)); });
+                    else if (Array.isArray(globalPool)) globalPool.forEach(function(id) { if (id) idSet.add(String(id)); });
                   }
-                  document.querySelectorAll(
-                    '#message-area .message-wrapper.selected,' +
-                    '#message-area .message-wrapper.is-selected,' +
-                    '#message-area .message-wrapper.multi-selected,' +
-                    '#message-area .message-wrapper[data-selected="true"],' +
-                    '#message-area .message-wrapper:has(input:checked)'
-                  ).forEach(function(el) {
+                  document.querySelectorAll('#message-area .message-wrapper.selected, #message-area .message-wrapper.is-selected, #message-area .message-wrapper.multi-selected, #message-area .message-wrapper[data-selected="true"], #message-area .message-wrapper:has(input:checked)').forEach(function(el) {
                     if (el.dataset && el.dataset.id) idSet.add(String(el.dataset.id));
                   });
                   return Array.from(idSet);
                 }
-
                 document.addEventListener('click', function(e) {
                   var btn = e.target && e.target.closest ? e.target.closest('button, [data-action], [id*="delete"]') : null;
-                  if (!btn) return;
-                  if (btn.closest('#ext-cmodal-ov, #moments-screen, #chat-settings-screen, #peek-screen, #wallet-screen')) return;
+                  if (!btn || btn.closest('#ext-cmodal-ov, #moments-screen, #chat-settings-screen, #peek-screen, #wallet-screen')) return;
                   var chatScr = document.getElementById('chat-room-screen') || document.getElementById('chat-screen');
                   if (!chatScr || !chatScr.classList.contains('active')) return;
-
                   var txt = (btn.textContent || '').replace(/\s+/g, '').trim();
                   var inMultiBar = !!btn.closest('#multi-select-bar, .multi-select-bar, .multi-select-actions, #multi-select-actions-bar, #batch-actions');
-                  var isMultiDelBtn =
-                    txt === '删除已选' ||
-                    txt === '删除所选' ||
-                    txt === '删除选中' ||
-                    /^删除[\(（]\d+[\)）]$/.test(txt) ||
-                    (inMultiBar && /删除|delete/i.test(txt + (btn.id || '') + (btn.dataset.action || '')));
+                  var isMultiDelBtn = txt === '删除已选' || txt === '删除所选' || txt === '删除选中' || /^删除[\(（]\d+[\)）]$/.test(txt) || (inMultiBar && /删除|delete/i.test(txt + (btn.id || '') + (btn.dataset.action || '')));
                   if (!isMultiDelBtn) return;
-
-                  var chat = getCurrentPrivateChat();
-                  if (!chat || !Array.isArray(chat.history)) return;
-
-                  var ids = collectSelectedMessageIds();
-                  if (!ids.length) return;
-
-                  e.preventDefault();
-                  e.stopPropagation();
-                  e.stopImmediatePropagation();
-
+                  var chat = getCurrentPrivateChat(); if (!chat || !Array.isArray(chat.history)) return;
+                  var ids = collectSelectedMessageIds(); if (!ids.length) return;
+                  e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
                   showCenterModal(
                     '<div class="ext-cmodal-head"><div><h3>删除消息</h3><div class="ext-cmodal-sub">请选择删除方式（共 ' + ids.length + ' 条）</div></div><button type="button" class="ext-cmodal-close" id="dd-close">' + SVG.close + '</button></div>' +
                     '<div class="ext-cmodal-body" style="font-size:12.5px;color:#555;line-height:1.6;">• <b>无痕删除（AI不知道）</b>：彻底抹除记录，角色完全不知道发过或删过这些消息。<br>• <b>删除（AI知道）</b>：删除气泡但保留系统删除提示，角色会知道你删了内容。</div>' +
@@ -1793,12 +1528,8 @@ jobs:
                           var disp = ids.length > 1 ? (myN + ' 删除了 ' + ids.length + ' 条消息') : (myN + ' 删除了一条消息');
                           pushHiddenContext(chat, myN + '刚刚删除了 ' + ids.length + ' 条聊天消息' + (removedSummaries.length ? ('（被删除的原内容为：「' + removedSummaries.join('；') + '」）') : '') + '。你可以视情况自然追问或装作没看见。', disp);
                         }
-                        if (typeof exitMultiSelectMode === 'function') {
-                          try { exitMultiSelectMode(); } catch (err) {}
-                        } else {
-                          var cancelBtn = document.getElementById('cancel-multi-select-btn') || Array.from(document.querySelectorAll('#chat-room-screen button, #chat-screen button')).find(function(b) { return (b.textContent || '').trim() === '取消'; });
-                          if (cancelBtn) cancelBtn.click();
-                        }
+                        if (typeof exitMultiSelectMode === 'function') { try { exitMultiSelectMode(); } catch (err) {} }
+                        else { var cancelBtn = document.getElementById('cancel-multi-select-btn') || Array.from(document.querySelectorAll('#chat-room-screen button, #chat-screen button')).find(function(b) { return (b.textContent || '').trim() === '取消'; }); if (cancelBtn) cancelBtn.click(); }
                         if (typeof saveData === 'function') await saveData();
                         if (typeof renderMessages === 'function') renderMessages(false, true);
                         if (typeof renderChatList === 'function') renderChatList();
@@ -1811,19 +1542,13 @@ jobs:
                 }, true);
               }
 
-              // 聊天卡片：音樂分享卡片 & 邀請一起聽卡片
+              // 聊天卡片：音乐分享卡片 & 邀请一起听卡片
               function buildMusicShareCardHtml(msg) {
                 var m = msg.musicShare || {};
                 var title = (m.name || '未知歌曲') + (m.artist ? (' - ' + m.artist) : '');
                 var sub = m.subtitle || '点击立即播放这首歌曲';
                 var cover = m.cover || MUSIC_ICON_SVG;
-                return '<div class="wx-music-card" data-music-share="1">' +
-                  '<div class="wx-music-body">' +
-                    '<div class="wx-music-txt"><div class="wx-music-title">' + escHtml(title) + '</div><div class="wx-music-sub">' + escHtml(sub) + '</div></div>' +
-                    '<div class="wx-music-thumb"><img class="wx-music-cover" src="' + escHtml(cover) + '"><span class="wx-music-tri"><svg viewBox="0 0 24 24" width="22" height="22" fill="#fff"><path d="M8 5.5v13l10-6.5z"/></svg></span></div>' +
-                  '</div>' +
-                  '<div class="wx-music-foot">' + NCM_MINI_BADGE_SVG + '<span>網易雲音樂</span></div>' +
-                '</div>';
+                return '<div class="wx-music-card" data-music-share="1"><div class="wx-music-body"><div class="wx-music-txt"><div class="wx-music-title">' + escHtml(title) + '</div><div class="wx-music-sub">' + escHtml(sub) + '</div></div><div class="wx-music-thumb"><img class="wx-music-cover" src="' + escHtml(cover) + '"><span class="wx-music-tri"><svg viewBox="0 0 24 24" width="22" height="22" fill="#fff"><path d="M8 5.5v13l10-6.5z"/></svg></span></div></div><div class="wx-music-foot">' + NCM_MINI_BADGE_SVG + '<span>網易雲音樂</span></div></div>';
               }
 
               function buildTogetherInviteCardHtml(msg, chat) {
@@ -1833,40 +1558,19 @@ jobs:
                 var isUser = msg.role === 'user' || inv.inviterId === 'user';
                 var byName = inv.inviterName || (isUser ? myMusicNick : ((chat && (chat.charNickname || chat.realName || chat.name)) || '好友'));
                 var av = inv.inviterAvatar || (isUser ? myMusicAv : ((chat && chat.avatar) || DEFAULT_AVATAR));
-                return '<div class="wx-tog-invite-card" data-music-together="1">' +
-                  '<div class="wx-tog-invite-body">' +
-                    '<div class="wx-tog-invite-txt">' +
-                      '<div class="wx-tog-invite-title">我的耳机分你一半，和我一起听歌吧~</div>' +
-                      '<div class="wx-tog-invite-by">by ' + escHtml(byName) + '</div>' +
-                    '</div>' +
-                    '<img class="wx-tog-invite-ava" src="' + escHtml(av) + '" referrerpolicy="no-referrer">' +
-                  '</div>' +
-                  '<div class="wx-tog-invite-foot">' + NCM_MINI_BADGE_SVG + '<span>網易雲音樂</span></div>' +
-                '</div>';
+                return '<div class="wx-tog-invite-card" data-music-together="1"><div class="wx-tog-invite-body"><div class="wx-tog-invite-txt"><div class="wx-tog-invite-title">我的耳机分你一半，和我一起听歌吧~</div><div class="wx-tog-invite-by">by ' + escHtml(byName) + '</div></div><img class="wx-tog-invite-ava" src="' + escHtml(av) + '" referrerpolicy="no-referrer"></div><div class="wx-tog-invite-foot">' + NCM_MINI_BADGE_SVG + '<span>網易雲音樂</span></div></div>';
               }
 
               function openEarphoneTogetherModal(inv, chat) {
                 var myAv = (typeof db !== 'undefined' && db.musicProfile && db.musicProfile.userAvatar) || (chat && chat.myAvatar) || DEFAULT_AVATAR;
                 var charAv = (inv && inv.inviterAvatar) || (chat && chat.avatar) || DEFAULT_AVATAR;
                 var inviterName = (inv && inv.inviterName) || (chat && (chat.charNickname || chat.remarkName || chat.realName || chat.name)) || '好友';
-
-                var html = '<div class="ncm-earphone-box">' +
-                  '<button type="button" class="ncm-earphone-close" id="ep-close">' + SVG.close + '</button>' +
-                  '<div class="ncm-earphone-pair">' +
-                    '<img src="' + escHtml(charAv) + '" style="position:absolute;left:10px;top:6px;">' +
-                    '<img src="' + escHtml(myAv) + '" style="position:absolute;right:10px;top:6px;">' +
-                    '<svg viewBox="0 0 170 110" width="170" height="110" style="position:absolute;inset:0;pointer-events:none;">' +
-                      '<path d="M12 42 C4 58, 12 88, 28 108" fill="none" stroke="rgba(255,255,255,0.65)" stroke-width="2" stroke-linecap="round"/>' +
-                      '<path d="M158 42 C166 58, 158 88, 142 108" fill="none" stroke="rgba(255,255,255,0.65)" stroke-width="2" stroke-linecap="round"/>' +
-                    '</svg>' +
-                  '</div>' +
+                var html = '<div class="ncm-earphone-box"><button type="button" class="ncm-earphone-close" id="ep-close">' + SVG.close + '</button>' +
+                  '<div class="ncm-earphone-pair"><img src="' + escHtml(charAv) + '" style="position:absolute;left:10px;top:6px;"><img src="' + escHtml(myAv) + '" style="position:absolute;right:10px;top:6px;">' +
+                  '<svg viewBox="0 0 170 110" width="170" height="110" style="position:absolute;inset:0;pointer-events:none;"><path d="M12 42 C4 58, 12 88, 28 108" fill="none" stroke="rgba(255,255,255,0.65)" stroke-width="2" stroke-linecap="round"/><path d="M158 42 C166 58, 158 88, 142 108" fill="none" stroke="rgba(255,255,255,0.65)" stroke-width="2" stroke-linecap="round"/></svg></div>' +
                   '<div style="font-size:18px;font-weight:700;margin-top:4px;">' + escHtml(inviterName) + '</div>' +
                   '<div style="font-size:13px;color:rgba(255,255,255,0.65);margin-top:6px;">邀请你一起听' + (inv && inv.songName ? ('《' + escHtml(inv.songName) + '》') : '') + '</div>' +
-                  '<div class="ncm-earphone-btns">' +
-                    '<button type="button" class="ncm-earphone-btn reject" id="ep-reject">拒绝</button>' +
-                    '<button type="button" class="ncm-earphone-btn accept" id="ep-accept">接受</button>' +
-                  '</div>' +
-                '</div>';
+                  '<div class="ncm-earphone-btns"><button type="button" class="ncm-earphone-btn reject" id="ep-reject">拒绝</button><button type="button" class="ncm-earphone-btn accept" id="ep-accept">接受</button></div></div>';
 
                 showCenterModal(html, function(ov, close) {
                   ov.querySelector('.ext-cmodal-box').style.background = 'transparent';
@@ -1878,30 +1582,25 @@ jobs:
                   });
                   ov.querySelector('#ep-accept').addEventListener('click', function() {
                     close();
-                    if (window.__openMusicTogetherWith) {
-                      window.__openMusicTogetherWith(chat ? chat.id : '', inv);
-                    }
+                    if (window.__openMusicTogetherWith) window.__openMusicTogetherWith(chat ? chat.id : '', inv);
                   });
                 });
               }
 
-              // 定位卡片 & 個人名片
+              // 定位卡片 & 个人名片
               function buildLocationCardHtml(msg) {
-                var loc = msg.location || {};
-                var rawName = (loc.name || '').trim(), addr = (loc.address || '').trim(), dist = (loc.distance || '').trim();
+                var loc = msg.location || {}, rawName = (loc.name || '').trim(), addr = (loc.address || '').trim(), dist = (loc.distance || '').trim();
                 var titleText = rawName || '[位置]';
                 if (rawName && rawName !== '[位置]' && !addr && dist) titleText = '位置 ' + rawName + ' ' + dist;
                 var subLine = addr ? (dist ? (addr + ' · ' + dist) : addr) : '';
-                var subHtml = subLine ? '<div class="wx-loc-sub">' + escHtml(subLine) + '</div>' : '';
-                return '<div class="wx-loc-card" data-loc-card="1"><div class="wx-loc-head"><div class="wx-loc-title">' + escHtml(titleText) + '</div>' + subHtml + '</div><div class="wx-loc-map"><span class="wx-loc-pin"></span><span class="wx-loc-corner"></span></div></div>';
+                return '<div class="wx-loc-card" data-loc-card="1"><div class="wx-loc-head"><div class="wx-loc-title">' + escHtml(titleText) + '</div>' + (subLine ? '<div class="wx-loc-sub">' + escHtml(subLine) + '</div>' : '') + '</div><div class="wx-loc-map"><span class="wx-loc-pin"></span><span class="wx-loc-corner"></span></div></div>';
               }
 
               function buildContactCardHtml(msg) {
                 var c = msg.contactCard || {};
                 return '<div class="wx-card-bubble" data-contact-card="1"><div class="wx-card-top"><img class="wx-card-avatar" src="' + escHtml(c.avatar || DEFAULT_AVATAR) + '" alt=""><div class="wx-card-name">' + escHtml(c.name || '未命名') + '</div></div><div class="wx-card-foot">个人名片</div></div>';
               }
-
-              function openSendLocationModal() {
+                            function openSendLocationModal() {
                 var chat = getCurrentPrivateChat();
                 if (!chat) return showToast && showToast('发送定位目前只支持私聊');
                 if (typeof showPanel === 'function') showPanel('none');
@@ -2035,7 +1734,7 @@ jobs:
                 });
               }
 
-              // 月曆選擇器
+              // 月历选择器
               function openBirthdayCalendarModal(initialVal, onConfirm) {
                 var now = new Date(), selY = now.getFullYear(), selM = now.getMonth() + 1, selD = now.getDate();
                 var m = String(initialVal || '').trim().match(/^(?:(\d{4})[-/.年])?(\d{1,2})[-/.月](\d{1,2})日?$/);
@@ -2071,7 +1770,7 @@ jobs:
                 renderCal();
               }
 
-              // 表情包智能匹配輸入欄候選條
+              // 表情包智能匹配输入栏候选条
               function sendMatchedStickerDirectly(chat, stickerObj, inputEl) {
                 var myN = (chat && chat.myName) ? chat.myName : '我';
                 if (inputEl) { inputEl.value = ''; inputEl.dispatchEvent(new Event('input', { bubbles: true })); }
@@ -2351,15 +2050,8 @@ jobs:
                 if (!msg.fileCard && typeof msg.content === 'string') {
                   var fm = msg.content.trim().match(/^\[[^\[\]：:]+?(?:发送了文件|分享了文件)[：:]\s*([^\[\]|｜()]+?)(?:\s*\(([^()]+)\))?(?:，文件内容如下：\n([\s\S]*))?\]$/);
                   if (fm) {
-                    var rName = fm[1].trim();
-                    var rBody = fm[3] || '';
-                    msg.fileCard = {
-                      name: rName,
-                      size: new Blob([rBody]).size,
-                      sizeText: fm[2] || formatFileSize(new Blob([rBody]).size),
-                      content: rBody,
-                      isText: true
-                    };
+                    var rName = fm[1].trim(), rBody = fm[3] || '';
+                    msg.fileCard = { name: rName, size: new Blob([rBody]).size, sizeText: fm[2] || formatFileSize(new Blob([rBody]).size), content: rBody, isText: true };
                   }
                 }
                 if (msg.musicShare && !bubble.querySelector('.wx-music-card')) {
@@ -2588,7 +2280,7 @@ jobs:
                 });
               }
 
-              // 頭像庫
+              // 头像库
               function getAvatarLibData() {
                 var def = { char: [], user: [], couple: [] };
                 if (typeof db !== 'undefined' && db.avatarLibraryV2 && typeof db.avatarLibraryV2 === 'object') {
@@ -2679,7 +2371,7 @@ jobs:
                 render();
               }
 
-              // 個人化設置 -> 自定義圖標
+              // 个性化设置 -> 自定义图标
               if (!window.__extCustomIconTriggerBound) {
                 window.__extCustomIconTriggerBound = true;
                 document.addEventListener('click', function(e) {
@@ -2711,34 +2403,6 @@ jobs:
                 while (sampleRow && sampleRow !== container && sampleRow.offsetHeight < 44) sampleRow = sampleRow.parentElement;
                 if (!sampleRow || !sampleRow.parentElement) return;
                 var parentList = sampleRow.parentElement;
-
-                var scrollBox = parentList;
-                while (scrollBox && scrollBox !== container) {
-                  var ovY = getComputedStyle(scrollBox).overflowY;
-                  if (ovY === 'auto' || ovY === 'scroll') break;
-                  scrollBox = scrollBox.parentElement;
-                }
-                var targetScroll = scrollBox || parentList;
-                if (targetScroll && !targetScroll.dataset.kbScrollBound) {
-                  targetScroll.dataset.kbScrollBound = '1';
-                  targetScroll.addEventListener('focusin', function(e) {
-                    var target = e.target;
-                    if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) {
-                      targetScroll.style.paddingBottom = '42vh';
-                      setTimeout(function() {
-                        try { target.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (err) {}
-                      }, 280);
-                    }
-                  });
-                  targetScroll.addEventListener('focusout', function() {
-                    setTimeout(function() {
-                      var active = document.activeElement;
-                      if (!active || !targetScroll.contains(active)) {
-                        targetScroll.style.paddingBottom = '';
-                      }
-                    }, 120);
-                  });
-                }
 
                 Array.from(parentList.children).forEach(function(child) {
                   if (child.id && child.id.indexOf('ext-custom-icon-') === 0) return;
@@ -2878,7 +2542,7 @@ jobs:
                 createClonedIconRow('music', '音乐', MUSIC_ICON_SVG);
               }
 
-              // 聊天設置頁注入
+              // 聊天设置页注入
               function injectChatSettingsEnhancements() {
                 var root = document.getElementById('chat-settings-screen') || document.getElementById('chat-settings-form');
                 if (!root) return;
@@ -3027,7 +2691,7 @@ jobs:
                 }
               }
 
-              // 錢包 & 偷看手機記錄刪除 & 商店清空
+              // 钱包 & 偷看手机记录删除 & 商店清空
               function getCharWalletTarget(chat) {
                 if (!chat) return null;
                 if (chat.peekData && chat.peekData.wallet && typeof chat.peekData.wallet === 'object') return { holder: chat.peekData, key: 'wallet', obj: chat.peekData.wallet };
@@ -3247,7 +2911,7 @@ jobs:
                 if (spacer) spacer.replaceWith(btn); else topBar.appendChild(btn);
               }
 
-              // 訊息區域卡片點擊交互
+              // 消息区域卡片点击交互
               function initCardInteractions() {
                 var area = document.getElementById('message-area');
                 if (!area || area.dataset.trueCardBound) return;
@@ -3331,7 +2995,7 @@ jobs:
                 });
               }
 
-              // 展開面板補齊
+              // 展开面板补齐
               function initExtraPanelBtns() {
                 initCardInteractions();
                 initSmartStickerSuggestBar();
@@ -3372,7 +3036,7 @@ jobs:
                 grid.appendChild(fileBtn); grid.appendChild(locBtn); grid.appendChild(cardBtn); grid.appendChild(voteBtn); grid.appendChild(qnBtn);
               }
 
-              // 動態頁面（朋友圈）整合歌曲分享條渲染 & 發動態選擇歌曲
+              // 动态页面（朋友圈）整合歌曲分享条渲染 & 防卡死异步写入
               var __pendingMomentSong = null;
               window.__openMomentsComposeWithSong = function(songMeta) {
                 __pendingMomentSong = songMeta || null;
@@ -3397,112 +3061,121 @@ jobs:
                       comments: []
                     });
                     __pendingMomentSong = null;
-                    if (typeof saveData === 'function') saveData();
                     if (typeof renderMoments === 'function') renderMoments();
+                    if (typeof saveData === 'function') setTimeout(function() { saveData(); }, 80);
                   }
-                }, 60);
+                }, 40);
               };
 
+              var __enhancingMoments = false;
               function enhanceMomentsMusicShare() {
-                if (typeof window.renderMoments === 'function' && !window.renderMoments.__musicHooked) {
-                  var origRenderMom = window.renderMoments;
-                  window.renderMoments = function() {
-                    var r = origRenderMom.apply(this, arguments);
-                    setTimeout(enhanceMomentsMusicShare, 10);
-                    return r;
-                  };
-                  window.renderMoments.__musicHooked = true;
-                }
-
-                var momScr = document.getElementById('moments-screen');
-                if (momScr) {
-                  momScr.querySelectorAll('.moment-item').forEach(function(item) {
-                    if (item.querySelector('.moment-music-strip')) return;
-                    var mid = item.dataset.id || '';
-                    var momObj = (typeof db !== 'undefined' && Array.isArray(db.moments)) ? db.moments.find(function(x) { return x && x.id === mid; }) : null;
-                    if (!momObj || !momObj.musicShare) return;
-                    var ms = momObj.musicShare;
-                    var mainEl = item.querySelector('.moment-main') || item;
-                    var footerEl = mainEl.querySelector('.moment-footer');
-                    var wrap = document.createElement('div');
-                    wrap.innerHTML =
-                      '<div class="moment-music-strip">' +
-                        '<div class="moment-music-cover-wrap"><img src="' + escHtml(ms.cover || MUSIC_ICON_SVG) + '" referrerpolicy="no-referrer"><span class="moment-music-play-tri"><svg viewBox="0 0 24 24" width="20" height="20" fill="#fff"><path d="M8 5.5v13l10-6.5z"/></svg></span></div>' +
-                        '<div class="moment-music-title">' + escHtml((ms.name || '') + (ms.artist ? (' - ' + ms.artist) : '')) + '</div>' +
-                      '</div>' +
-                      '<div class="moment-music-source">' + NCM_MINI_BADGE_SVG + '<span>網易雲音樂</span></div>';
-                    wrap.querySelector('.moment-music-strip').addEventListener('click', function(e) {
-                      e.stopPropagation();
-                      if (window.__playMusicByMeta) window.__playMusicByMeta(ms);
-                    });
-                    if (footerEl) footerEl.insertAdjacentElement('beforebegin', wrap);
-                    else mainEl.appendChild(wrap);
-                  });
-                }
-
-                var compModal = document.getElementById('moment-compose-modal');
-                if (compModal && compModal.classList.contains('visible')) {
-                  var ta = compModal.querySelector('textarea');
-                  var bodyArea = ta ? ta.parentElement : compModal;
-                  var bar = compModal.querySelector('#ext-mom-pick-music');
-                  if (!bar) {
-                    bar = document.createElement('div');
-                    bar.id = 'ext-mom-pick-music';
-                    bodyArea.appendChild(bar);
-                  }
-                  if (__pendingMomentSong) {
-                    bar.style.cssText = 'margin-top:12px;padding:8px 12px 8px 8px;border-radius:8px;background:#f4f4f5;display:flex;align-items:center;gap:10px;cursor:pointer;';
-                    bar.innerHTML =
-                      '<div style="position:relative;width:44px;height:44px;border-radius:6px;overflow:hidden;flex:none;background:#222;">' +
-                        '<img src="' + escHtml(__pendingMomentSong.cover || MUSIC_ICON_SVG) + '" style="width:100%;height:100%;object-fit:cover;">' +
-                        '<span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.2);"><svg viewBox="0 0 24 24" width="18" height="18" fill="#fff"><path d="M8 5.5v13l10-6.5z"/></svg></span>' +
-                      '</div>' +
-                      '<div style="flex:1;min-width:0;font-size:14px;font-weight:500;color:#222;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + escHtml(__pendingMomentSong.name + (__pendingMomentSong.artist ? (' - ' + __pendingMomentSong.artist) : '')) + '</div>' +
-                      '<span id="ext-mom-clear-song" style="color:#999;font-size:16px;padding:4px;">×</span>';
-                    var clrBtn = bar.querySelector('#ext-mom-clear-song');
-                    if (clrBtn) clrBtn.onclick = function(ev) { ev.stopPropagation(); __pendingMomentSong = null; enhanceMomentsMusicShare(); };
-                  } else {
-                    bar.style.cssText = 'margin-top:12px;padding:10px 12px;border-radius:10px;background:#f5f5f7;display:flex;align-items:center;justify-content:space-between;cursor:pointer;font-size:13px;color:#333;';
-                    bar.innerHTML = '<span style="display:inline-flex;align-items:center;gap:6px;">' + NCM_MINI_BADGE_SVG + '<span>添加网易云音乐分享卡片</span></span><span style="color:#888;">选择 ›</span>';
-                    bar.onclick = function() {
-                      var curT = window.MusicPlayer && window.MusicPlayer.current && window.MusicPlayer.current();
-                      if (curT) {
-                        __pendingMomentSong = { name: curT.name, artist: curT.artist, cover: curT.cover || MUSIC_ICON_SVG, platform: curT.platform, trackId: curT.id };
-                        enhanceMomentsMusicShare();
-                      } else {
-                        var kw = prompt('搜索要分享到动态的歌曲名：', '');
-                        if (!kw || !window.__searchOnlineMusicFn) return;
-                        window.__searchOnlineMusicFn(kw).then(function(list) {
-                          if (list && list[0]) {
-                            __pendingMomentSong = { name: list[0].name, artist: list[0].artist, cover: list[0].cover || MUSIC_ICON_SVG, platform: list[0].platform, trackId: list[0].id };
-                            enhanceMomentsMusicShare();
-                          }
-                        });
-                      }
+                if (__enhancingMoments) return;
+                __enhancingMoments = true;
+                try {
+                  if (typeof window.renderMoments === 'function' && !window.renderMoments.__musicHooked) {
+                    var origRenderMom = window.renderMoments;
+                    window.renderMoments = function() {
+                      var r = origRenderMom.apply(this, arguments);
+                      requestAnimationFrame(enhanceMomentsMusicShare);
+                      return r;
                     };
+                    window.renderMoments.__musicHooked = true;
                   }
 
-                  var pubBtn = Array.from(compModal.querySelectorAll('button')).find(function(b) { return /发布|發佈/.test((b.textContent || '').trim()); });
-                  if (pubBtn && !pubBtn.dataset.musicSongBound) {
-                    pubBtn.dataset.musicSongBound = '1';
-                    pubBtn.addEventListener('click', function() {
-                      var attached = __pendingMomentSong;
-                      __pendingMomentSong = null;
-                      if (attached) {
-                        setTimeout(function() {
-                          if (typeof db !== 'undefined' && Array.isArray(db.moments) && db.moments[0]) {
-                            db.moments[0].musicShare = attached;
-                            if (typeof saveData === 'function') saveData();
-                            if (typeof renderMoments === 'function') renderMoments();
-                          }
-                        }, 60);
-                      }
-                    }, true);
+                  var momScr = document.getElementById('moments-screen');
+                  if (momScr && momScr.classList.contains('active')) {
+                    momScr.querySelectorAll('.moment-item').forEach(function(item) {
+                      if (item.querySelector('.moment-music-strip')) return;
+                      var mid = item.dataset.id || '';
+                      var momObj = (typeof db !== 'undefined' && Array.isArray(db.moments)) ? db.moments.find(function(x) { return x && x.id === mid; }) : null;
+                      if (!momObj || !momObj.musicShare) return;
+                      var ms = momObj.musicShare;
+                      var mainEl = item.querySelector('.moment-main') || item;
+                      var footerEl = mainEl.querySelector('.moment-footer');
+                      var wrap = document.createElement('div');
+                      wrap.innerHTML =
+                        '<div class="moment-music-strip">' +
+                          '<div class="moment-music-cover-wrap"><img src="' + escHtml(ms.cover || MUSIC_ICON_SVG) + '" referrerpolicy="no-referrer"><span class="moment-music-play-tri"><svg viewBox="0 0 24 24" width="20" height="20" fill="#fff"><path d="M8 5.5v13l10-6.5z"/></svg></span></div>' +
+                          '<div class="moment-music-title">' + escHtml((ms.name || '') + (ms.artist ? (' - ' + ms.artist) : '')) + '</div>' +
+                        '</div>' +
+                        '<div class="moment-music-source">' + NCM_MINI_BADGE_SVG + '<span>網易雲音樂</span></div>';
+                      wrap.querySelector('.moment-music-strip').addEventListener('click', function(e) {
+                        e.stopPropagation();
+                        if (window.__playMusicByMeta) window.__playMusicByMeta(ms);
+                      });
+                      if (footerEl) footerEl.insertAdjacentElement('beforebegin', wrap);
+                      else mainEl.appendChild(wrap);
+                    });
                   }
+
+                  var compModal = document.getElementById('moment-compose-modal');
+                  if (compModal && compModal.classList.contains('visible')) {
+                    var ta = compModal.querySelector('textarea');
+                    var bodyArea = ta ? ta.parentElement : compModal;
+                    var bar = compModal.querySelector('#ext-mom-pick-music');
+                    if (!bar) {
+                      bar = document.createElement('div');
+                      bar.id = 'ext-mom-pick-music';
+                      bodyArea.appendChild(bar);
+                    }
+                    if (__pendingMomentSong) {
+                      bar.style.cssText = 'margin-top:12px;padding:8px 12px 8px 8px;border-radius:8px;background:#f4f4f5;display:flex;align-items:center;gap:10px;cursor:pointer;';
+                      bar.innerHTML =
+                        '<div style="position:relative;width:44px;height:44px;border-radius:6px;overflow:hidden;flex:none;background:#222;">' +
+                          '<img src="' + escHtml(__pendingMomentSong.cover || MUSIC_ICON_SVG) + '" style="width:100%;height:100%;object-fit:cover;">' +
+                          '<span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.2);"><svg viewBox="0 0 24 24" width="18" height="18" fill="#fff"><path d="M8 5.5v13l10-6.5z"/></svg></span>' +
+                        '</div>' +
+                        '<div style="flex:1;min-width:0;font-size:14px;font-weight:500;color:#222;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + escHtml(__pendingMomentSong.name + (__pendingMomentSong.artist ? (' - ' + __pendingMomentSong.artist) : '')) + '</div>' +
+                        '<span id="ext-mom-clear-song" style="color:#999;font-size:16px;padding:4px;">×</span>';
+                      var clrBtn = bar.querySelector('#ext-mom-clear-song');
+                      if (clrBtn) clrBtn.onclick = function(ev) { ev.stopPropagation(); __pendingMomentSong = null; enhanceMomentsMusicShare(); };
+                    } else {
+                      bar.style.cssText = 'margin-top:12px;padding:10px 12px;border-radius:10px;background:#f5f5f7;display:flex;align-items:center;justify-content:space-between;cursor:pointer;font-size:13px;color:#333;';
+                      bar.innerHTML = '<span style="display:inline-flex;align-items:center;gap:6px;">' + NCM_MINI_BADGE_SVG + '<span>添加网易云音乐分享卡片</span></span><span style="color:#888;">选择 ›</span>';
+                      bar.onclick = function() {
+                        var curT = window.MusicPlayer && window.MusicPlayer.current && window.MusicPlayer.current();
+                        if (curT) {
+                          __pendingMomentSong = { name: curT.name, artist: curT.artist, cover: curT.cover || MUSIC_ICON_SVG, platform: curT.platform, trackId: curT.id };
+                          enhanceMomentsMusicShare();
+                        } else {
+                          var kw = prompt('搜索要分享到动态的歌曲名：', '');
+                          if (!kw || !window.__searchOnlineMusicFn) return;
+                          window.__searchOnlineMusicFn(kw).then(function(list) {
+                            if (list && list[0]) {
+                              __pendingMomentSong = { name: list[0].name, artist: list[0].artist, cover: list[0].cover || MUSIC_ICON_SVG, platform: list[0].platform, trackId: list[0].id };
+                              enhanceMomentsMusicShare();
+                            }
+                          });
+                        }
+                      };
+                    }
+
+                    var pubBtn = Array.from(compModal.querySelectorAll('button')).find(function(b) { return /发布|發佈/.test((b.textContent || '').trim()); });
+                    if (pubBtn && !pubBtn.dataset.musicSongBound) {
+                      pubBtn.dataset.musicSongBound = '1';
+                      pubBtn.addEventListener('click', function() {
+                        var attached = __pendingMomentSong;
+                        __pendingMomentSong = null;
+                        if (attached) {
+                          var rawCov = String(attached.cover || '');
+                          if (rawCov.length > 200000) attached.cover = MUSIC_ICON_SVG;
+                          setTimeout(function() {
+                            if (typeof db !== 'undefined' && Array.isArray(db.moments) && db.moments[0]) {
+                              db.moments[0].musicShare = attached;
+                              if (typeof renderMoments === 'function') renderMoments();
+                              if (typeof saveData === 'function') setTimeout(function() { saveData(); }, 100);
+                            }
+                          }, 30);
+                        }
+                      }, false);
+                    }
+                  }
+                } finally {
+                  __enhancingMoments = false;
                 }
               }
 
-              // 底欄防串台同步
+              // 底栏防串台同步
               function syncBottomNavState(targetId) {
                 var chatScr = document.getElementById('chat-room-screen') || document.getElementById('chat-screen');
                 var inChat = (targetId === 'chat-room-screen' || targetId === 'chat-screen') || (chatScr && chatScr.classList.contains('active'));
@@ -3645,7 +3318,7 @@ jobs:
                   if (homeScreen && !homeScreen.dataset.ohniObs) { homeScreen.dataset.ohniObs = '1'; new MutationObserver(function() { if (!document.querySelector('[data-id="app-ohni"]')) setTimeout(ensureOhniIcon, 30); }).observe(homeScreen, { childList: true, subtree: true }); }
                 });
 
-                // B. 錢包與親屬卡同步 + 消費記錄刪除 + 商店清空 + 自定義圖標與動態監聽
+                // B. 钱包与亲属卡同步 + 消费记录删除 + 商店清空
                 safeRun(function() {
                   if (!window.__extWlDocSyncBound) {
                     window.__extWlDocSyncBound = true;
@@ -3696,15 +3369,20 @@ jobs:
                     wItem.addEventListener('click', function(e) { e.preventDefault(); e.stopPropagation(); if (window.UmuWallet && typeof window.UmuWallet.openMyWallet === 'function') window.UmuWallet.openMyWallet(); });
                   }
 
+                  var domObsTimer = null;
                   new MutationObserver(function() {
-                    if (document.getElementById('wallet-screen')) setTimeout(injectWalletLedgerDeletes, 50);
-                    if (document.getElementById('shop-me-page')) setTimeout(injectShopClearOrdersBtn, 50);
-                    setTimeout(injectCustomAppIconsRows, 20);
-                    setTimeout(enhanceMomentsMusicShare, 40);
+                    if (domObsTimer) return;
+                    domObsTimer = setTimeout(function() {
+                      domObsTimer = null;
+                      if (document.getElementById('wallet-screen')) injectWalletLedgerDeletes();
+                      if (document.getElementById('shop-me-page')) injectShopClearOrdersBtn();
+                      injectCustomAppIconsRows();
+                      enhanceMomentsMusicShare();
+                    }, 80);
                   }).observe(document.body, { childList: true, subtree: true });
                 });
 
-                // C. 展開面板 + 設置增強 + 偷看手機頂欄
+                // C. 展开面板 + 设置增强 + 偷看手机顶栏
                 safeRun(initExtraPanelBtns);
                 var expPanel = document.getElementById('chat-expansion-panel');
                 if (expPanel && !expPanel.dataset.extObs) { expPanel.dataset.extObs = '1'; new MutationObserver(function() { setTimeout(initExtraPanelBtns, 20); }).observe(expPanel, { childList: true, subtree: true }); }
@@ -3723,10 +3401,31 @@ jobs:
                   });
                 }
 
-                // D. 聊天頂欄固定，輸入欄與表情包聯想條隨 iOS 鍵盤同步聯動
+                // D. 聊天顶栏固定，输入栏与表情包联想条仅在聊天室内键盘弹起时跟随，绝不错误拔高
                 safeRun(function() {
                   var currentKbH = 0;
+                  function isChatRoomVisible() {
+                    var chatScr = document.getElementById('chat-room-screen') || document.getElementById('chat-screen');
+                    var musicScr = document.getElementById('music-standalone-screen');
+                    if (musicScr && musicScr.classList.contains('active')) return false;
+                    return !!(chatScr && chatScr.classList.contains('active'));
+                  }
+                  function resetChatInputBarPosition() {
+                    currentKbH = 0;
+                    var area = document.getElementById('message-area'), inputEl = document.getElementById('message-input');
+                    var inputBar = inputEl ? (inputEl.closest('.chat-input-container, .chat-input-wrapper, .chat-input-bar, .input-area') || inputEl.parentElement) : null;
+                    var panel = document.getElementById('chat-expansion-panel');
+                    if (inputBar) inputBar.style.transform = '';
+                    if (panel) panel.style.transform = '';
+                    if (area && area.dataset.origPadBottom) {
+                      area.style.paddingBottom = area.dataset.origPadBottom + 'px';
+                    }
+                  }
                   function setKeyboardOffset(nextH) {
+                    if (!isChatRoomVisible()) {
+                      if (currentKbH !== 0) resetChatInputBarPosition();
+                      return;
+                    }
                     nextH = Math.max(0, Math.round(nextH || 0));
                     var delta = nextH - currentKbH; if (Math.abs(delta) < 2) return;
                     currentKbH = nextH;
@@ -3745,15 +3444,36 @@ jobs:
                       else { area.scrollTop = Math.max(0, area.scrollTop + delta); area.style.paddingBottom = (nextH > 0 ? (basePad + nextH) : basePad) + 'px'; }
                     }
                   }
+                  document.addEventListener('focusout', function(e) {
+                    if (e.target && e.target.id === 'message-input') {
+                      setTimeout(function() {
+                        if (document.activeElement !== e.target) resetChatInputBarPosition();
+                      }, 120);
+                    }
+                  }, true);
                   window.addEventListener('scroll', function() { if (window.scrollY !== 0) window.scrollTo(0, 0); }, { passive: true });
                   if (window.visualViewport) {
                     window.visualViewport.addEventListener('scroll', function() { if (window.scrollY !== 0) window.scrollTo(0, 0); });
-                    window.visualViewport.addEventListener('resize', function() { window.scrollTo(0, 0); var kbH = Math.max(0, window.innerHeight - window.visualViewport.height); setKeyboardOffset(kbH > 50 ? kbH : 0); });
+                    window.visualViewport.addEventListener('resize', function() {
+                      window.scrollTo(0, 0);
+                      if (!isChatRoomVisible()) { resetChatInputBarPosition(); return; }
+                      var act = document.activeElement;
+                      var isChatInputFocused = act && act.id === 'message-input';
+                      var kbH = isChatInputFocused ? Math.max(0, window.innerHeight - window.visualViewport.height) : 0;
+                      setKeyboardOffset(kbH > 50 ? kbH : 0);
+                    });
                   }
                   var kbPlugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Keyboard;
                   if (kbPlugin && typeof kbPlugin.addListener === 'function') {
-                    kbPlugin.addListener('keyboardWillShow', function(info) { window.scrollTo(0, 0); var h = (info && info.keyboardHeight) ? info.keyboardHeight : 0; if (h > 0) setKeyboardOffset(h); });
-                    kbPlugin.addEventListener('keyboardWillHide', function() { window.scrollTo(0, 0); setKeyboardOffset(0); });
+                    kbPlugin.addListener('keyboardWillShow', function(info) {
+                      window.scrollTo(0, 0);
+                      if (!isChatRoomVisible()) return;
+                      var act = document.activeElement;
+                      if (!act || act.id !== 'message-input') return;
+                      var h = (info && info.keyboardHeight) ? info.keyboardHeight : 0;
+                      if (h > 0) setKeyboardOffset(h);
+                    });
+                    kbPlugin.addEventListener('keyboardWillHide', function() { window.scrollTo(0, 0); resetChatInputBarPosition(); });
                   }
                 });
               }
