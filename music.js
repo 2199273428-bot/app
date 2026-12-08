@@ -298,7 +298,7 @@
     window.OVOMusicCore = OVOMusicCore;
 
     // ═══════════════════════════════════════════════════════════════════
-    // 2. MusicProviders — 全链路并发竞速解析（歌词全线路秒出）
+    // 2. MusicProviders — 全链路并发竞速解析
     // ═══════════════════════════════════════════════════════════════════
     const presets = [
         { id: 'gd', name: 'GD Studio (海外/梯子高速)', protocol: 'gd', url: 'https://music-api.gdstudio.xyz/api.php', sources: ['netease', 'tencent', 'kuwo', 'kugou', 'joox', 'bilibili'] },
@@ -710,7 +710,7 @@
     window.MusicLibrary = MusicLibrary;
 
     // ═══════════════════════════════════════════════════════════════════
-    // 4. MusicPlayer（单曲循环绝对锁定 + 全并发秒出歌词 + 零闪烁）
+    // 4. MusicPlayer（单曲循环 + 彻底停止销毁流 + 全并发秒出歌词）
     // ═══════════════════════════════════════════════════════════════════
     const playerState = { status: 'idle', error: '', route: '', quality: '', trial: false, lyric: [], translation: [], lyricText: '', lyricOffset: 0, queueIndex: 0, timer: 0, endAfterSong: false };
     let audio, controller, generation = 0, objectUrl = '', loadedKey = '', playHistory = [], lyricController, checkpoint = 0;
@@ -737,7 +737,7 @@
             const handlers = {
                 play: () => void resume(),
                 pause: () => pause(true),
-                stop: () => pause(true),
+                stop: () => stopAndDismiss(),
                 previoustrack: previous,
                 nexttrack: () => next(true),
                 seekto: d => seek(d.seekTime)
@@ -886,6 +886,7 @@
         initPlayer();
         const t = findTrack(key);
         if (!t) return;
+        ui.hasEnteredMusic = true;
         const isSameSong = currentTrack()?.key === key;
         if (!isSameSong) options = { ...options, resume: false };
         controller?.abort();
@@ -987,6 +988,33 @@
         notifyChanged(false);
     }
 
+    function stopAndDismiss() {
+        controller?.abort();
+        generation++;
+        if (audio) {
+            audio.pause();
+            audio.removeAttribute('src');
+            audio.load();
+        }
+        loadedKey = '';
+        if (objectUrl) {
+            URL.revokeObjectURL(objectUrl);
+            objectUrl = '';
+        }
+        playerState.status = 'idle';
+        libData().current = '';
+        libData().position = 0;
+        ui.hasEnteredMusic = false;
+        ui.playerOpen = false;
+        stopTogetherSession();
+        saveLibrary();
+        if (navigator.mediaSession) {
+            try { navigator.mediaSession.playbackState = 'none'; } catch (_) {}
+        }
+        renderFloatBall();
+        notifyChanged(true);
+    }
+
     async function resume() {
         const cur = currentTrack();
         if (!cur || playerState.status === 'loading') return;
@@ -1054,7 +1082,7 @@
         if (Number.isFinite(dur)) audio.currentTime = Math.max(0, Math.min(dur, Number(pos) || 0));
     }
 
-    const MusicPlayer = { init: initPlayer, state: playerState, current: currentTrack, play, pause, resume, next, previous, seek, get audio() { return audio; } };
+    const MusicPlayer = { init: initPlayer, state: playerState, current: currentTrack, play, pause, stop: stopAndDismiss, resume, next, previous, seek, get audio() { return audio; } };
     window.MusicPlayer = MusicPlayer;
         // ═══════════════════════════════════════════════════════════════════
     // 5. 纯 SVG 图标库与全功能 UI 渲染器（第 2 / 2 部分）
@@ -1093,6 +1121,7 @@
         more: '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>',
         twoDotsV: '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><circle cx="12" cy="8.5" r="1.7"/><circle cx="12" cy="15.5" r="1.7"/></svg>',
         close: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>',
+        closeMini: '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>',
         refresh: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>',
         history: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
         exitDoor: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>',
@@ -1136,6 +1165,7 @@
     const HOT_WORDS = ['周杰伦', 'DOUDOU', '陈奕迅', '陶喆', '邓紫棋', '林俊杰', '方大同', '满舒克'];
 
     const ui = {
+        hasEnteredMusic: false,
         tab: 'recommend',
         subView: 'none',       // 'none' | 'search' | 'detail' | 'togetherRecords' | 'togetherHistoryDetail'
         detailData: null,
@@ -1155,7 +1185,7 @@
         searchResults: [],
         searchLoading: false,
         searchError: '',
-        together: null,        // { charId, status: 'waiting' | 'active', activeRecordId, subTab: 'music' | 'chat', busy: false, sessionMessages: [], visibleBubbles: [] }
+        together: null,        // { charId, status: 'active', activeRecordId, subTab: 'music' | 'chat', busy: false, visibleBubbles: [] }
         recordsManage: false,
         ptrRefreshing: false,
         sheetHtml: ''
@@ -1192,7 +1222,7 @@
         return `<img ${cls ? `class="${cls}"` : ''} ${style ? `style="${style}"` : ''} src="${safeSrc}" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='${DEFAULT_COVER}'" alt="">`;
     }
 
-    // ── 与聊天页表情包完全同步（含分组、角色专属、IndexedDB 及 DOM 面板） ──
+    // ── 与聊天页表情包完全同步 ──
     const cachedIdbStickers = [];
     let idbStickerScanned = false;
     function scanIndexedDbStickersOnce() {
@@ -1291,15 +1321,25 @@
         return list.slice(0, 120);
     }
 
-    // ── 一起听键盘弹起适配（快捷弹窗输入框 & 聊天页面输入框同步随键盘上移） ──
+    // ── 一起听键盘弹起/收起适配（收回键盘时快捷输入框自动消失） ──
     function applyMusicKeyboardOffset(nextH) {
+        const prevH = musicKbHeight;
         musicKbHeight = Math.max(0, Math.round(Number(nextH) || 0));
         if (!screenEl) return;
 
-        // 1. 黑胶/歌词页快捷弹窗输入框
+        // 1. 黑胶/歌词页快捷弹窗输入框：键盘收起时自动关闭输入框
         const quickOv = screenEl.querySelector('#ovo-quick-input-ov');
         if (quickOv) {
-            quickOv.style.paddingBottom = musicKbHeight > 0 ? `${musicKbHeight}px` : '';
+            if (musicKbHeight > 0) {
+                quickOv.style.paddingBottom = `${musicKbHeight}px`;
+            } else {
+                quickOv.style.paddingBottom = '';
+                if (prevH > 50 && ui.quickInputOpen && !ui.quickStickerOpen) {
+                    ui.quickInputOpen = false;
+                    renderApp();
+                    return;
+                }
+            }
         }
 
         // 2. 一起听完整聊天页面输入框
@@ -1428,45 +1468,52 @@
         }, 15000);
     }
 
-    // ── 邀请一起听（带 by 网易云网名，且只有 AI 同意才进入一起听，拒绝则不进入） ──
-    let pendingTogetherCharId = '';
-    async function startTogetherSession(charId, isIncomingAccept = false) {
+    // ── 与 404 聊天记录双向互通工具 ──
+    function getSyncedChatMessages(c) {
+        if (!c) return [];
+        const myN = c.myName || '我';
+        const chN = c.realName || c.name || 'TA';
+        const res = [];
+        (Array.isArray(c.history) ? c.history : []).forEach(m => {
+            if (!m || m.role === 'system') return;
+            const raw = String(m.content || '').trim();
+            if (!raw) return;
+            if (/^\[system/i.test(raw)) return;
+            if (m.musicTogether || /^\[[^\]]*(?:邀请你一起听|邀請你一起聽)/.test(raw)) return;
+            if (m.musicShare || /^\[[^\]]*分享了歌曲/.test(raw)) return;
+
+            let clean = raw;
+            if (m.role === 'assistant') {
+                clean = clean.replace(/^\[[^\[\]：:]+?的消息[：:]\s*([\s\S]+?)\]$/, '$1').trim();
+            } else if (m.role === 'user') {
+                clean = clean.replace(/^\[[^\[\]：:]+?(?:的消息|发送了)[：:]\s*([\s\S]+?)\]$/, '$1').trim();
+            }
+            let stickerUrl = m.stickerUrl || '';
+            if (!stickerUrl) {
+                const sm = clean.match(/^\[[^\[\]：:]+?的表情包[：:]\s*([^\[\]]+?)\]$/);
+                if (sm) {
+                    const hit = getAvailableChatStickers().find(s => s.name === sm[1].trim());
+                    if (hit) stickerUrl = hit.url;
+                }
+            }
+            clean = clean.replace(new RegExp(`^\\[(?:${myN}|${chN})的消息[：:]\\s*([\\s\\S]+?)\\]$`), '$1').trim();
+            if (!clean && !stickerUrl) return;
+            res.push({
+                id: m.id || uid(),
+                role: m.role === 'assistant' ? 'assistant' : 'user',
+                content: clean,
+                stickerUrl,
+                time: m.timestamp || Date.now()
+            });
+        });
+        return res;
+    }
+
+    // ── 邀请一起听：发送邀请卡片到 404 聊天中，不自动进入一起听，只有点击卡片「接受」才进入 ──
+    function sendTogetherInviteOnly(charId) {
         const c = (db.characters || []).find(x => x.id === charId);
         if (!c) return;
         const cur = MusicPlayer.current();
-        db.musicProfile.togetherChats ||= {};
-        db.musicProfile.togetherChats[c.id] ||= [];
-
-        if (isIncomingAccept) {
-            const recId = uid();
-            db.musicProfile.togetherHistory ||= [];
-            db.musicProfile.togetherHistory.unshift({
-                id: recId,
-                charId: c.id,
-                charName: c.remarkName || c.realName || c.name || '好友',
-                charAvatar: c.avatar || DEFAULT_COVER,
-                startedAt: Date.now(),
-                durationSec: 60,
-                songKeys: cur ? [cur.key] : []
-            });
-            ui.together = {
-                charId: c.id,
-                status: 'active',
-                activeRecordId: recId,
-                subTab: 'music',
-                busy: false,
-                sessionMessages: [],
-                visibleBubbles: []
-            };
-            await saveLibrary();
-            renderApp();
-            startTogetherDurationTicker();
-            return;
-        }
-
-        if (pendingTogetherCharId === c.id) return;
-        pendingTogetherCharId = c.id;
-
         const myMusicNick = db.musicProfile.userNickname || c.myName || '我';
         const myMusicAv = db.musicProfile.userAvatar || c.myAvatar || DEFAULT_COVER;
         const songDesc = cur ? `《${cur.name}》- ${cur.artist}` : '音乐';
@@ -1490,94 +1537,45 @@
         if (typeof window.addMessageBubble === 'function' && window.currentChatId === c.id) {
             window.addMessageBubble(invMsg, c.id, 'private');
         }
+        if (typeof window.renderChatList === 'function') window.renderChatList();
         if (typeof window.saveData === 'function') void window.saveData();
+        showToastMsg(`已向 ${c.remarkName || c.realName || c.name} 发送一起听邀请，点击聊天中的卡片接受后进入`);
+    }
 
-        try {
-            let replyText = '';
-            if (typeof window.getApiConfigForFeature === 'function' && typeof window.fetchAiResponse === 'function') {
-                const cfg = window.getApiConfigForFeature('chat', db.apiSettings, { character: c });
-                const sysPrompt = `你是${c.realName || c.name}。角色设定：${OVOMusicCore.text(c.persona, 3500)}\n对方（网易云网名「${myMusicNick}」）刚在聊天里邀请你一起听${songDesc}。请严格贴合人设与当前情绪决定是否同意加入：如果人设高冷/在忙/抗拒/不想听，请在回复最开头加上[拒绝]并说明理由；如果同意一起听，请直接用一句简短口语的话回复对方。`;
-                const body = {
-                    model: cfg.model,
-                    messages: [
-                        { role: 'system', content: sysPrompt },
-                        { role: 'user', content: `邀请你一起听${songDesc}` }
-                    ],
-                    temperature: 0.75
-                };
-                const rawReply = await window.fetchAiResponse(cfg, body, window.getApiConfigHeaders(cfg), window.getApiConfigEndpoint(cfg), false);
-                replyText = String(rawReply || '').replace(/<think(?:ing)?>[\s\S]*?<\/think(?:ing)?>/gi, '').trim();
-            } else {
-                await new Promise(r => setTimeout(r, 1200));
-                replyText = `好呀，我进来陪你一起听这首${cur ? `《${cur.name}》` : '歌'}了。`;
-            }
+    async function activateTogetherSession(charId) {
+        const c = (db.characters || []).find(x => x.id === charId);
+        if (!c) return;
+        const cur = MusicPlayer.current();
+        db.musicProfile.togetherChats ||= {};
+        db.musicProfile.togetherChats[c.id] = getSyncedChatMessages(c);
 
-            const rejected = /^\[拒绝\]/.test(replyText) || (/拒绝|不想听|没空|不去|算了|不要一起|没时间|不方便/.test(replyText) && !/怎么会拒绝|不会拒绝|不拒绝/.test(replyText));
-            const cleanReply = replyText.replace(/^\[拒绝\]\s*/, '');
+        const recId = uid();
+        db.musicProfile.togetherHistory ||= [];
+        db.musicProfile.togetherHistory.unshift({
+            id: recId,
+            charId: c.id,
+            charName: c.remarkName || c.realName || c.name || '好友',
+            charAvatar: c.avatar || DEFAULT_COVER,
+            startedAt: Date.now(),
+            durationSec: 60,
+            songKeys: cur ? [cur.key] : []
+        });
 
-            if (cleanReply) {
-                const charReplyMsg = {
-                    id: 'msg_' + (Date.now() + 1),
-                    role: 'assistant',
-                    content: cleanReply,
-                    parts: [{ type: 'text', text: cleanReply }],
-                    timestamp: Date.now()
-                };
-                c.history.push(charReplyMsg);
-                if (typeof window.addMessageBubble === 'function' && window.currentChatId === c.id) {
-                    window.addMessageBubble(charReplyMsg, c.id, 'private');
-                }
-                if (typeof window.saveData === 'function') void window.saveData();
-            }
-
-            if (rejected) {
-                showToastMsg(`${c.remarkName || c.realName || '对方'}拒绝了一起听邀请`);
-                return;
-            }
-
-            const recId = uid();
-            db.musicProfile.togetherHistory ||= [];
-            db.musicProfile.togetherHistory.unshift({
-                id: recId,
-                charId: c.id,
-                charName: c.remarkName || c.realName || c.name || '好友',
-                charAvatar: c.avatar || DEFAULT_COVER,
-                startedAt: Date.now(),
-                durationSec: 60,
-                songKeys: cur ? [cur.key] : []
-            });
-
-            ui.together = {
-                charId: c.id,
-                status: 'active',
-                activeRecordId: recId,
-                subTab: 'music',
-                busy: false,
-                sessionMessages: [],
-                visibleBubbles: []
-            };
-            if (cleanReply) {
-                const msgObj = {
-                    id: uid(),
-                    role: 'assistant',
-                    content: cleanReply,
-                    time: Date.now()
-                };
-                ui.together.sessionMessages.push(msgObj);
-                db.musicProfile.togetherChats[c.id].push(msgObj);
-                pushFloatingBubble(msgObj);
-            }
-            screenEl?.classList.add('active');
-            ui.playerOpen = true;
-            ui.playerMode = 'vinyl';
-            await saveLibrary();
-            renderApp();
-            startTogetherDurationTicker();
-        } catch (err) {
-            showToastMsg('邀请超时或网络波动，未建立一起听连接');
-        } finally {
-            pendingTogetherCharId = '';
-        }
+        ui.hasEnteredMusic = true;
+        ui.together = {
+            charId: c.id,
+            status: 'active',
+            activeRecordId: recId,
+            subTab: 'music',
+            busy: false,
+            visibleBubbles: []
+        };
+        screenEl?.classList.add('active');
+        ui.playerOpen = true;
+        ui.playerMode = 'vinyl';
+        await saveLibrary();
+        renderApp();
+        startTogetherDurationTicker();
     }
 
     function recordTogetherSong(recId, songKey) {
@@ -1606,6 +1604,7 @@
         }
     }
 
+    // ── 将消息同时写入 404 聊天记录与一起听 ──
     async function appendUserTogetherMessage(textVal, stickerUrl = '') {
         const session = ui.together;
         const c = (db.characters || []).find(x => x.id === session?.charId);
@@ -1615,27 +1614,57 @@
         const cleanSticker = /^data:image\//i.test(rawSt) ? rawSt : mediaUrl(rawSt);
         if (!cleanText && !cleanSticker) return;
 
+        const now = Date.now();
+        const myN = c.myName || '我';
+        c.history ||= [];
+
+        const chatMsg = cleanSticker
+            ? {
+                id: 'msg_' + now,
+                role: 'user',
+                type: 'sticker',
+                stickerUrl: cleanSticker,
+                content: `[${myN}的表情包：表情]`,
+                parts: [{ type: 'text', text: `[${myN}的表情包：表情]` }],
+                timestamp: now
+            }
+            : {
+                id: 'msg_' + now,
+                role: 'user',
+                content: cleanText,
+                parts: [{ type: 'text', text: cleanText }],
+                timestamp: now
+            };
+        c.history.push(chatMsg);
+        if (typeof window.addMessageBubble === 'function' && window.currentChatId === c.id) {
+            window.addMessageBubble(chatMsg, c.id, 'private');
+        }
+        if (typeof window.renderChatList === 'function') window.renderChatList();
+
         const msgObj = {
-            id: uid(),
+            id: chatMsg.id,
             role: 'user',
             content: cleanText || '[表情包]',
             stickerUrl: cleanSticker || '',
-            time: Date.now()
+            time: now
         };
-        session.sessionMessages.push(msgObj);
         db.musicProfile.togetherChats ||= {};
-        db.musicProfile.togetherChats[c.id] ||= [];
-        db.musicProfile.togetherChats[c.id].push(msgObj);
+        db.musicProfile.togetherChats[c.id] = getSyncedChatMessages(c);
         pushFloatingBubble(msgObj);
         await saveLibrary();
         renderApp();
     }
 
+    // ── 点击「回复」直接调用 API，真实生成并同步进 404 聊天记录 ──
     async function triggerTogetherAiReply() {
         const session = ui.together;
         const c = (db.characters || []).find(x => x.id === session?.charId);
         if (!c || session.busy) return;
-        if (!session.sessionMessages.length) return;
+
+        if (typeof window.getApiConfigForFeature !== 'function' || typeof window.fetchAiResponse !== 'function') {
+            showToastMsg('未检测到可用的 API 接口配置');
+            return;
+        }
 
         session.busy = true;
         ui.stickerOpen = false;
@@ -1644,33 +1673,55 @@
 
         try {
             const cur = MusicPlayer.current();
-            const sysPrompt = `你是${c.realName || c.name}，正在与用户一起听音乐并互动聊天。角色设定：${OVOMusicCore.text(c.persona, 4000)}\n当前歌曲：${cur ? `《${cur.name}》- ${cur.artist}` : '暂无'}。${MusicPlayer.state.lyricText ? '歌词片段：' + OVOMusicCore.text(MusicPlayer.state.lyricText, 1200) : ''}\n对方可能连续发了几句话或表情包，请自然回应，贴合人设，口语简短（1-2句）。`;
-            if (typeof window.getApiConfigForFeature === 'function' && typeof window.fetchAiResponse === 'function') {
-                const cfg = window.getApiConfigForFeature('chat', db.apiSettings, { character: c });
-                const body = {
-                    model: cfg.model,
-                    messages: [
-                        { role: 'system', content: sysPrompt },
-                        ...session.sessionMessages.slice(-14).map(m => ({ role: m.role, content: m.content }))
-                    ],
-                    temperature: 0.75
+            const chN = c.realName || c.name || 'TA';
+            const myN = c.myName || '我';
+            const syncedMsgs = getSyncedChatMessages(c);
+            const sysPrompt = `你是${chN}，正在网易云音乐与${myN}开启“一起听”并实时聊天。角色设定：${OVOMusicCore.text(c.persona, 4000)}\n当前播放歌曲：${cur ? `《${cur.name}》- ${cur.artist}` : '暂无'}。${MusicPlayer.state.lyricText ? '当前歌词参考：' + OVOMusicCore.text(MusicPlayer.state.lyricText, 1200) : ''}\n请完全贴合你的人设、语气和你们的聊天上下文自然回复，口语化简短（1-2句），不要输出系统标签或格式前缀。`;
+            const cfg = window.getApiConfigForFeature('chat', db.apiSettings, { character: c });
+            const historyPayload = syncedMsgs.slice(-16).map(m => ({
+                role: m.role,
+                content: m.content
+            }));
+            if (!historyPayload.length) {
+                historyPayload.push({ role: 'user', content: `（我们正在一起听${cur ? `《${cur.name}》` : '歌'}）` });
+            }
+            const body = {
+                model: cfg.model,
+                messages: [
+                    { role: 'system', content: sysPrompt },
+                    ...historyPayload
+                ],
+                temperature: 0.78
+            };
+            const reply = await window.fetchAiResponse(cfg, body, window.getApiConfigHeaders(cfg), window.getApiConfigEndpoint(cfg), false);
+            let clean = String(reply || '').replace(/<think(?:ing)?>[\s\S]*?<\/think(?:ing)?>/gi, '').trim();
+            clean = clean.replace(/^\[[^\[\]：:]+?的消息[：:]\s*([\s\S]+?)\]$/, '$1').trim();
+            if (clean) {
+                const now = Date.now();
+                const wrapped = `[${chN}的消息：${clean}]`;
+                const assistantMsg = {
+                    id: 'msg_' + now,
+                    role: 'assistant',
+                    content: wrapped,
+                    parts: [{ type: 'text', text: wrapped }],
+                    timestamp: now
                 };
-                const reply = await window.fetchAiResponse(cfg, body, window.getApiConfigHeaders(cfg), window.getApiConfigEndpoint(cfg), false);
-                const clean = String(reply || '').replace(/<think(?:ing)?>[\s\S]*?<\/think(?:ing)?>/gi, '').trim();
-                if (clean) {
-                    const msgObj = { id: uid(), role: 'assistant', content: clean, time: Date.now() };
-                    session.sessionMessages.push(msgObj);
-                    db.musicProfile.togetherChats[c.id].push(msgObj);
-                    pushFloatingBubble(msgObj);
+                c.history ||= [];
+                c.history.push(assistantMsg);
+                if (typeof window.addMessageBubble === 'function' && window.currentChatId === c.id) {
+                    window.addMessageBubble(assistantMsg, c.id, 'private');
                 }
-            } else {
-                const msgObj = { id: uid(), role: 'assistant', content: `这首《${cur?.name || '歌'}》我也挺喜欢的，和你一起听感觉很安静。`, time: Date.now() };
-                session.sessionMessages.push(msgObj);
-                db.musicProfile.togetherChats[c.id].push(msgObj);
+                if (typeof window.renderChatList === 'function') window.renderChatList();
+
+                const msgObj = { id: assistantMsg.id, role: 'assistant', content: clean, time: now };
+                db.musicProfile.togetherChats ||= {};
+                db.musicProfile.togetherChats[c.id] = getSyncedChatMessages(c);
                 pushFloatingBubble(msgObj);
+            } else {
+                showToastMsg('API 返回为空，请重试');
             }
         } catch (err) {
-            showToastMsg(err.message || '回复失败');
+            showToastMsg(err.message || 'API 调用失败');
         } finally {
             session.busy = false;
             await saveLibrary();
@@ -2197,9 +2248,9 @@
             </div>
         ` : '';
 
-        // ── 分支 A：一起听完整聊天页面 ──
+        // ── 分支 A：一起听完整聊天页面（与 404 聊天记录完全互通，仅留一个「回复」按钮调用 API） ──
         if (isActiveTogether && isChatTab && partner) {
-            const chatList = ui.together.sessionMessages || [];
+            const chatList = getSyncedChatMessages(partner);
             const msgsHtml = chatList.length ? chatList.map(m => {
                 const mine = m.role === 'user';
                 const innerHtml = m.stickerUrl
@@ -2211,7 +2262,7 @@
                         ${innerHtml}
                     </div>
                 `;
-            }).join('') : '<div style="text-align:center;padding:36px 0;color:rgba(255,255,255,0.45);font-size:12.5px;">点「发送」可连续发消息，点击「回复」调用对方回应</div>';
+            }).join('') : '<div style="text-align:center;padding:36px 0;color:rgba(255,255,255,0.45);font-size:12.5px;">输入消息按回车发送，点击「回复」调用对方回应</div>';
 
             const stickers = ui.stickerOpen ? getAvailableChatStickers() : [];
             const stickerDrawerHtml = ui.stickerOpen ? `
@@ -2249,7 +2300,6 @@
                                 <input id="ovo-tog-chat-inp" type="text" placeholder="请输入消息内容" autocomplete="off" ${ui.together.busy ? 'disabled' : ''}>
                                 <button type="button" class="mp-tog-emoji-btn" data-act="toggle-tog-sticker" aria-label="表情包">${SVG.smiley}</button>
                             </div>
-                            <button type="button" class="mp-tog-send-btn" data-act="send-tog-msg" ${ui.together.busy ? 'disabled' : ''}>发送</button>
                             <button type="button" class="mp-tog-reply-btn" data-act="reply-tog-api" ${ui.together.busy ? 'disabled' : ''}>${ui.together.busy ? '…' : '回复'}</button>
                         </div>
                         ${stickerDrawerHtml}
@@ -2284,7 +2334,6 @@
                             <input id="ovo-quick-chat-inp" type="text" placeholder="请输入消息内容" autocomplete="off" ${ui.together.busy ? 'disabled' : ''}>
                             <button type="button" class="mp-tog-emoji-btn" data-act="toggle-quick-sticker" aria-label="表情包">${SVG.smiley}</button>
                         </div>
-                        <button type="button" class="mp-tog-send-btn" data-act="send-quick-msg" ${ui.together.busy ? 'disabled' : ''}>发送</button>
                         <button type="button" class="mp-tog-reply-btn" data-act="reply-quick-api" ${ui.together.busy ? 'disabled' : ''}>${ui.together.busy ? '…' : '回复'}</button>
                     </div>
                     ${ui.quickStickerOpen ? `
@@ -2468,7 +2517,7 @@
         `;
     }
 
-    // ── Render: 6. 查看某个角色的一起听历史聊天记录 ──
+    // ── Render: 6. 查看某个角色的一起听历史聊天记录（与 404 聊天互通） ──
     function renderTogetherHistoryDetailSubView() {
         const p = db.musicProfile;
         const cid = ui.historyDetailCharId;
@@ -2476,7 +2525,7 @@
         const recFallback = (p.togetherHistory || []).find(r => r.charId === cid);
         const cname = partner ? (partner.remarkName || partner.realName || partner.name) : (recFallback?.charName || '一起听记录');
         const cava = partner ? (partner.avatar || recFallback?.charAvatar) : (recFallback?.charAvatar || DEFAULT_COVER);
-        const chatList = (p.togetherChats && p.togetherChats[cid]) || [];
+        const chatList = partner ? getSyncedChatMessages(partner) : ((p.togetherChats && p.togetherChats[cid]) || []);
 
         const listHtml = chatList.length ? chatList.map(m => {
             const mine = m.role === 'user';
@@ -2489,7 +2538,7 @@
                     ${innerHtml}
                 </div>
             `;
-        }).join('') : '<div style="text-align:center;padding:48px 0;color:var(--c-music-accent);font-size:13px;">暂无与该角色的一起听聊天记录</div>';
+        }).join('') : '<div style="text-align:center;padding:48px 0;color:var(--c-music-accent);font-size:13px;">暂无与该角色的聊天记录</div>';
 
         return `
             <div class="mtog-rec-page" style="z-index:78;">
@@ -2759,28 +2808,20 @@
         if (chatBox) chatBox.scrollTop = chatBox.scrollHeight;
     }
 
-    let floatDockSide = ''; // '' | 'left' | 'right'
+    // ── 悬浮球：刚进小手机没点进音乐前绝不显示；点进音乐退出后右侧带 × 关闭彻底停止音乐；点黑胶打开全屏黑胶页 ──
     function renderFloatBall() {
         if (!floatEl) return;
         const cur = MusicPlayer.current();
         const isPlaying = ['playing', 'buffering'].includes(MusicPlayer.state.status);
-        const visible = !!cur && !screenEl.classList.contains('active') && ['playing', 'paused', 'buffering'].includes(MusicPlayer.state.status);
+        const visible = !!ui.hasEnteredMusic && !!cur && !screenEl.classList.contains('active') && ['playing', 'paused', 'buffering'].includes(MusicPlayer.state.status);
         floatEl.hidden = !visible;
-        floatEl.classList.toggle('docked-right', floatDockSide === 'right');
-        floatEl.classList.toggle('docked-left', floatDockSide === 'left');
         if (visible) {
-            const arrowSvg = floatDockSide === 'left'
-                ? '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>'
-                : '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>';
             floatEl.innerHTML = `
-                <span class="music-float-edge-arrow">${arrowSvg}</span>
                 <div class="music-float-cover-wrap" ${isPlaying ? 'data-playing="1"' : ''}>
-                    ${coverImgTag(cur.cover || DEFAULT_COVER, '', 'width:100%;height:100%;object-fit:cover;')}
+                    ${coverImgTag(cur.cover || DEFAULT_COVER)}
                 </div>
                 <span class="music-float-title" style="max-width:92px;font-size:12px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${e(cur.name)}</span>
-                <button type="button" class="music-float-dock-btn" data-float-dock="1" aria-label="收到侧边">
-                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
-                </button>
+                <button type="button" class="music-float-close-btn" data-float-close="1" aria-label="关闭音乐">${SVG.closeMini}</button>
             `;
         }
     }
@@ -2802,10 +2843,6 @@
             if (!moved && Math.hypot(dx, dy) < 6) return;
             moved = true;
             if (ev && ev.cancelable) ev.preventDefault();
-            if (floatDockSide) {
-                floatDockSide = '';
-                el.classList.remove('docked-left', 'docked-right');
-            }
             const maxX = Math.max(0, window.innerWidth - el.offsetWidth);
             const maxY = Math.max(0, window.innerHeight - el.offsetHeight);
             const nx = Math.max(0, Math.min(maxX, origLeft + dx));
@@ -2819,14 +2856,6 @@
             if (!active) return;
             active = false;
             if (moved) {
-                const rect = el.getBoundingClientRect();
-                if (rect.left <= 10) {
-                    floatDockSide = 'left';
-                    renderFloatBall();
-                } else if (window.innerWidth - rect.right <= 10) {
-                    floatDockSide = 'right';
-                    renderFloatBall();
-                }
                 setTimeout(() => { moved = false; }, 60);
             }
         };
@@ -2841,29 +2870,20 @@
 
         el.addEventListener('click', ev => {
             if (moved) return;
-            if (ev.target.closest('[data-float-dock]')) {
+            if (ev.target.closest('[data-float-close]')) {
                 ev.stopPropagation();
-                const rect = el.getBoundingClientRect();
-                floatDockSide = (rect.left + rect.width / 2 < window.innerWidth / 2) ? 'left' : 'right';
-                renderFloatBall();
+                MusicPlayer.stop();
                 return;
             }
-            if (floatDockSide) {
-                floatDockSide = '';
-                const topPx = el.style.top || `${el.getBoundingClientRect().top}px`;
-                el.style.top = topPx;
-                el.style.bottom = 'auto';
-                if (el.classList.contains('docked-left')) {
-                    el.style.left = '14px';
-                    el.style.right = 'auto';
-                } else {
-                    el.style.right = '14px';
-                    el.style.left = 'auto';
-                }
-                renderFloatBall();
-                return;
+            initMusicModule();
+            ui.hasEnteredMusic = true;
+            screenEl.classList.add('active');
+            if (MusicPlayer.current()) {
+                ui.playerOpen = true;
+                ui.playerAnimateIn = true;
+                ui.playerMode = 'vinyl';
             }
-            window.openMusicStandaloneApp();
+            renderApp();
         });
     }
 
@@ -3000,10 +3020,20 @@
         });
 
         screenEl.addEventListener('focusout', ev => {
-            if (ev.target.id === 'ovo-tog-chat-inp' || ev.target.id === 'ovo-quick-chat-inp') {
+            if (ev.target.id === 'ovo-quick-chat-inp') {
+                setTimeout(() => {
+                    if (!ui.quickInputOpen || ui.quickStickerOpen) return;
+                    const act = document.activeElement;
+                    if (!act || !act.closest('#ovo-quick-input-ov')) {
+                        ui.quickInputOpen = false;
+                        musicKbHeight = 0;
+                        renderApp();
+                    }
+                }, 140);
+            } else if (ev.target.id === 'ovo-tog-chat-inp') {
                 setTimeout(() => {
                     const act = document.activeElement;
-                    if (!act || (act.id !== 'ovo-tog-chat-inp' && act.id !== 'ovo-quick-chat-inp')) {
+                    if (!act || act.id !== 'ovo-tog-chat-inp') {
                         if (!window.visualViewport || window.innerHeight - window.visualViewport.height <= 50) {
                             applyMusicKeyboardOffset(0);
                         }
@@ -3063,7 +3093,7 @@
             if (el.id === 'ovo-quick-input-ov' && ev.target === el) {
                 ui.quickInputOpen = false;
                 ui.quickStickerOpen = false;
-                applyMusicKeyboardOffset(0);
+                musicKbHeight = 0;
                 renderApp();
                 return;
             }
@@ -3104,7 +3134,7 @@
                 ui.stickerOpen = false;
                 ui.quickInputOpen = false;
                 ui.quickStickerOpen = false;
-                applyMusicKeyboardOffset(0);
+                musicKbHeight = 0;
                 renderApp();
                 return;
             }
@@ -3120,7 +3150,7 @@
                 const url = el.dataset.sendQuickSticker;
                 ui.quickStickerOpen = false;
                 ui.quickInputOpen = false;
-                applyMusicKeyboardOffset(0);
+                musicKbHeight = 0;
                 await appendUserTogetherMessage('', url);
                 return;
             }
@@ -3272,11 +3302,8 @@
 
             if (el.dataset.inviteChar) {
                 const cid = el.dataset.inviteChar;
-                ui.playerOpen = true;
-                ui.playerMode = 'vinyl';
                 closeSheet();
-                showToastMsg('已发送一起听邀请，等待对方同意…');
-                void startTogetherSession(cid, false);
+                sendTogetherInviteOnly(cid);
                 return;
             }
 
@@ -3285,11 +3312,7 @@
                 const cid = el.dataset.reinviteChar;
                 const exists = (db.characters || []).find(x => x.id === cid);
                 if (!exists) return showToastMsg('通讯录中已找不到该角色');
-                ui.subView = 'none';
-                ui.playerOpen = true;
-                ui.playerMode = 'vinyl';
-                showToastMsg('已重新发送邀请，等待对方同意…');
-                void startTogetherSession(cid, false);
+                sendTogetherInviteOnly(cid);
                 return;
             }
 
@@ -3355,7 +3378,7 @@
                 ui.playerOpen = false;
                 ui.playerMenuOpen = false;
                 ui.quickInputOpen = false;
-                applyMusicKeyboardOffset(0);
+                musicKbHeight = 0;
                 closeSheet();
                 screenEl.classList.remove('active');
                 renderFloatBall();
@@ -3392,7 +3415,7 @@
                 ui.playerOpen = false;
                 ui.playerMenuOpen = false;
                 ui.quickInputOpen = false;
-                applyMusicKeyboardOffset(0);
+                musicKbHeight = 0;
                 renderApp();
             } else if (act === 'toggle-vinyl-lyrics') {
                 toggleVinylLyricsInPlace();
@@ -3510,20 +3533,12 @@
                 ui.quickStickerOpen = !ui.quickStickerOpen;
                 if (ui.quickStickerOpen) document.activeElement?.blur?.();
                 renderApp();
-            } else if (act === 'send-quick-msg') {
-                const inp = document.getElementById('ovo-quick-chat-inp');
-                const pendingText = inp ? inp.value.trim() : '';
-                if (!pendingText) return;
-                inp.value = '';
-                await appendUserTogetherMessage(pendingText);
-                const nextInp = document.getElementById('ovo-quick-chat-inp');
-                if (nextInp) nextInp.focus();
             } else if (act === 'reply-quick-api') {
                 const inp = document.getElementById('ovo-quick-chat-inp');
                 const pendingText = inp ? inp.value.trim() : '';
                 ui.quickInputOpen = false;
                 ui.quickStickerOpen = false;
-                applyMusicKeyboardOffset(0);
+                musicKbHeight = 0;
                 if (pendingText) {
                     await appendUserTogetherMessage(pendingText);
                 }
@@ -3532,14 +3547,6 @@
                 ui.stickerOpen = !ui.stickerOpen;
                 if (ui.stickerOpen) document.activeElement?.blur?.();
                 renderApp();
-            } else if (act === 'send-tog-msg') {
-                const inp = document.getElementById('ovo-tog-chat-inp');
-                const pendingText = inp ? inp.value.trim() : '';
-                if (!pendingText) return;
-                inp.value = '';
-                await appendUserTogetherMessage(pendingText);
-                const nextInp = document.getElementById('ovo-tog-chat-inp');
-                if (nextInp) nextInp.focus();
             } else if (act === 'reply-tog-api') {
                 const inp = document.getElementById('ovo-tog-chat-inp');
                 const pendingText = inp ? inp.value.trim() : '';
@@ -3558,7 +3565,7 @@
                 renderApp();
             } else if (act === 'end-together') {
                 stopTogetherSession();
-                applyMusicKeyboardOffset(0);
+                musicKbHeight = 0;
                 renderApp();
                 showToastMsg('已退出一起听');
             } else if (act === 'invite-another-together') {
@@ -3804,6 +3811,7 @@
     window.__playMusicByMeta = async function (meta) {
         if (!meta) return;
         initMusicModule();
+        ui.hasEnteredMusic = true;
         screenEl.classList.add('active');
         ui.playerOpen = true;
         ui.playerAnimateIn = true;
@@ -3824,6 +3832,7 @@
 
     window.__openMusicTogetherWith = function (charId, invMeta) {
         initMusicModule();
+        ui.hasEnteredMusic = true;
         screenEl.classList.add('active');
         ui.playerOpen = true;
         ui.playerAnimateIn = true;
@@ -3831,7 +3840,7 @@
         if (invMeta?.songName) {
             void window.__playMusicByMeta({ name: invMeta.songName, artist: invMeta.artist || '' });
         }
-        void startTogetherSession(charId, true);
+        void activateTogetherSession(charId);
     };
 
     window.getPublicMusicSummaryForAI = function () {
@@ -3848,6 +3857,7 @@
 
     window.openMusicStandaloneApp = function () {
         initMusicModule();
+        ui.hasEnteredMusic = true;
         screenEl.classList.add('active');
         renderApp();
         void loadDiscoveryFeeds(false);
