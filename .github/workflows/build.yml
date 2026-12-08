@@ -1600,74 +1600,156 @@ jobs:
                 }
                 renderArchiveView();
               }
-              function formatChatListSummary(rawText) {
-              var text = String(rawText || '').replace(/\s+/g, ' ').trim();
-              if (!text) return '';
-
-              // 1. 档案/文档：统一转为 ［檔案］文件名（去掉大小、括号和“文件内容如下”等正文）
-              var fileBracket = text.match(/^[\[［]\s*(?:文件|檔案|文档|文檔|file|doc)\s*[:：]\s*([^\]］|｜]+)/i);
-              if (fileBracket) {
-              var fName = fileBracket[1]
-             .replace(/\s*\(\s*[\d.]+\s*(?:B|KB|MB|GB)\s*\).*$/i, '')
-            .replace(/[\]］]+$/, '')
-            .trim();
-          return '［檔案］' + fName;
-          }
-            // 匹配 "g.txt (418KB)，文件内容如下：..." 或 "MiniPhone-IPA 66.zip (2.3MB)..."
-            var fileSizeTail = text.match(/^([^\s(（][^(（\n]*?\.[a-z0-9]{1,8})\s*[\(（]\s*[\d.]+\s*(?:B|KB|MB|GB)\s*[\)）].*$/i);
-            if (fileSizeTail) {
-            return '［檔案］' + fileSizeTail[1].trim();
+                         function formatChatListSummary(rawText, lastMsg) {
+            // 1. 优先读取该会话最后一条原始消息（仅当原始消息本身带 [ / ［ 或卡片对象时才转换）
+            if (lastMsg && typeof lastMsg === 'object') {
+              if (lastMsg.fileCard && lastMsg.fileCard.name) {
+                return '［檔案］' + String(lastMsg.fileCard.name).trim();
+              }
+              if (lastMsg.contactCard && (lastMsg.contactCard.nickname || lastMsg.contactCard.name)) {
+                return '［個人名片］' + String(lastMsg.contactCard.nickname || lastMsg.contactCard.name).trim();
+              }
+              if (lastMsg.locationCard && (lastMsg.locationCard.name || lastMsg.locationCard.title)) {
+                return '［位置］' + String(lastMsg.locationCard.name || lastMsg.locationCard.title).split(/[|｜]/)[0].trim();
+              }
+              if (typeof lastMsg.content === 'string') {
+                var orig = lastMsg.content.replace(/\s+/g, ' ').trim();
+                var origCard = orig.match(/^[\[［]\s*(?:个人名片|個人名片|好友名片|名片|推荐好友|推薦好友|contact|card)\s*[:：\s|｜]\s*([^\]］|｜]+)/i);
+                if (origCard) {
+                  return '［個人名片］' + origCard[1].replace(/[\]］]+$/, '').trim();
+                }
+                var origLoc = orig.match(/^[\[［]\s*(?:位置|定位|共享位置|发送位置|地点|地點|location)\s*[:：\s|｜]\s*([^\]］|｜]+)/i);
+                if (origLoc) {
+                  return '［位置］' + origLoc[1].replace(/[\]］]+$/, '').trim();
+                }
+              }
             }
 
-            // 2. 名片：统一转为 ［個人名片］网名
-            var cardBracket = text.match(/^[\[［]\s*(?:个人名片|個人名片|好友名片|名片|推荐好友|推薦好友|contact|card)\s*[:：]\s*([^\]］|｜]+)/i);
+            var text = String(rawText || '').replace(/\s+/g, ' ').trim();
+            if (!text) return '';
+
+            // 2. 档案/文档
+            var fileBracket = text.match(/^[\[［]\s*(?:文件|檔案|文档|文檔|file|doc)\s*[:：]\s*([^\]］|｜]+)/i);
+            if (fileBracket) {
+              var fName = fileBracket[1]
+                .replace(/\s*\(\s*[\d.]+\s*(?:B|KB|MB|GB)\s*\).*$/i, '')
+                .replace(/[\]］]+$/, '')
+                .trim();
+              return '［檔案］' + fName;
+            }
+            var fileSizeTail = text.match(/^([^\s(（][^(（\n]*?\.[a-z0-9]{1,8})\s*[\(（]\s*[\d.]+\s*(?:B|KB|MB|GB)\s*[\)）].*$/i);
+            if (fileSizeTail) {
+              return '［檔案］' + fileSizeTail[1].trim();
+            }
+
+            // 3. 名片（带 [ / ［ 时直接匹配）
+            var cardBracket = text.match(/^[\[［]\s*(?:个人名片|個人名片|好友名片|名片|推荐好友|推薦好友|contact|card)\s*[:：\s|｜]\s*([^\]］|｜]+)/i);
             if (cardBracket) {
-          return '［個人名片］' + cardBracket[1].replace(/[\]］]+$/, '').trim();
+              return '［個人名片］' + cardBracket[1].replace(/[\]］]+$/, '').trim();
+            }
+
+            // 4. 位置（带 [ / ［ 时直接匹配）
+            var locBracket = text.match(/^[\[［]\s*(?:位置|定位|共享位置|发送位置|地点|地點|location)\s*[:：\s|｜]\s*([^\]］|｜]+)/i);
+            if (locBracket) {
+              return '［位置］' + locBracket[1].replace(/[\]］]+$/, '').trim();
+            }
+
+            return text;
           }
 
-           // 3. 位置：统一转为 ［位置］地点名称
-           var locBracket = text.match(/^[\[［]\s*(?:位置|定位|共享位置|发送位置|地点|地點|location)\s*[:：]\s*([^\]］|｜]+)/i);
-           if (locBracket) {
-          return '［位置］' + locBracket[1].replace(/[\]］]+$/, '').trim();
-          }
+          function findLastMsgByChatTitle(titleText) {
+            var target = String(titleText || '').trim();
+            if (!target) return null;
+            var pools = [];
+            if (typeof chats !== 'undefined' && Array.isArray(chats)) pools.push(chats);
+            if (Array.isArray(window.chats)) pools.push(window.chats);
+            if (Array.isArray(window.privateChats)) pools.push(window.privateChats);
+            if (window.state && Array.isArray(window.state.chats)) pools.push(window.state.chats);
 
-          return text;
+            if (!pools.length) {
+              try {
+                for (var k = 0; k < localStorage.length; k++) {
+                  var key = localStorage.key(k);
+                  if (!key || !/chat/i.test(key)) continue;
+                  var parsed = JSON.parse(localStorage.getItem(key) || 'null');
+                  if (Array.isArray(parsed)) pools.push(parsed);
+                  else if (parsed && Array.isArray(parsed.chats)) pools.push(parsed.chats);
+                }
+              } catch (e) {}
+            }
+
+            for (var p = 0; p < pools.length; p++) {
+              var list = pools[p];
+              for (var i = 0; i < list.length; i++) {
+                var c = list[i];
+                if (!c || !Array.isArray(c.history) || !c.history.length) continue;
+                var cName = String(c.remark || c.nickname || c.name || c.title || '').trim();
+                if (cName === target) {
+                  return c.history[c.history.length - 1];
+                }
+              }
+            }
+            return null;
           }
 
           (function hookChatsListPreview() {
-          if (window.__chatsPreviewHooked) return; 
-          window.__chatsPreviewHooked = true;
+            if (window.__chatsPreviewHooked) return;
+            window.__chatsPreviewHooked = true;
 
-          function rewriteChatListSummaries() {
-          var nodes = document.querySelectorAll('div, p, span, li, a');
-          for (var i = 0; i < nodes.length; i++) {
-            var el = nodes[i];
-            if (el.children.length > 0) continue;
-            // 只跳过聊天页内部的气泡卡片，不再误伤外层列表的 msg-preview
-            if (el.closest('.wx-file-card, [class*="bubble"], [class*="message-content"], textarea, input')) continue;
-            var txt = (el.textContent || '').trim();
-            if (!txt || txt.length > 180) continue;
-            var formatted = formatChatListSummary(txt);
-            if (formatted && formatted !== txt) {
-              el.textContent = formatted;
+            function rewriteChatListSummaries() {
+              // A. 针对被底包剥掉 [ ] 的名片和位置：按会话标题查找最后一条原始消息还原
+              var items = document.querySelectorAll('[class*="chat-item"], [class*="session-item"], [class*="conv-item"], [data-chat-id], [data-id]');
+              for (var m = 0; m < items.length; m++) {
+                var item = items[m];
+                if (item.closest('#message-area, .wx-file-card, [class*="bubble"]')) continue;
+                var leaves = Array.from(item.querySelectorAll('div, p, span')).filter(function (el) {
+                  return el.children.length === 0 && (el.textContent || '').trim();
+                });
+                if (leaves.length < 2) continue;
+                var titleText = leaves[0].textContent.trim();
+                var lastMsg = findLastMsgByChatTitle(titleText);
+                if (!lastMsg) continue;
+                for (var j = 1; j < leaves.length; j++) {
+                  var subEl = leaves[j];
+                  var subTxt = subEl.textContent.trim();
+                  if (!subTxt || /^\d{1,2}:\d{2}$/.test(subTxt) || /^昨天|^星期/.test(subTxt)) continue;
+                  var res = formatChatListSummary(subTxt, lastMsg);
+                  if (res && res !== subTxt && /^［(?:個人名片|位置)］/.test(res)) {
+                    subEl.textContent = res;
+                  }
+                  break;
+                }
+              }
+
+              // B. 保持全量节点扫描（处理档案与带 [ ] 的摘要）
+              var nodes = document.querySelectorAll('div, p, span, li, a');
+              for (var i = 0; i < nodes.length; i++) {
+                var el = nodes[i];
+                if (el.children.length > 0) continue;
+                if (el.closest('.wx-file-card, [class*="bubble"], [class*="message-content"], textarea, input')) continue;
+                var txt = (el.textContent || '').trim();
+                if (!txt || txt.length > 180) continue;
+                var formatted = formatChatListSummary(txt, null);
+                if (formatted && formatted !== txt) {
+                  el.textContent = formatted;
+                }
+              }
             }
-           }
-          }
 
-          var observer = new MutationObserver(function () {
-          rewriteChatListSummaries();
-          });
-          function startObserve() {
-          if (!document.body) return;
-          observer.observe(document.body, { childList: true, subtree: true, characterData: true });
-          rewriteChatListSummaries();
-          }
-          if (document.body) {
-          startObserve();
-          } else {
-          document.addEventListener('DOMContentLoaded', startObserve);
-          }
-          setInterval(rewriteChatListSummaries, 800);
+            var observer = new MutationObserver(function () {
+              rewriteChatListSummaries();
+            });
+            function startObserve() {
+              if (!document.body) return;
+              observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+              rewriteChatListSummaries();
+            }
+            if (document.body) {
+              startObserve();
+            } else {
+              document.addEventListener('DOMContentLoaded', startObserve);
+            }
+            setInterval(rewriteChatListSummaries, 800);
           })();
               function buildFileCardHtml(msg) {
                 var f = msg.fileCard || {};
@@ -1862,141 +1944,86 @@ jobs:
 
                 function collectSelectedMessageIds() {
                   var idSet = new Set();
-                                    // 1. 读取全局与自建多选集合（兼容 Set 或 Array）
-                  var globalPool = window.__extMultiIds || (typeof selectedMessageIds !== 'undefined' ? selectedMessageIds : null) || window.selectedMessageIds || window.selectedIds;
-                  if (globalPool) {
-                    if (typeof globalPool.forEach === 'function') {
-                      globalPool.forEach(function(id) { if (id) idSet.add(String(id)); });
-                    } else if (Array.isArray(globalPool)) {
-                      globalPool.forEach(function(id) { if (id) idSet.add(String(id)); });
+                                                      // 1. 读取底包全局多选集合（兼容各种常见变量名）
+                  var pools = [
+                    typeof selectedMessageIds !== 'undefined' ? selectedMessageIds : null,
+                    typeof selectedMessages !== 'undefined' ? selectedMessages : null,
+                    window.selectedMessageIds,
+                    window.selectedMessages,
+                    window.selectedIds
+                  ];
+                  pools.forEach(function(pool) {
+                    if (!pool) return;
+                    if (typeof pool.forEach === 'function') {
+                      pool.forEach(function(item) {
+                        var v = (item && typeof item === 'object') ? (item.id || item.msgId) : item;
+                        if (v) idSet.add(String(v));
+                      });
                     }
-                  }
-                  // 2. 读取 DOM 中所有可能的多选高亮或勾选状态
-                  document.querySelectorAll(
-                    '#message-area .message-wrapper.selected,' +
-                    '#message-area .message-wrapper.is-selected,' +
-                    '#message-area .message-wrapper.multi-selected,' +
-                    '#message-area .message-wrapper[data-selected="true"],' +
-                    '#message-area .message-wrapper:has(input:checked),' +
-                    '#message-area .message-wrapper:has(.checked, .selected, .active)'
-                  ).forEach(function(el) {
-                    if (el.dataset && el.dataset.id) idSet.add(String(el.dataset.id));
+                  });
+                  // 2. 读取 DOM 中所有多选高亮行（含原生浅蓝色选中背景）
+                  document.querySelectorAll('#message-area .message-wrapper').forEach(function(el) {
+                    var mid = el.dataset && (el.dataset.id || el.dataset.msgId);
+                    if (!mid) return;
+                    var bg = getComputedStyle(el).backgroundColor || '';
+                    var hasHighlight = bg && bg !== 'rgba(0, 0, 0, 0)' && bg !== 'transparent';
+                    if (
+                      el.classList.contains('selected') ||
+                      el.classList.contains('is-selected') ||
+                      el.classList.contains('multi-selected') ||
+                      el.dataset.selected === 'true' ||
+                      el.querySelector('input:checked, .checked, .selected') ||
+                      hasHighlight
+                    ) {
+                      idSet.add(String(mid));
+                    }
                   });
                   return Array.from(idSet);
                 }
 
-                // 自建多选模式（长按菜单注入“多选”入口 + 勾选栏）
-                window.__extMultiIds = window.__extMultiIds || new Set();
-                window.__extMultiActive = false;
-
-                function exitExtMultiSelect() {
-                  window.__extMultiActive = false;
-                  window.__extMultiIds.clear();
-                  var bar = document.getElementById('multi-select-bar');
-                  if (bar && bar.dataset.extBar) bar.remove();
-                  document.querySelectorAll('#message-area .message-wrapper').forEach(function(w) {
-                    w.classList.remove('multi-selected');
-                    var cb = w.querySelector('.ext-ms-cb');
-                    if (cb) cb.remove();
-                  });
-                }
-
-                function refreshExtMultiSelectUI() {
-                  if (!window.__extMultiActive) return;
-                  var area = document.getElementById('message-area');
-                  if (!area) return;
-                  area.querySelectorAll('.message-wrapper').forEach(function(w) {
-                    var mid = w.dataset && w.dataset.id ? String(w.dataset.id) : '';
-                    if (!mid) return;
-                    w.style.display = 'flex';
-                    w.style.alignItems = 'center';
-                    var cb = w.querySelector('.ext-ms-cb');
-                    if (!cb) {
-                      cb = document.createElement('span');
-                      cb.className = 'ext-ms-cb';
-                      cb.style.cssText = 'width:20px;height:20px;border-radius:50%;border:1.5px solid #999;margin-right:8px;flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;font-size:12px;';
-                      w.insertBefore(cb, w.firstChild);
-                    }
-                    var checked = window.__extMultiIds.has(mid);
-                    w.classList.toggle('multi-selected', checked);
-                    cb.style.background = checked ? '#1a1a1c' : 'transparent';
-                    cb.style.borderColor = checked ? '#1a1a1c' : '#999';
-                    cb.style.color = '#fff';
-                    cb.textContent = checked ? '✓' : '';
-                  });
-
-                  var bar = document.getElementById('multi-select-bar');
-                  if (!bar) {
-                    bar = document.createElement('div');
-                    bar.id = 'multi-select-bar';
-                    bar.dataset.extBar = '1';
-                    bar.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:9998;background:#fff;border-top:1px solid #eee;padding:10px 16px calc(10px + env(safe-area-inset-bottom));display:flex;justify-content:space-between;align-items:center;';
-                    document.body.appendChild(bar);
-                  }
-                  var cnt = window.__extMultiIds.size;
-                  bar.innerHTML =
-                    '<button type="button" id="ext-ms-cancel" style="padding:7px 16px;border-radius:18px;border:1px solid #ddd;background:#f5f5f5;color:#222;font-size:14px;">取消</button>' +
-                    '<button type="button" id="ext-ms-del" ' + (cnt === 0 ? 'disabled' : '') + ' style="padding:7px 18px;border-radius:18px;border:none;background:' + (cnt > 0 ? '#e2574c' : '#ccc') + ';color:#fff;font-size:14px;font-weight:600;">删除(' + cnt + ')</button>';
-                  var cancelBtn = document.getElementById('ext-ms-cancel');
-                  if (cancelBtn) cancelBtn.onclick = exitExtMultiSelect;
-                }
-
-                function enterExtMultiSelect(initId) {
-                  window.__extMultiActive = true;
-                  window.__extMultiIds.clear();
-                  if (initId) window.__extMultiIds.add(String(initId));
-                  refreshExtMultiSelectUI();
-                }
-
-                // 在多选模式下点击消息气泡切换勾选
                 document.addEventListener('click', function(e) {
-                  if (!window.__extMultiActive) return;
-                  if (e.target && e.target.closest('#multi-select-bar, #ext-cmodal-ov')) return;
-                  var wrap = e.target && e.target.closest ? e.target.closest('#message-area .message-wrapper') : null;
-                  if (!wrap || !wrap.dataset || !wrap.dataset.id) return;
+                  var btn = e.target && e.target.closest ? e.target.closest('button, .menu-item, .action-item, .ctx-item, [data-action], [id*="delete"], div, span') : null;
+                  if (!btn) return;
+                  if (btn.closest('#ext-cmodal-ov, #moments-screen, #chat-settings-screen, #peek-screen, #wallet-screen')) return;
+                  var chatScr = document.getElementById('chat-room-screen') || document.getElementById('chat-screen');
+                  if (!chatScr || !chatScr.classList.contains('active')) return;
+
+                  var txt = (btn.textContent || '').replace(/\s+/g, '').trim();
+                  // 只拦截多选底栏的“删除已选 / 删除所选 / 删除选中 / 删除(N)”，不拦截长按菜单里的“删除”
+                  var isBatchDel =
+                    txt === '删除已选' ||
+                    txt === '删除所选' ||
+                    txt === '删除选中' ||
+                    /^删除[\(（]\d+[\)）]$/.test(txt) ||
+                    (!!btn.closest('#multi-select-bar, .multi-select-bar, .multi-select-actions, #batch-actions') && /删除|delete/i.test(txt));
+                  if (!isBatchDel) return;
+
+                  var chat = getCurrentPrivateChat();
+                  if (!chat || !Array.isArray(chat.history)) return;
+
+                  var ids = collectSelectedMessageIds();
+                  if (!ids.length) return;
+
                   e.preventDefault();
                   e.stopPropagation();
                   e.stopImmediatePropagation();
-                  var mid = String(wrap.dataset.id);
-                  if (window.__extMultiIds.has(mid)) {
-                    window.__extMultiIds.delete(mid);
-                  } else {
-                    window.__extMultiIds.add(mid);
-                  }
-                  refreshExtMultiSelectUI();
-                }, true);
 
-                // 长按菜单出现时，自动恢复或补入“多选”按钮
-                var msMenuObs = new MutationObserver(function() {
-                  document.querySelectorAll('.context-menu, .msg-menu, #message-context-menu').forEach(function(menu) {
-                    if (getComputedStyle(menu).display === 'none') return;
-                    var items = Array.from(menu.children);
-                    var hasMulti = false;
-                    var delItem = null;
-                    items.forEach(function(it) {
-                      var t = (it.textContent || '').replace(/\s+/g, '');
-                      if (/多选/.test(t)) {
-                        it.style.display = '';
-                        hasMulti = true;
+                  // 删除执行后顺便点击原生“取消”按钮退出选择消息模式
+                  setTimeout(function() {
+                    var modal = document.getElementById('ext-cmodal-ov');
+                    if (!modal) return;
+                    modal.querySelectorAll('button').forEach(function(b) {
+                      if (/删除/.test(b.textContent || '')) {
+                        b.addEventListener('click', function() {
+                          setTimeout(function() {
+                            document.querySelectorAll('#chat-room-screen button, #chat-screen button, header button').forEach(function(cBtn) {
+                              if ((cBtn.textContent || '').trim() === '取消') cBtn.click();
+                            });
+                          }, 120);
+                        });
                       }
-                      if (/删除/.test(t)) delItem = it;
                     });
-                    if (!hasMulti && delItem) {
-                      var msItem = delItem.cloneNode(true);
-                      msItem.textContent = '多选';
-                      msItem.removeAttribute('id');
-                      msItem.dataset.action = 'ext-multi-select';
-                      msItem.onclick = function(ev) {
-                        ev.preventDefault();
-                        ev.stopPropagation();
-                        menu.style.display = 'none';
-                        menu.classList.remove('visible', 'active');
-                        enterExtMultiSelect(window.__lastTouchedMsgId || window.selectedMessageId || window.currentContextMsgId || '');
-                      };
-                      delItem.parentNode.insertBefore(msItem, delItem);
-                    }
-                  });
-                });
+                  }, 30);
                 if (document.body) msMenuObs.observe(document.body, { childList: true, subtree: true, attributes: true });
 
                 document.addEventListener('click', function(e) {
