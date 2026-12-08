@@ -1519,7 +1519,7 @@
     letter-spacing: 0.3px;
 }
 
-/* Floating Speech Bubbles Floating Over Vinyl (No Layout Compression) */
+/* Floating Speech Bubbles Floating Over Vinyl */
 #ovo-tog-bubbles-mount {
     position: absolute;
     left: 0;
@@ -1578,7 +1578,6 @@
     transform: translateY(-4px) scale(0.94);
 }
 
-/* user 气泡小尖尖在右内侧（对应状态文字"方"字正下方） */
 .mp-tog-bubble-col.left .mp-tog-speech-bubble:first-child::before {
     content: "";
     position: absolute;
@@ -1590,7 +1589,6 @@
     clip-path: polygon(50% 0%, 0% 100%, 100% 100%);
 }
 
-/* char 气泡小尖尖在左内侧（对应状态文字"起"字正下方） */
 .mp-tog-bubble-col.right .mp-tog-speech-bubble:first-child::before {
     content: "";
     position: absolute;
@@ -1783,7 +1781,6 @@
     min-height: 52px;
 }
 
-/* 一起听歌词页隐藏歌名和歌手 */
 .mp-meta-row.lyrics-hide-meta {
     justify-content: flex-end;
 }
@@ -1855,7 +1852,7 @@
     transform: scale(0.92);
 }
 
-/* Quick Popup Input Bar + Sticker Panel Underneath (Keyboard-Lift Ready) */
+/* Quick Popup Input Bar + Sticker Panel Underneath (Auto-dismiss on Keyboard Close) */
 .mp-quick-input-overlay {
     position: absolute;
     inset: 0;
@@ -2067,7 +2064,7 @@
     color: #ffffff;
 }
 
-/* Listen Together Full Chat View */
+/* Listen Together Full Chat View (Synced with 404 Character Chat) */
 .mp-tog-chat-wrap {
     position: relative;
     z-index: 4;
@@ -2204,20 +2201,20 @@
 .mp-tog-send-btn,
 .mp-tog-reply-btn {
     height: 36px;
-    padding: 0 12px;
+    padding: 0 14px;
     border-radius: 999px;
     border: 0;
-    background: rgba(255, 255, 255, 0.18);
+    background: rgba(255, 255, 255, 0.26);
     color: #ffffff;
-    font-size: 12.5px;
+    font-size: 13px;
     font-weight: 600;
     cursor: pointer;
     flex-shrink: 0;
     white-space: nowrap;
 }
 
-.mp-tog-reply-btn {
-    background: rgba(255, 255, 255, 0.32);
+.mp-tog-reply-btn:active {
+    background: rgba(255, 255, 255, 0.38);
 }
 
 .mp-tog-send-btn:disabled,
@@ -2225,7 +2222,7 @@
     opacity: 0.45;
 }
 
-/* Sticker Drawer Underneath Input (Enlarged) */
+/* Sticker Drawer Underneath Input */
 .mp-sticker-drawer {
     margin: 6px 16px 4px;
     padding: 12px;
@@ -2616,7 +2613,7 @@
     flex-shrink: 0;
 }
 
-/* ── Floating Glass Ball (Draggable + Side-Edge PiP Dock) ── */
+/* ── Floating Glass Ball (Only Shown After Entering Music, Right Close × Button) ── */
 .music-float {
     position: fixed;
     right: 14px;
@@ -2626,12 +2623,12 @@
     align-items: center;
     gap: 8px;
     height: 48px;
-    padding: 4px 12px 4px 4px;
+    padding: 4px 10px 4px 4px;
     border-radius: 24px;
-    background: rgba(255, 255, 255, 0.84);
+    background: rgba(255, 255, 255, 0.88);
     backdrop-filter: blur(20px);
     -webkit-backdrop-filter: blur(20px);
-    border: 1px solid rgba(255, 255, 255, 0.78);
+    border: 1px solid rgba(255, 255, 255, 0.82);
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14);
     color: #1c1d21;
     cursor: pointer;
@@ -2643,18 +2640,19 @@
 #music-standalone-screen[data-theme="dark"] ~ .music-float,
 body.dark .music-float,
 body.dark-mode .music-float {
-    background: rgba(34, 36, 42, 0.86);
-    border-color: rgba(255, 255, 255, 0.12);
+    background: rgba(34, 36, 42, 0.9);
+    border-color: rgba(255, 255, 255, 0.14);
     color: #f3f4f8;
 }
 
-.music-float-dock-btn {
-    width: 20px;
-    height: 28px;
+.music-float-close-btn {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
     border: 0;
-    background: transparent;
+    background: rgba(0, 0, 0, 0.08);
     color: inherit;
-    opacity: 0.55;
+    opacity: 0.78;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -2663,52 +2661,14 @@ body.dark-mode .music-float {
     flex-shrink: 0;
 }
 
-.music-float.docked-right {
-    right: 0 !important;
-    left: auto !important;
-    width: 30px;
-    height: 54px;
-    padding: 0;
-    justify-content: center;
-    border-radius: 14px 0 0 14px;
-    background: rgba(44, 46, 52, 0.88);
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    border-right: 0;
-    color: #ffffff;
+#music-standalone-screen[data-theme="dark"] ~ .music-float .music-float-close-btn,
+body.dark .music-float .music-float-close-btn,
+body.dark-mode .music-float .music-float-close-btn {
+    background: rgba(255, 255, 255, 0.14);
 }
 
-.music-float.docked-left {
-    left: 0 !important;
-    right: auto !important;
-    width: 30px;
-    height: 54px;
-    padding: 0;
-    justify-content: center;
-    border-radius: 0 14px 14px 0;
-    background: rgba(44, 46, 52, 0.88);
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    border-left: 0;
-    color: #ffffff;
-}
-
-.music-float.docked-right .music-float-cover-wrap,
-.music-float.docked-right .music-float-title,
-.music-float.docked-right .music-float-dock-btn,
-.music-float.docked-left .music-float-cover-wrap,
-.music-float.docked-left .music-float-title,
-.music-float.docked-left .music-float-dock-btn {
-    display: none;
-}
-
-.music-float-edge-arrow {
-    display: none;
-    align-items: center;
-    justify-content: center;
-}
-
-.music-float.docked-right .music-float-edge-arrow,
-.music-float.docked-left .music-float-edge-arrow {
-    display: flex;
+.music-float-close-btn:active {
+    transform: scale(0.88);
 }
 
 .music-float-cover-wrap {
@@ -2717,6 +2677,16 @@ body.dark-mode .music-float {
     border-radius: 50%;
     overflow: hidden;
     flex-shrink: 0;
+    background: #18191c;
+    padding: 4px;
+}
+
+.music-float-cover-wrap img {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    object-fit: cover;
+    display: block;
 }
 
 .music-float-cover-wrap[data-playing] {
