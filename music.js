@@ -2,12 +2,12 @@
     'use strict';
 
     // ═══════════════════════════════════════════════════════════════════
-    // 0. 宿主存储、日夜间自动感知与音频资产 IndexedDB
+    // 0. 宿主存儲、日夜間自動感知與音頻資產 IndexedDB
     // ═══════════════════════════════════════════════════════════════════
     const ASSET_DB_NAME = 'uwu_ovo_music_assets_v1';
     function openAssetDb() {
         return new Promise((resolve, reject) => {
-            if (!window.indexedDB) return reject(new Error('当前环境不支持 IndexedDB'));
+            if (!window.indexedDB) return reject(new Error('當前環境不支持 IndexedDB'));
             const req = indexedDB.open(ASSET_DB_NAME, 1);
             req.onupgradeneeded = () => {
                 const idb = req.result;
@@ -16,7 +16,7 @@
                 }
             };
             req.onsuccess = () => resolve(req.result);
-            req.onerror = () => reject(req.error || new Error('打开本地音频库失败'));
+            req.onerror = () => reject(req.error || new Error('打開本地音頻庫失敗'));
         });
     }
 
@@ -103,6 +103,58 @@
         return 'light';
     }
 
+    // 封面主色提取（用於聽歌頁面背景自適應）
+    const coverColorCache = new Map();
+    function extractCoverBgColor(src) {
+        if (!src || src.startsWith('data:image/svg')) return Promise.resolve('#252922');
+        if (coverColorCache.has(src)) return Promise.resolve(coverColorCache.get(src));
+        return new Promise(resolve => {
+            const img = new Image();
+            img.crossOrigin = 'Anonymous';
+            img.referrerPolicy = 'no-referrer';
+            const timer = setTimeout(() => resolve('#252922'), 2500);
+            img.onload = () => {
+                clearTimeout(timer);
+                try {
+                    const canvas = document.createElement('canvas');
+                    canvas.width = 24;
+                    canvas.height = 24;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, 24, 24);
+                    const data = ctx.getImageData(0, 0, 24, 24).data;
+                    let r = 0, g = 0, b = 0, count = 0;
+                    for (let i = 0; i < data.length; i += 4) {
+                        if (data[i + 3] < 128) continue;
+                        r += data[i];
+                        g += data[i + 1];
+                        b += data[i + 2];
+                        count++;
+                    }
+                    if (!count) throw new Error();
+                    // 壓暗為沉浸式高級深色調，確保白色字體與氣泡清晰
+                    const dr = Math.max(18, Math.min(68, Math.round((r / count) * 0.34)));
+                    const dg = Math.max(20, Math.min(72, Math.round((g / count) * 0.34)));
+                    const dbVal = Math.max(18, Math.min(68, Math.round((b / count) * 0.34)));
+                    const hex = `rgb(${dr}, ${dg}, ${dbVal})`;
+                    coverColorCache.set(src, hex);
+                    resolve(hex);
+                } catch (_) {
+                    // 跨域圖片無法讀取像素時，根據 URL 生成穩定深色調
+                    let h = 0;
+                    for (let i = 0; i < src.length; i++) h = (h * 31 + src.charCodeAt(i)) % 360;
+                    const fallback = `hsl(${h}, 22%, 17%)`;
+                    coverColorCache.set(src, fallback);
+                    resolve(fallback);
+                }
+            };
+            img.onerror = () => {
+                clearTimeout(timer);
+                resolve('#252922');
+            };
+            img.src = src;
+        });
+    }
+
     // ═══════════════════════════════════════════════════════════════════
     // 1. OVOMusicCore
     // ═══════════════════════════════════════════════════════════════════
@@ -164,7 +216,7 @@
                 id: text(p.id, 100),
                 sourceId: text(p.sourceId, 100),
                 isAlbum: !!p.isAlbum,
-                name: text(p.name, 100) || '我的歌单',
+                name: text(p.name, 100) || '我的歌單',
                 description: text(p.description, 1000),
                 cover: mediaUrl(p.cover),
                 keys: keys(p.keys),
@@ -219,7 +271,7 @@
             if (!id || !/^[\w-]{1,200}$/.test(id)) throw new Error();
             return { platform, id, kind: /(?:song|songDetail)/i.test(u.pathname + u.hash) ? 'song' : kind };
         } catch (_) {
-            throw new Error('请填写歌曲或歌单 ID，或网易云 / QQ 音乐完整链接');
+            throw new Error('請填寫歌曲或歌單 ID，或網易雲 / QQ 音樂完整鏈接');
         }
     }
 
@@ -247,12 +299,12 @@
     window.OVOMusicCore = OVOMusicCore;
 
     // ═══════════════════════════════════════════════════════════════════
-    // 2. MusicProviders — 并发竞速解析 + 海外/梯子快速兜底
+    // 2. MusicProviders — 並發競速解析 + 海外/梯子快速兜底
     // ═══════════════════════════════════════════════════════════════════
     const presets = [
-        { id: 'qijie-old', name: '祈杰 Meting (全网推荐)', protocol: 'meting', url: 'https://api.qijieya.cn/meting/', sources: ['netease', 'tencent'] },
+        { id: 'qijie-old', name: '祈傑 Meting (全網推薦)', protocol: 'meting', url: 'https://api.qijieya.cn/meting/', sources: ['netease', 'tencent'] },
         { id: 'gd', name: 'GD Studio (海外/全平台高速)', protocol: 'gd', url: 'https://music-api.gdstudio.xyz/api.php', sources: ['netease', 'tencent', 'kuwo', 'kugou', 'joox', 'bilibili'] },
-        { id: 'openmusic', name: 'OpenMusic (多曲库)', protocol: 'openmusic', url: 'https://meting.imlam.com/api', sources: ['netease', 'tencent', 'kugou', 'qishui'] },
+        { id: 'openmusic', name: 'OpenMusic (多曲庫)', protocol: 'openmusic', url: 'https://meting.imlam.com/api', sources: ['netease', 'tencent', 'kugou', 'qishui'] },
         { id: 'qijie', name: 'Qijieya Enhanced', protocol: 'meting', url: 'https://musicapi.qijieya.cn/meting/', sources: ['netease'] },
         { id: 'ourcraft', name: 'Ourcraft', protocol: 'ourcraft', url: 'https://scriptnetease.vercel.app/api', sources: ['netease', 'kugou', 'kuwo'] },
         { id: 'jerry', name: 'JerryMusicAPI', protocol: 'netease', url: 'https://music-api.jerrynis.com/api/', sources: ['netease'] }
@@ -266,7 +318,7 @@
 
     function endpoint(p, type, id, source, page = 1) {
         const base = OVOMusicCore.mediaUrl(p.url, 'audio');
-        if (!base) throw new Error('音乐接口地址无效');
+        if (!base) throw new Error('音樂接口地址無效');
         const quality = db.musicSettings?.quality || 320;
         let u = new URL(base), args;
         if (p.protocol === 'netease') {
@@ -301,10 +353,10 @@
             const response = await fetch(url, { signal: controller.signal, credentials: 'omit', referrerPolicy: 'no-referrer' });
             if (!response.ok) throw new Error(`HTTP ${response.status}`);
             const textBody = await response.text();
-            if (textBody.length > 8000000) throw new Error('内容过大');
+            if (textBody.length > 8000000) throw new Error('內容過大');
             if (/^\s*</.test(textBody)) throw new Error('返回非JSON');
             if (!json) return textBody;
-            try { return JSON.parse(textBody); } catch (_) { throw new Error('解析失败'); }
+            try { return JSON.parse(textBody); } catch (_) { throw new Error('解析失敗'); }
         } catch (e) {
             if (signal?.aborted) throw new DOMException('已取消', 'AbortError');
             throw e;
@@ -387,7 +439,7 @@
         if (type === 'url') {
             const v = (Array.isArray(data?.data) ? data.data[0] : data?.data) || (Array.isArray(data) ? data[0] : data);
             const audio = OVOMusicCore.mediaUrl(v?.url || v?.vipmusic?.url, 'audio');
-            if (!audio) throw new Error('未获取到播放地址');
+            if (!audio) throw new Error('未獲取到播放地址');
             value = { url: audio, provider: p.id, quality: String(v.quality || v.br || v.bitrate || ''), trial: !!v.freeTrialInfo };
         } else if (type === 'lrc') {
             value = {
@@ -396,7 +448,7 @@
             };
         } else {
             const items = listFromData(data).map(r => normalize(r, p, effectiveSource)).filter(Boolean);
-            if (!items.length) throw new Error('列表为空');
+            if (!items.length) throw new Error('列表為空');
             value = {
                 tracks: items,
                 provider: p.id,
@@ -416,7 +468,6 @@
         const choices = options.only ? [getProvider(options.provider)] : candidates(source, type, options.provider);
         const failures = [];
 
-        // 搜索与歌单拉取优先并发竞速前3路，开梯子或海外节点秒出结果
         if (!options.only && (type === 'search' || type === 'playlist') && choices.length > 1) {
             const fastBatch = choices.slice(0, 3);
             try {
@@ -446,14 +497,14 @@
                 if (itList.length) return { tracks: itList, provider: 'itunes', total: itList.length };
             } catch (_) {}
         }
-        throw new Error(failures.join('；').slice(0, 200) || '暂未搜到结果');
+        throw new Error(failures.join('；').slice(0, 200) || '暫未搜到結果');
     }
 
     const MusicProviders = { presets, all: allProviders, get: getProvider, endpoint, normalize, run: runProvider, candidates, request };
     window.MusicProviders = MusicProviders;
 
     // ═══════════════════════════════════════════════════════════════════
-    // 3. MusicLibrary — 曲库、歌单、专辑与个人资料
+    // 3. MusicLibrary — 曲庫、歌單、專輯與個人資料
     // ═══════════════════════════════════════════════════════════════════
     const uid = () => globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
     let saving = Promise.resolve();
@@ -480,16 +531,18 @@
             userAvatar: (firstChar && firstChar.myAvatar) || 'https://i.postimg.cc/Y96LPskq/o-o-2.jpg',
             signature: '生きた証は眠る',
             bgImage: 'https://i.postimg.cc/Y96LPskq/o-o-2.jpg',
+            playerBgMode: 'cover', // 'cover' | 'custom'
+            playerCustomBg: '',
             playCount: 19514,
             level: 9,
             following: 19,
             followers: 25,
             togetherHistory: [],
+            togetherChats: {},
             ...db.musicProfile
         };
-        if (!Array.isArray(db.musicProfile.togetherHistory)) {
-            db.musicProfile.togetherHistory = [];
-        }
+        if (!Array.isArray(db.musicProfile.togetherHistory)) db.musicProfile.togetherHistory = [];
+        if (!db.musicProfile.togetherChats || typeof db.musicProfile.togetherChats !== 'object') db.musicProfile.togetherChats = {};
     }
 
     function saveLibrary() {
@@ -528,7 +581,7 @@
             id: uid(),
             sourceId: extra.sourceId || '',
             isAlbum: !!extra.isAlbum,
-            name: OVOMusicCore.text(name, 100).trim() || '我的歌单',
+            name: OVOMusicCore.text(name, 100).trim() || '我的歌單',
             keys: [...new Set(keys)].filter(findTrack),
             description: OVOMusicCore.text(description, 1000),
             cover: OVOMusicCore.mediaUrl(cover),
@@ -541,7 +594,7 @@
 
     async function addToPlaylist(id, keys) {
         const p = libData().playlists.find(p => p.id === id);
-        if (!p) throw new Error('歌单不存在');
+        if (!p) throw new Error('歌單不存在');
         p.keys = [...new Set([...p.keys, ...keys.filter(findTrack)])];
         p.updatedAt = Date.now();
         await saveLibrary();
@@ -550,7 +603,7 @@
     const readFileAsDataUrl = file => new Promise((resolve, reject) => {
         const r = new FileReader();
         r.onload = () => resolve(r.result);
-        r.onerror = () => reject(new Error('无法读取文件'));
+        r.onerror = () => reject(new Error('無法讀取文件'));
         r.readAsDataURL(file);
     });
     const basename = name => name.replace(/\.[^.]+$/, '').toLowerCase();
@@ -561,17 +614,17 @@
         let count = 0;
         for (const file of selected) {
             if (/\.lrc$/i.test(file.name)) {
-                if (file.size > 300000) throw new Error('歌词文件不能超过 300KB');
+                if (file.size > 300000) throw new Error('歌詞文件不能超過 300KB');
                 lyrics.set(basename(file.name), await file.text());
             }
             if (/\.(png|jpe?g|webp)$/i.test(file.name)) {
-                if (file.size > 2000000) throw new Error('封面不能超过 2MB');
+                if (file.size > 2000000) throw new Error('封面不能超過 2MB');
                 covers.set(basename(file.name), await readFileAsDataUrl(file));
             }
         }
         const assets = [], items = [];
         for (const file of selected.filter(f => /^audio\//i.test(f.type) || /\.(mp3|m4a|wav|ogg|flac|aac|opus)$/i.test(f.name))) {
-            if (file.size > 35 * 1024 * 1024) throw new Error(`${file.name} 超过 35MB`);
+            if (file.size > 35 * 1024 * 1024) throw new Error(`${file.name} 超過 35MB`);
             const id = uid(), stem = basename(file.name), parts = file.name.replace(/\.[^.]+$/, '').split(' - ');
             let encoded = await readFileAsDataUrl(file);
             if (encoded.startsWith('data:application/octet-stream') || encoded.startsWith('data:;')) {
@@ -585,13 +638,13 @@
                 assetId: id,
                 platform: 'local',
                 name: parts.length > 1 ? parts.slice(1).join(' - ') : parts[0],
-                artist: parts.length > 1 ? parts[0] : '本地音乐',
+                artist: parts.length > 1 ? parts[0] : '本地音樂',
                 cover: covers.get(stem),
                 lyric: lyrics.get(stem) || ''
             }));
             count++;
         }
-        if (!items.length) throw new Error('请选择音频文件');
+        if (!items.length) throw new Error('請選擇音頻文件');
         const next = OVOMusicCore.planImport(libData(), { tracks: items }).library;
         if (assets.length) await hostAssets.bulkPut(assets);
         db.musicLibrary = next;
@@ -679,7 +732,7 @@
         audio.addEventListener('error', () => {
             if (['playing', 'buffering'].includes(playerState.status)) {
                 playerState.status = 'error';
-                playerState.error = '音频连接中断，请切换线路重试';
+                playerState.error = '音頻連接中斷，請切換線路重試';
                 notifyChanged();
             }
         });
@@ -716,14 +769,14 @@
                 signal.removeEventListener('abort', aborted);
             };
             const playing = () => { cleanup(); resolve(); };
-            const failed = () => { cleanup(); reject(new Error('音频不可用')); };
+            const failed = () => { cleanup(); reject(new Error('音頻不可用')); };
             const aborted = () => { cleanup(); reject(new DOMException('已取消', 'AbortError')); };
             const metadata = () => {
                 if (token === generation && position > 0) {
                     try { audio.currentTime = Math.min(position, Number.isFinite(audio.duration) ? Math.max(0, audio.duration - 0.1) : position); } catch (_) {}
                 }
             };
-            const timer = setTimeout(() => { cleanup(); reject(new Error('音频加载超时')); }, 12000);
+            const timer = setTimeout(() => { cleanup(); reject(new Error('音頻加載超時')); }, 12000);
             audio.addEventListener('loadedmetadata', metadata);
             audio.addEventListener('playing', playing);
             audio.addEventListener('error', failed);
@@ -781,7 +834,6 @@
         notifyChanged();
         void fetchLyrics(t);
 
-        // 一起听模式下累计歌数
         if (ui.together && ui.together.activeRecordId) {
             recordTogetherSong(ui.together.activeRecordId, t.key);
         }
@@ -805,7 +857,7 @@
                         result = { url: t._directUrl, provider: 'itunes', quality: '' };
                     } else {
                         const asset = await hostAssets.get(t.assetId);
-                        if (!asset?.data) throw new Error('本地音频文件缺失');
+                        if (!asset?.data) throw new Error('本地音頻文件缺失');
                         const blob = await (await fetch(asset.data)).blob();
                         if (signal.aborted) return;
                         objectUrl = URL.createObjectURL(blob);
@@ -831,7 +883,7 @@
                 if (signal.aborted || token !== generation) return;
                 if (e.name === 'NotAllowedError') {
                     playerState.status = 'paused';
-                    playerState.error = '请再次点击播放按钮';
+                    playerState.error = '請再次點擊播放按鈕';
                     notifyChanged();
                     return;
                 }
@@ -902,13 +954,12 @@
 
     const MusicPlayer = { init: initPlayer, state: playerState, current: currentTrack, play, pause, resume, next, previous, seek, get audio() { return audio; } };
     window.MusicPlayer = MusicPlayer;
-
-    // ═══════════════════════════════════════════════════════════════════
-    // 5. 纯 SVG 图标库与 UI 渲染器
+        // ═══════════════════════════════════════════════════════════════════
+    // 5. 純 SVG 圖標庫與全功能 UI 渲染器（第 2 / 2 部分）
     // ═══════════════════════════════════════════════════════════════════
     const e = OVOMusicCore.escape;
-    const DEFAULT_COVER = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#6c7ae0"/><stop offset="100%" stop-color="#9b6bc2"/></linearGradient></defs><rect width="300" height="300" fill="url(#g)"/><circle cx="150" cy="150" r="64" fill="none" stroke="rgba(255,255,255,0.45)" stroke-width="10"/><circle cx="150" cy="150" r="18" fill="rgba(255,255,255,0.85)"/></svg>');
-    const platformNames = { netease: '网易云', tencent: 'QQ 音乐', kuwo: '酷我', kugou: '酷狗', qishui: '汽水', joox: 'JOOX', bilibili: 'B站', local: '本地' };
+    const DEFAULT_COVER = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#4e5d46"/><stop offset="100%" stop-color="#273122"/></linearGradient></defs><rect width="300" height="300" fill="url(#g)"/><circle cx="150" cy="150" r="64" fill="none" stroke="rgba(255,255,255,0.4)" stroke-width="10"/><circle cx="150" cy="150" r="18" fill="rgba(255,255,255,0.85)"/></svg>');
+    const platformNames = { netease: '網易雲', tencent: 'QQ 音樂', kuwo: '酷我', kugou: '酷狗', qishui: '汽水', joox: 'JOOX', bilibili: 'B站', local: '本地' };
 
     const SVG = {
         back: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>',
@@ -932,7 +983,6 @@
         next: '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><rect x="16.8" y="5.5" width="2.2" height="13" rx="1"/><path d="M5.5 6v12L15 12z"/></svg>',
         heart: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/></svg>',
         heartFill: '<svg viewBox="0 0 24 24" width="20" height="20" fill="#ff5468" stroke="#ff5468" stroke-width="2"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/></svg>',
-        together: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 14v-3a9 9 0 0 1 18 0v3M3 12h4v8H3zm14 0h4v8h-4z"/></svg>',
         share: '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7M12 3v12M8 7l4-4 4 4"/></svg>',
         queue: '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg>',
         more: '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>',
@@ -942,20 +992,23 @@
         history: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
         exitDoor: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>',
         inviteUser: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="7" r="4"/><path d="M2 21v-2a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v2"/><path d="M19 8v6M16 11h6"/></svg>',
+        imageIcon: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>',
+        musicNote: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>',
+        chatBubble: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>',
         trash: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>',
         playMini: '<svg viewBox="0 0 24 24" width="10" height="10" fill="currentColor"><path d="M7 5v14l11-7z"/></svg>',
         bird: '<svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><path d="M21 7c-2.2.4-4 1.6-5.2 3.2-1.8-1.2-4.2-1.4-6.3-.4L4 7.5l2.4 4.3C5.5 13 5 14.5 5 16h5l2 3 1.5-3H17c2.2 0 4-1.8 4-4 0-1.8-.8-3.4-2-4.4L21 7z"/></svg>'
     };
 
     const REC_POOL = [
-        { plId: '2250011882', name: '『黑胶vip』钱都花了，听点好的', count: '12.2万' },
-        { plId: '2884035', name: '精选热歌｜适合单曲循环的热门歌曲', count: '1.6万' },
-        { plId: '71385702', name: '欧美韩中节奏感与温柔夜色精选', count: '2.7万' },
-        { plId: '5059642708', name: '日语治愈旋律与私人电台', count: '8.4万' },
-        { plId: '24381616', name: '华语独立民谣与深夜独白', count: '5.1万' },
-        { plId: '3136952023', name: '私人雷达｜发现你的宝藏单曲', count: '9.8万' },
-        { plId: '8819359201', name: 'R&B 氛围感与微醺节奏精选', count: '3.4万' },
-        { plId: '745956260', name: '纯音乐与钢琴治愈集', count: '4.2万' }
+        { plId: '2250011882', name: '『黑膠vip』錢都花了，聽點好的', count: '12.2萬' },
+        { plId: '2884035', name: '精選熱歌｜適合單曲循環的熱門歌曲', count: '1.6萬' },
+        { plId: '71385702', name: '歐美韓中節奏感與溫柔夜色精選', count: '2.7萬' },
+        { plId: '5059642708', name: '日語治癒旋律與私人電台', count: '8.4萬' },
+        { plId: '24381616', name: '華語獨立民謠與深夜獨白', count: '5.1萬' },
+        { plId: '3136952023', name: '私人雷達｜發現你的寶藏單曲', count: '9.8萬' },
+        { plId: '8819359201', name: 'R&B 氛圍感與微醺節奏精選', count: '3.4萬' },
+        { plId: '745956260', name: '純音樂與鋼琴治癒集', count: '4.2萬' }
     ];
 
     let REC_CARDS = REC_POOL.slice(0, 4).map(x => ({
@@ -968,12 +1021,12 @@
     }));
 
     const CHARTS = [
-        { id: '19723756', name: '飙升榜', freq: '每天更新', cover: DEFAULT_COVER, tracks: [] },
+        { id: '19723756', name: '飆升榜', freq: '每天更新', cover: DEFAULT_COVER, tracks: [] },
         { id: '3779629', name: '新歌榜', freq: '每天更新', cover: DEFAULT_COVER, tracks: [] },
-        { id: '3778678', name: '热歌榜', freq: '每周四更新', cover: DEFAULT_COVER, tracks: [] }
+        { id: '3778678', name: '熱歌榜', freq: '每週四更新', cover: DEFAULT_COVER, tracks: [] }
     ];
 
-    const HOT_WORDS = ['周杰伦', 'DOUDOU', '陈奕迅', '陶喆', '邓紫棋', '林俊杰', '方大同', '满舒克'];
+    const HOT_WORDS = ['周杰倫', 'DOUDOU', '陳奕迅', '陶喆', '鄧紫棋', '林俊傑', '方大同', '滿舒克'];
 
     const ui = {
         tab: 'recommend',
@@ -981,6 +1034,7 @@
         detailData: null,
         playerOpen: false,
         playerMode: 'vinyl',   // 'vinyl' | 'lyrics'
+        playerBgColor: '#232c1d',
         playerMenuOpen: false,
         lyricScrolling: false,
         lyricTargetIdx: -1,
@@ -988,13 +1042,13 @@
         searchResults: [],
         searchLoading: false,
         searchError: '',
-        together: null,        // { charId, status: 'waiting' | 'active', activeRecordId }
+        together: null,        // { charId, status: 'waiting' | 'active', activeRecordId, subTab: 'music' | 'chat', busy: false }
         recordsManage: false,
         ptrRefreshing: false,
         sheetHtml: ''
     };
 
-    let screenEl, floatEl, discoveryLoaded = false, lyricScrollTimer = null, togetherDurationTimer = null;
+    let screenEl, floatEl, discoveryLoaded = false, lyricScrollTimer = null, togetherDurationTimer = null, lastComputedCover = '';
 
     function fmtDuration(sec) {
         const s = Math.max(0, Math.floor(sec || 0));
@@ -1024,7 +1078,38 @@
         return `<img ${cls ? `class="${cls}"` : ''} ${style ? `style="${style}"` : ''} src="${safeSrc}" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='${DEFAULT_COVER}'" alt="">`;
     }
 
-    // ── 一起听历史记录管理 ──
+    // ── 檢查角色天氣/位置是否開啟並計算距離 ──
+    function getTogetherDistanceSubtitle(c, activeRecordId, inChatTab = false) {
+        const rec = (db.musicProfile.togetherHistory || []).find(r => r.id === activeRecordId);
+        const mins = Math.max(1, Math.round((Number(rec?.durationSec) || 60) / 60));
+        const tail = inChatTab ? '正在一起聽' : `一起聽了${mins}分鐘`;
+
+        if (!c) return `等待獲取對方位置,${tail}`;
+        const weatherOn = !!(
+            c.weatherEnabled ||
+            c.enableWeather ||
+            c.showWeather ||
+            (c.weather && (c.weather.enabled !== false && (c.weather.city || c.weather.location || c.weather.temp !== undefined))) ||
+            c.city ||
+            c.location
+        );
+        if (!weatherOn) {
+            return `等待獲取對方位置,${tail}`;
+        }
+
+        // 若底包已有明確距離字段則直接使用，否則根據雙方城市或角色 ID 穩定計算公里數
+        const explicitKm = Number(c.distanceKm ?? c.weather?.distanceKm ?? c.distance);
+        if (Number.isFinite(explicitKm) && explicitKm > 0) {
+            return `相距${explicitKm.toFixed(2)}公里,${tail}`;
+        }
+        const seedStr = `${c.id || ''}_${c.city || c.weather?.city || c.location || 'loc'}`;
+        let hash = 0;
+        for (let i = 0; i < seedStr.length; i++) hash = (hash * 131 + seedStr.charCodeAt(i)) % 240000;
+        const km = (120 + (hash / 100)).toFixed(2);
+        return `相距${km}公里,${tail}`;
+    }
+
+    // ── 一起聽歷史與聊天管理 ──
     function startTogetherSession(charId) {
         const c = (db.characters || []).find(x => x.id === charId);
         if (!c) return;
@@ -1041,20 +1126,24 @@
             durationSec: 60,
             songKeys: cur ? [cur.key] : []
         });
+        db.musicProfile.togetherChats ||= {};
+        db.musicProfile.togetherChats[c.id] ||= [];
+
         ui.together = {
             charId: c.id,
             status: 'waiting',
-            activeRecordId: recId
+            activeRecordId: recId,
+            subTab: 'music',
+            busy: false
         };
         void saveLibrary();
 
-        // 模拟好友接受加入（2.2秒后从等待状态进入共听状态）
         setTimeout(() => {
             if (ui.together && ui.together.activeRecordId === recId) {
                 ui.together.status = 'active';
                 if (screenEl && screenEl.classList.contains('active')) renderApp();
             }
-        }, 2200);
+        }, 2000);
 
         if (togetherDurationTimer) clearInterval(togetherDurationTimer);
         togetherDurationTimer = setInterval(() => {
@@ -1086,6 +1175,50 @@
         }
     }
 
+    async function sendTogetherChat(question) {
+        const session = ui.together;
+        const c = (db.characters || []).find(x => x.id === session?.charId);
+        const q = String(question || '').trim();
+        if (!c || !q || session.busy) return;
+
+        db.musicProfile.togetherChats ||= {};
+        db.musicProfile.togetherChats[c.id] ||= [];
+        const chatList = db.musicProfile.togetherChats[c.id];
+        chatList.push({ id: uid(), role: 'user', content: q, time: Date.now() });
+        session.busy = true;
+        await saveLibrary();
+        renderApp();
+
+        try {
+            const cur = MusicPlayer.current();
+            const sysPrompt = `你是${c.realName || c.name}，正在與用戶一起聽音樂。角色設定：${OVOMusicCore.text(c.persona, 4000)}\n當前歌曲：${cur ? `《${cur.name}》- ${cur.artist}` : '暫無'}。${MusicPlayer.state.lyricText ? '歌詞片段：' + OVOMusicCore.text(MusicPlayer.state.lyricText, 1200) : ''}\n請貼合人設自然對話，口語簡短（1-2句即可）。`;
+            if (typeof window.getApiConfigForFeature === 'function' && typeof window.fetchAiResponse === 'function') {
+                const cfg = window.getApiConfigForFeature('chat', db.apiSettings, { character: c });
+                const body = {
+                    model: cfg.model,
+                    messages: [
+                        { role: 'system', content: sysPrompt },
+                        ...chatList.slice(-12).map(m => ({ role: m.role, content: m.content }))
+                    ],
+                    temperature: 0.75
+                };
+                const reply = await window.fetchAiResponse(cfg, body, window.getApiConfigHeaders(cfg), window.getApiConfigEndpoint(cfg), false);
+                const clean = String(reply || '').replace(/<think(?:ing)?>[\s\S]*?<\/think(?:ing)?>/gi, '').trim();
+                if (clean) {
+                    chatList.push({ id: uid(), role: 'assistant', content: clean, time: Date.now() });
+                }
+            } else {
+                chatList.push({ id: uid(), role: 'assistant', content: `這首《${cur?.name || '歌'}》我也挺喜歡的，和你一起聽感覺很安靜。`, time: Date.now() });
+            }
+        } catch (err) {
+            showToastMsg(err.message || '回覆失敗');
+        } finally {
+            session.busy = false;
+            await saveLibrary();
+            renderApp();
+        }
+    }
+
     function formatHistoryDateGroup(ts) {
         const d = new Date(ts);
         const now = new Date();
@@ -1104,12 +1237,11 @@
 
     function formatListenDurationLabel(sec) {
         const mins = Math.max(1, Math.round((Number(sec) || 0) / 60));
-        if (mins < 60) return `${mins}分钟`;
+        if (mins < 60) return `${mins}分鐘`;
         const hrs = Math.floor(mins / 60);
-        return `${hrs}小时`;
+        return `${hrs}小時`;
     }
 
-    // ── 加载/刷新推荐歌单与榜单 ──
     async function loadDiscoveryFeeds(force = false) {
         if (discoveryLoaded && !force) return;
         discoveryLoaded = true;
@@ -1168,14 +1300,14 @@
             ui.searchResults = rememberTracks(res.tracks || []);
         } catch (err) {
             if (!ui.searchQuery.trim()) return;
-            ui.searchError = err.message || '搜索失败，请切换曲库或重试';
+            ui.searchError = err.message || '搜索失敗，請切換曲庫或重試';
         } finally {
             ui.searchLoading = false;
             renderApp();
         }
     }
 
-    // ── Render: 1. 推荐界面（支持下拉刷新） ──
+    // ── Render: 1. 推薦界面 ──
     function renderRecommendPage() {
         const curKey = MusicPlayer.current()?.key;
         const recHtml = REC_CARDS.map((c, idx) => `
@@ -1191,7 +1323,7 @@
         const chartsHtml = CHARTS.map((ch, idx) => {
             const top3 = ch.tracks.slice(0, 3).map((t, i) => `
                 <div class="music-chart-track"><em>${i + 1}</em>${e(t.name)} - ${e(t.artist)}</div>
-            `).join('') || '<div class="music-chart-track">正在同步榜单曲目…</div>';
+            `).join('') || '<div class="music-chart-track">正在同步榜單曲目…</div>';
             return `
                 <button type="button" class="music-chart-card" data-open-chart="${idx}">
                     ${coverImgTag(ch.cover || DEFAULT_COVER, 'music-chart-cover')}
@@ -1208,7 +1340,7 @@
         const recentSec = recentTracks.length ? `
             <section class="music-section">
                 <div class="music-section-head">
-                    <h3>最近收听 (${recentTracks.length})</h3>
+                    <h3>最近收聽 (${recentTracks.length})</h3>
                     <button type="button" class="music-clear-link" data-act="clear-recent">清空</button>
                 </div>
                 <div class="music-list music-list-compact">
@@ -1227,23 +1359,23 @@
             </header>
             <div id="ovo-ptr-bar" class="music-ptr-bar ${ui.ptrRefreshing ? 'visible refreshing' : ''}" style="${ui.ptrRefreshing ? 'height:40px;' : ''}">
                 <span class="music-ptr-spinner">${SVG.refresh}</span>
-                <span id="ovo-ptr-text">${ui.ptrRefreshing ? '正在刷新推荐歌单…' : '下拉刷新歌单'}</span>
+                <span id="ovo-ptr-text">${ui.ptrRefreshing ? '正在刷新推薦歌單…' : '下拉刷新歌單'}</span>
             </div>
             <div class="music-discovery" id="ovo-rec-scroll">
                 <div class="music-greet">
                     <div class="music-greet-hello">${getGreeting()}</div>
-                    <div class="music-greet-sub">下拉刷新推荐歌单，或点击下方搜索框搜歌</div>
+                    <div class="music-greet-sub">下拉刷新推薦歌單，或點擊下方搜索框搜歌</div>
                     <button type="button" class="music-search-pill" data-act="goto-search">
                         ${SVG.search}
-                        <span>${e(ui.searchQuery || '搜索歌曲、歌手或专辑')}</span>
+                        <span>${e(ui.searchQuery || '搜索歌曲、歌手或專輯')}</span>
                     </button>
                 </div>
                 <section class="music-section">
-                    <div class="music-section-head"><h3>为你推荐的歌单</h3><span>下拉换一批</span></div>
+                    <div class="music-section-head"><h3>為你推薦的歌單</h3><span>下拉換一批</span></div>
                     <div class="music-rail">${recHtml}</div>
                 </section>
                 <section class="music-section">
-                    <div class="music-section-head"><h3>排行榜</h3><span>实时更新</span></div>
+                    <div class="music-section-head"><h3>排行榜</h3><span>實時更新</span></div>
                     <div class="music-chart-grid">${chartsHtml}</div>
                 </section>
                 ${recentSec}
@@ -1251,7 +1383,7 @@
         `;
     }
 
-    // ── Render: 搜歌界面（搜索框清空即回到初始搜索页） ──
+    // ── Render: 搜歌界面 ──
     function renderSearchSubView() {
         const curKey = MusicPlayer.current()?.key;
         const src = db.musicSettings.source || 'netease';
@@ -1259,7 +1391,7 @@
         const bodyHtml = !hasQuery
             ? `
                 <div style="padding:8px 4px;">
-                    <div style="font-size:13px;font-weight:700;margin-bottom:10px;">热门搜索</div>
+                    <div style="font-size:13px;font-weight:700;margin-bottom:10px;">熱門搜索</div>
                     <div class="music-hot-list">
                         ${HOT_WORDS.map((w, i) => `
                             <button type="button" class="music-hot-item" data-hot-kw="${e(w)}">
@@ -1271,26 +1403,26 @@
                 </div>
             `
             : ui.searchLoading
-                ? '<div style="text-align:center;padding:36px 0;color:var(--c-music-accent);font-size:13px;">正在全网搜索音源…</div>'
+                ? '<div style="text-align:center;padding:36px 0;color:var(--c-music-accent);font-size:13px;">正在全網搜索音源…</div>'
                 : ui.searchError
                     ? `<div style="padding:20px;text-align:center;color:var(--c-music-primary);font-size:13px;">${e(ui.searchError)}</div>`
                     : ui.searchResults.length
                         ? ui.searchResults.map(t => renderTrackRow(t, { curKey })).join('')
-                        : '<div style="text-align:center;padding:36px 0;color:var(--c-music-accent);font-size:13px;">未找到相关歌曲</div>';
+                        : '<div style="text-align:center;padding:36px 0;color:var(--c-music-accent);font-size:13px;">未找到相關歌曲</div>';
 
         return `
             <header class="music-header">
                 <div class="music-header-left">
                     <button type="button" class="music-header-action" data-act="close-subview">${SVG.back}</button>
                 </div>
-                <div class="music-header-title">搜索音乐</div>
+                <div class="music-header-title">搜索音樂</div>
                 <div class="music-header-right"></div>
             </header>
             <div class="music-search-tab">
                 <form id="ovo-search-form" class="music-search-bar-row">
                     <div class="music-search-bar">
                         ${SVG.search}
-                        <input id="ovo-search-input" class="music-search-input" type="text" value="${e(ui.searchQuery)}" placeholder="输入歌名、歌手…" autocomplete="off">
+                        <input id="ovo-search-input" class="music-search-input" type="text" value="${e(ui.searchQuery)}" placeholder="輸入歌名、歌手…" autocomplete="off">
                         ${hasQuery ? `<button type="button" class="music-search-clear-btn" data-act="clear-search-input" aria-label="清空">${SVG.close}</button>` : ''}
                     </div>
                     <select id="ovo-source-select" class="music-source-select">
@@ -1320,7 +1452,7 @@
             `;
         }).join('') : `
             <div class="music-empty-album-box" data-act="new-album-modal">
-                暂无专辑，点击右上角 ＋ 创建或添加你的专辑
+                暫無專輯，點擊右上角 ＋ 創建或添加你的專輯
             </div>
         `;
 
@@ -1334,7 +1466,7 @@
             `;
         }).join('') : `
             <div style="grid-column:1/-1;text-align:center;padding:20px 0;color:var(--c-music-accent);font-size:12px;">
-                暂无歌单，点右侧 ＋ 新建或导入歌单
+                暫無歌單，點右側 ＋ 新建或導入歌單
             </div>
         `;
 
@@ -1347,38 +1479,38 @@
                 </div>
                 <div class="music-header-title"></div>
                 <div class="music-header-right">
-                    <button type="button" class="music-mine-glass-btn" data-act="open-settings" aria-label="设置">${SVG.gear}</button>
+                    <button type="button" class="music-mine-glass-btn" data-act="open-settings" aria-label="設置">${SVG.gear}</button>
                 </div>
             </header>
             <div class="music-discovery">
                 <div class="music-mine-hero-body">
-                    <div class="music-mine-single-ava" data-act="edit-profile" title="点击编辑资料">
+                    <div class="music-mine-single-ava" data-act="edit-profile" title="點擊編輯資料">
                         ${coverImgTag(p.userAvatar || DEFAULT_COVER)}
                     </div>
                     <div class="music-mine-name">${e(p.userNickname || '添柴兔兔')}</div>
                     <div class="music-mine-sig">${e(p.signature || '生きた証は眠る')}</div>
                     <div class="music-mine-stats-grid">
-                        <div><div class="music-mine-stat-val">${Number(p.playCount || 0).toLocaleString()}</div><div class="music-mine-stat-lbl">听歌</div></div>
-                        <div><div class="music-mine-stat-val">Lv.${e(p.level || 9)}</div><div class="music-mine-stat-lbl">等级</div></div>
-                        <div><div class="music-mine-stat-val">${Number(p.following || 0).toLocaleString()}</div><div class="music-mine-stat-lbl">关注</div></div>
-                        <div><div class="music-mine-stat-val">${Number(p.followers || 0).toLocaleString()}</div><div class="music-mine-stat-lbl">粉丝</div></div>
+                        <div><div class="music-mine-stat-val">${Number(p.playCount || 0).toLocaleString()}</div><div class="music-mine-stat-lbl">聽歌</div></div>
+                        <div><div class="music-mine-stat-val">Lv.${e(p.level || 9)}</div><div class="music-mine-stat-lbl">等級</div></div>
+                        <div><div class="music-mine-stat-val">${Number(p.following || 0).toLocaleString()}</div><div class="music-mine-stat-lbl">關注</div></div>
+                        <div><div class="music-mine-stat-val">${Number(p.followers || 0).toLocaleString()}</div><div class="music-mine-stat-lbl">粉絲</div></div>
                     </div>
                 </div>
 
                 <section class="music-section">
                     <div class="music-mine-sec-head">
-                        <div class="music-mine-sec-title">我们的专辑</div>
-                        <button type="button" class="music-mine-plus-btn" data-act="new-album-modal" aria-label="添加专辑">${SVG.plus}</button>
+                        <div class="music-mine-sec-title">我們的專輯</div>
+                        <button type="button" class="music-mine-plus-btn" data-act="new-album-modal" aria-label="添加專輯">${SVG.plus}</button>
                     </div>
                     <div class="music-mine-albums">${albumsHtml}</div>
                 </section>
 
                 <section class="music-section">
                     <div class="music-mine-sec-head">
-                        <div class="music-mine-sec-title">${SVG.cloud}<span>${e(p.userNickname || '添柴兔兔')} 的歌单</span></div>
+                        <div class="music-mine-sec-title">${SVG.cloud}<span>${e(p.userNickname || '添柴兔兔')} 的歌單</span></div>
                         <div style="display:flex;align-items:center;gap:8px;">
-                            <span style="font-size:12px;color:var(--c-music-accent);">${userPlaylists.length}个</span>
-                            <button type="button" class="music-mine-plus-btn" data-act="mine-add-menu" aria-label="添加歌单">${SVG.plus}</button>
+                            <span style="font-size:12px;color:var(--c-music-accent);">${userPlaylists.length}個</span>
+                            <button type="button" class="music-mine-plus-btn" data-act="mine-add-menu" aria-label="添加歌單">${SVG.plus}</button>
                         </div>
                     </div>
                     <div class="music-playlist-grid">${gridHtml}</div>
@@ -1387,7 +1519,7 @@
         `;
     }
 
-    // ── Render: 3. 歌单详情页（日夜间自动适配） ──
+    // ── Render: 3. 歌單詳情頁 ──
     function renderDetailSubView() {
         const info = ui.detailData;
         if (!info) return '';
@@ -1415,10 +1547,10 @@
                         <div class="sp-detail-sname">${e(t.name)}</div>
                         <div class="sp-detail-sart">${e(t.artist)}</div>
                     </div>
-                    <button type="button" class="sp-detail-heart" data-toggle-heart="${e(t.key)}" aria-label="喜欢">${liked ? SVG.heartFill : SVG.heart}</button>
+                    <button type="button" class="sp-detail-heart" data-toggle-heart="${e(t.key)}" aria-label="喜歡">${liked ? SVG.heartFill : SVG.heart}</button>
                 </div>
             `;
-        }).join('') : '<div style="text-align:center;padding:44px 0;color:var(--c-music-accent);font-size:13px;">歌单暂无歌曲，去搜索页添加喜欢的歌吧</div>';
+        }).join('') : '<div style="text-align:center;padding:44px 0;color:var(--c-music-accent);font-size:13px;">歌單暫無歌曲，去搜索頁添加喜歡的歌吧</div>';
 
         return `
             <div class="sp-detail-shell">
@@ -1426,18 +1558,18 @@
                     <div class="sp-detail-hero" style="background-image:url('${e(heroCover)}');">
                         <div class="sp-detail-topbar">
                             <button type="button" class="sp-detail-iconbtn" data-act="close-subview" aria-label="返回">${SVG.back}</button>
-                            <button type="button" class="sp-detail-iconbtn" data-act="edit-detail-meta" aria-label="自定义歌单">${SVG.edit}</button>
+                            <button type="button" class="sp-detail-iconbtn" data-act="edit-detail-meta" aria-label="自定義歌單">${SVG.edit}</button>
                         </div>
                         <div>
-                            <div class="sp-detail-kicker">PLAYLIST · 网易云</div>
+                            <div class="sp-detail-kicker">PLAYLIST · 網易雲</div>
                             <div class="sp-detail-title" data-act="edit-detail-meta">${e(heroTitle)}</div>
                             <div class="sp-detail-count">${tracks.length} 首歌曲</div>
                             <div class="sp-detail-actions">
                                 <button type="button" class="sp-playall-btn" data-act="play-detail-all">
                                     ${SVG.play}<span>播放全部</span>
                                 </button>
-                                <button type="button" class="sp-circle-btn" data-act="shuffle-detail-all" aria-label="随机播放">${SVG.shuffle}</button>
-                                <button type="button" class="sp-circle-btn" data-on="${isSaved ? '1' : ''}" data-act="collect-detail" aria-label="收藏歌单">${isSaved ? SVG.heartFill : SVG.heart}</button>
+                                <button type="button" class="sp-circle-btn" data-act="shuffle-detail-all" aria-label="隨機播放">${SVG.shuffle}</button>
+                                <button type="button" class="sp-circle-btn" data-on="${isSaved ? '1' : ''}" data-act="collect-detail" aria-label="收藏歌單">${isSaved ? SVG.heartFill : SVG.heart}</button>
                             </div>
                         </div>
                     </div>
@@ -1462,13 +1594,12 @@
                 </div>
                 ${t.duration ? `<span class="music-song-duration">${fmtDuration(t.duration)}</span>` : ''}
                 ${opts.isRecent
-                    ? `<button type="button" class="music-song-action-btn" data-del-recent="${e(t.key)}" aria-label="删除">${SVG.close}</button>`
+                    ? `<button type="button" class="music-song-action-btn" data-del-recent="${e(t.key)}" aria-label="刪除">${SVG.close}</button>`
                     : `<button type="button" class="music-song-action-btn" data-song-menu="${e(t.key)}" aria-label="更多">${SVG.more}</button>`}
             </div>
         `;
     }
 
-    // ── Render: 底部一体化玻璃坞 ──
     function renderBottomDock() {
         if (ui.subView === 'detail' || ui.subView === 'togetherRecords') return '';
         const cur = MusicPlayer.current();
@@ -1494,9 +1625,9 @@
         return `
             <div class="music-bottom-dock">
                 ${nowBarHtml}
-                <nav class="music-tabbar" aria-label="主导航">
+                <nav class="music-tabbar" aria-label="主導航">
                     <button type="button" class="music-tabbar-item" data-tab="recommend" ${ui.tab === 'recommend' ? 'data-active="1"' : ''}>
-                        ${SVG.home}<span>推荐</span>
+                        ${SVG.home}<span>推薦</span>
                     </button>
                     <button type="button" class="music-tabbar-item" data-tab="mine" ${ui.tab === 'mine' ? 'data-active="1"' : ''}>
                         ${SVG.user}<span>我的</span>
@@ -1506,7 +1637,7 @@
         `;
     }
 
-    // ── Render: 4. 全屏黑胶听歌页面（无指针、纯 SVG、支持一起听与交互歌词） ──
+    // ── Render: 4. 全屏黑膠 & 一起聽（雙頁面 + 浮動氣泡 + 封面取色/自定義背景） ──
     function renderFullPlayer() {
         const cur = MusicPlayer.current();
         if (!ui.playerOpen || !cur) return '';
@@ -1517,18 +1648,30 @@
         const dur = (Number.isFinite(MusicPlayer.audio?.duration) && MusicPlayer.audio.duration > 0) ? MusicPlayer.audio.duration : (cur.duration || 1);
         const pct = Math.max(0, Math.min(100, (pos / dur) * 100));
 
-        const lyrics = MusicPlayer.state.lyric;
-        let activeLrcIdx = -1;
-        for (let i = 0; i < lyrics.length; i++) {
-            if (lyrics[i].time <= pos + MusicPlayer.state.lyricOffset) activeLrcIdx = i;
-            else break;
+        // 動態提取封面主色（僅當選擇跟隨封面且歌曲切換時更新）
+        const p = db.musicProfile;
+        const covSrc = cur.cover || DEFAULT_COVER;
+        if (covSrc !== lastComputedCover) {
+            lastComputedCover = covSrc;
+            void extractCoverBgColor(covSrc).then(color => {
+                ui.playerBgColor = color;
+                const playerEl = screenEl?.querySelector('.mp-lumen');
+                if (playerEl && p.playerBgMode !== 'custom') {
+                    playerEl.style.backgroundColor = color;
+                }
+            });
         }
+        const useCustomBg = p.playerBgMode === 'custom' && !!p.playerCustomBg;
+        const playerStyle = useCustomBg
+            ? `background-image:url('${e(p.playerCustomBg)}');`
+            : `background-color:${ui.playerBgColor};`;
 
-        // 一起听双人头像区
-        let togetherHtml = '';
+        const partner = ui.together ? (db.characters || []).find(x => x.id === ui.together.charId) : null;
+        const isChatTab = !!(ui.together && ui.together.subTab === 'chat');
+
+        // 一起聽雙頭像區
+        let togetherHeaderHtml = '';
         if (ui.together) {
-            const p = db.musicProfile;
-            const partner = (db.characters || []).find(x => x.id === ui.together.charId);
             const isWaiting = ui.together.status === 'waiting';
             const rightAvatarHtml = isWaiting
                 ? `
@@ -1538,29 +1681,132 @@
                     </div>
                 `
                 : `
-                    <div class="mp-together-ava" data-act="open-together-chat" title="点击互动聊天">
+                    <div class="mp-together-ava">
                         ${coverImgTag(partner?.avatar || DEFAULT_COVER)}
                     </div>
                 `;
-            togetherHtml = `
+            const statusText = isWaiting
+                ? '等待好友加入中...'
+                : getTogetherDistanceSubtitle(partner, ui.together.activeRecordId, isChatTab);
+
+            togetherHeaderHtml = `
                 <div class="mp-together-stage">
                     <div class="mp-together-avatars">
                         <div class="mp-together-ava">${coverImgTag(p.userAvatar || DEFAULT_COVER)}</div>
                         ${rightAvatarHtml}
                     </div>
-                    <div class="mp-together-status">${isWaiting ? '等待好友加入中...' : `正在与 ${e(partner?.remarkName || partner?.realName || '好友')} 一起听`}</div>
+                    <div class="mp-together-status">${e(statusText)}</div>
                 </div>
             `;
         }
 
-        // 中央区域：大黑胶（无指针）或可滑动时间定位歌词
+        // 右上角菜單（一起聽顯示兩個豎點，包含背景設置）
+        const topRightHtml = ui.together
+            ? `<button type="button" class="mp-top-btn" data-act="toggle-player-menu" aria-label="更多">${SVG.twoDotsV}</button>`
+            : `<button type="button" class="mp-top-btn" data-act="open-share-sheet" aria-label="分享">${SVG.share}</button>`;
+
+        const popoverHtml = (ui.together && ui.playerMenuOpen) ? `
+            <div class="mp-popover-backdrop" data-act="close-player-menu"></div>
+            <div class="mp-popover-menu">
+                <button type="button" class="mp-popover-item" data-act="open-together-records">${SVG.history}<span>查看記錄</span></button>
+                <button type="button" class="mp-popover-item" data-act="end-together">${SVG.exitDoor}<span>退出一起聽</span></button>
+                <button type="button" class="mp-popover-item" data-act="invite-another-together">${SVG.inviteUser}<span>邀請別人一起聽</span></button>
+                <button type="button" class="mp-popover-item" data-act="open-share-sheet">${SVG.share}<span>分享歌曲</span></button>
+                <button type="button" class="mp-popover-item" data-act="open-player-bg-sheet">${SVG.imageIcon}<span>聽歌背景設置</span></button>
+            </div>
+        ` : '';
+
+        // 一起聽底部膠囊切換欄 [ ♫ | 💬 ]
+        const togBottomSwitcherHtml = ui.together ? `
+            <div class="mp-tog-bottom-bar">
+                <div class="mp-tog-pill-switch">
+                    <button type="button" class="mp-tog-pill-btn" data-tog-subtab="music" data-active="${!isChatTab ? '1' : '0'}" aria-label="聽歌界面">${SVG.musicNote}</button>
+                    <button type="button" class="mp-tog-pill-btn" data-tog-subtab="chat" data-active="${isChatTab ? '1' : '0'}" aria-label="互動聊天">${SVG.chatBubble}</button>
+                </div>
+            </div>
+        ` : '';
+
+        // ── 分支 A：一起聽聊天頁面（保留完整聊天記錄，對應截圖 16、18） ──
+        if (isChatTab && partner) {
+            const chatList = (db.musicProfile.togetherChats && db.musicProfile.togetherChats[partner.id]) || [];
+            const msgsHtml = chatList.length ? chatList.map(m => {
+                const mine = m.role === 'user';
+                return `
+                    <div class="mp-chat-msg-row ${mine ? 'mine' : ''}">
+                        <div class="mp-chat-msg-ava">${coverImgTag(mine ? (p.userAvatar || DEFAULT_COVER) : (partner.avatar || DEFAULT_COVER))}</div>
+                        <div class="mp-chat-msg-bubble">${e(m.content)}</div>
+                    </div>
+                `;
+            }).join('') : '<div style="text-align:center;padding:36px 0;color:rgba(255,255,255,0.45);font-size:12.5px;">發句話聊聊正在一起聽的這首歌吧</div>';
+
+            return `
+                <div class="music-player mp-lumen" style="${playerStyle}">
+                    ${useCustomBg ? '<div class="mp-custom-bg-veil"></div>' : ''}
+                    <div class="mp-top">
+                        <button type="button" class="mp-top-btn" data-act="close-player" aria-label="收起">${SVG.down}</button>
+                        <div class="mp-top-center"></div>
+                        ${topRightHtml}
+                    </div>
+                    ${popoverHtml}
+                    ${togetherHeaderHtml}
+                    <div class="mp-tog-chat-wrap">
+                        <div class="mp-tog-mini-header">
+                            <div class="mp-meta-left">
+                                <div class="mp-song-name" style="font-size:17px;">${e(cur.name)}</div>
+                                <div class="mp-song-sub">${e(cur.artist)}</div>
+                            </div>
+                            <div class="mp-meta-actions">
+                                <button type="button" class="mp-meta-btn" data-act="toggle-like-cur" aria-label="喜歡">${isLiked ? SVG.heartFill : SVG.heart}</button>
+                                <button type="button" class="mp-meta-btn" data-act="open-queue" aria-label="播放列表">${SVG.queue}</button>
+                            </div>
+                        </div>
+                        <div class="mp-tog-chat-scroll" id="ovo-tog-chat-scroll">${msgsHtml}</div>
+                        <form id="ovo-tog-chat-form" class="mp-tog-input-row">
+                            <div class="mp-tog-input-pill">
+                                <input id="ovo-tog-chat-inp" type="text" placeholder="說點什麼..." autocomplete="off" ${ui.together.busy ? 'disabled' : ''}>
+                            </div>
+                            <button type="submit" class="mp-tog-send-btn" ${ui.together.busy ? 'disabled' : ''}>${ui.together.busy ? '…' : '發送'}</button>
+                        </form>
+                    </div>
+                    ${togBottomSwitcherHtml}
+                </div>
+            `;
+        }
+
+        // ── 分支 B：黑膠聽歌頁面（一起聽時頭像下方顯示氣泡：我最多2條、對方最多1條） ──
+        let bubblesOverlayHtml = '';
+        if (ui.together && ui.together.status === 'active' && partner) {
+            const chatList = (db.musicProfile.togetherChats && db.musicProfile.togetherChats[partner.id]) || [];
+            const myLatest2 = chatList.filter(m => m.role === 'user').slice(-2);
+            const partnerLatest1 = chatList.filter(m => m.role === 'assistant').slice(-1);
+            if (myLatest2.length || partnerLatest1.length) {
+                bubblesOverlayHtml = `
+                    <div class="mp-tog-bubbles-row">
+                        <div class="mp-tog-bubble-col left">
+                            ${myLatest2.map(m => `<div class="mp-tog-speech-bubble">${e(m.content)}</div>`).join('')}
+                        </div>
+                        <div class="mp-tog-bubble-col right">
+                            ${partnerLatest1.map(m => `<div class="mp-tog-speech-bubble">${e(m.content)}</div>`).join('')}
+                        </div>
+                    </div>
+                `;
+            }
+        }
+
+        const lyrics = MusicPlayer.state.lyric;
+        let activeLrcIdx = -1;
+        for (let i = 0; i < lyrics.length; i++) {
+            if (lyrics[i].time <= pos + MusicPlayer.state.lyricOffset) activeLrcIdx = i;
+            else break;
+        }
+
         let centerStageHtml = '';
         if (ui.playerMode === 'lyrics') {
             const targetLine = (ui.lyricTargetIdx >= 0 && lyrics[ui.lyricTargetIdx]) ? lyrics[ui.lyricTargetIdx] : null;
             const guideHtml = (ui.lyricScrolling && targetLine) ? `
                 <div class="mp-lyric-seek-guide">
                     <span class="mp-lyric-seek-time">${fmtDuration(targetLine.time)}</span>
-                    <button type="button" class="mp-lyric-seek-play" data-seek-lrc="${targetLine.time}" aria-label="从此处播放">${SVG.play}</button>
+                    <button type="button" class="mp-lyric-seek-play" data-seek-lrc="${targetLine.time}" aria-label="從此處播放">${SVG.play}</button>
                 </div>
             ` : '';
             centerStageHtml = `
@@ -1569,7 +1815,7 @@
                     <div class="mp-lyrics" id="ovo-lumen-lyrics">
                         ${lyrics.length
                             ? lyrics.map((l, i) => `<div class="mp-lyric-line" ${i === activeLrcIdx ? 'data-active="1"' : ''} data-lrc-idx="${i}" data-seek-lrc="${l.time}">${e(l.text)}</div>`).join('')
-                            : `<div style="text-align:center;padding-top:90px;color:rgba(255,255,255,0.45);font-size:14px;" data-act="toggle-vinyl-lyrics">${e(MusicPlayer.state.lyricText || '纯音乐 / 暂未获取到歌词')}</div>`}
+                            : `<div style="text-align:center;padding-top:90px;color:rgba(255,255,255,0.45);font-size:14px;" data-act="toggle-vinyl-lyrics">${e(MusicPlayer.state.lyricText || '純音樂 / 暫未獲取到歌詞')}</div>`}
                     </div>
                 </div>
             `;
@@ -1587,23 +1833,9 @@
             `;
         }
 
-        // 右上角菜单（一起听模式显示两个竖点菜单；普通模式显示分享图标）
-        const topRightHtml = ui.together
-            ? `<button type="button" class="mp-top-btn" data-act="toggle-player-menu" aria-label="更多">${SVG.twoDotsV}</button>`
-            : `<button type="button" class="mp-top-btn" data-act="open-share-sheet" aria-label="分享">${SVG.share}</button>`;
-
-        const popoverHtml = (ui.together && ui.playerMenuOpen) ? `
-            <div class="mp-popover-backdrop" data-act="close-player-menu"></div>
-            <div class="mp-popover-menu">
-                <button type="button" class="mp-popover-item" data-act="open-together-records">${SVG.history}<span>查看记录</span></button>
-                <button type="button" class="mp-popover-item" data-act="end-together">${SVG.exitDoor}<span>退出一起听</span></button>
-                <button type="button" class="mp-popover-item" data-act="invite-another-together">${SVG.inviteUser}<span>邀请别人一起听</span></button>
-                <button type="button" class="mp-popover-item" data-act="open-share-sheet">${SVG.share}<span>分享歌曲</span></button>
-            </div>
-        ` : '';
-
         return `
-            <div class="music-player mp-lumen">
+            <div class="music-player mp-lumen" style="${playerStyle}">
+                ${useCustomBg ? '<div class="mp-custom-bg-veil"></div>' : ''}
                 <div class="mp-top">
                     <button type="button" class="mp-top-btn" data-act="close-player" aria-label="收起">${SVG.down}</button>
                     <div class="mp-top-center">
@@ -1612,7 +1844,8 @@
                     ${topRightHtml}
                 </div>
                 ${popoverHtml}
-                ${togetherHtml}
+                ${togetherHeaderHtml}
+                ${bubblesOverlayHtml}
                 <div class="mp-body">${centerStageHtml}</div>
                 <div class="mp-meta-row">
                     <div class="mp-meta-left">
@@ -1621,7 +1854,7 @@
                     </div>
                     <div class="mp-meta-actions">
                         <button type="button" class="mp-meta-btn" data-act="open-share-sheet" aria-label="分享">${SVG.share}</button>
-                        <button type="button" class="mp-meta-btn" data-act="toggle-like-cur" aria-label="喜欢">${isLiked ? SVG.heartFill : SVG.heart}</button>
+                        <button type="button" class="mp-meta-btn" data-act="toggle-like-cur" aria-label="喜歡">${isLiked ? SVG.heartFill : SVG.heart}</button>
                     </div>
                 </div>
                 <div class="mp-progress-area">
@@ -1636,25 +1869,25 @@
                         <span id="ovo-p-dur">${fmtDuration(dur)}</span>
                     </div>
                 </div>
-                <div class="mp-controls">
-                    <button type="button" class="mp-ctrl-side" data-act="toggle-play-mode" aria-label="切换播放模式">
+                <div class="mp-controls ${!ui.together ? 'no-tog-bar' : ''}">
+                    <button type="button" class="mp-ctrl-side" data-act="toggle-play-mode" aria-label="切換播放模式">
                         ${isRepeatOne ? SVG.repeatOne : SVG.repeatOrder}
                     </button>
                     <button type="button" class="mp-ctrl-side" data-act="prev-song" aria-label="上一首">${SVG.prev}</button>
-                    <button type="button" class="mp-ctrl-play" data-act="toggle-play" aria-label="播放或暂停">${isPlaying ? SVG.pauseBig : SVG.playBig}</button>
+                    <button type="button" class="mp-ctrl-play" data-act="toggle-play" aria-label="播放或暫停">${isPlaying ? SVG.pauseBig : SVG.playBig}</button>
                     <button type="button" class="mp-ctrl-side" data-act="next-song" aria-label="下一首">${SVG.next}</button>
                     <button type="button" class="mp-ctrl-side" data-act="open-queue" aria-label="播放列表">${SVG.queue}</button>
                 </div>
+                ${togBottomSwitcherHtml}
             </div>
         `;
     }
 
-    // ── Render: 5. 一起听记录页面（真实 char 共听数据，无绿点，整理可删除） ──
+    // ── Render: 5. 一起聽記錄頁面（真實 char 數據，無綠點，整理可刪除） ──
     function renderTogetherRecordsSubView() {
         const p = db.musicProfile;
         const records = Array.isArray(p.togetherHistory) ? p.togetherHistory : [];
 
-        // 按 charId 聚合统计“和Ta最常一起听”
         const byChar = new Map();
         records.forEach(r => {
             const cid = r.charId || r.charName;
@@ -1673,7 +1906,7 @@
 
         const topCardHtml = topPartner ? `
             <div>
-                <div style="font-size:15px;font-weight:700;margin-bottom:10px;">和Ta最常一起听</div>
+                <div style="font-size:15px;font-weight:700;margin-bottom:10px;">和Ta最常一起聽</div>
                 <div class="mtog-top-card">
                     <div class="mtog-pair-wrap">
                         <div class="mtog-pair-ava">${coverImgTag(p.userAvatar || DEFAULT_COVER)}</div>
@@ -1687,7 +1920,7 @@
                                 <div class="mtog-metric-val">${formatListenDurationLabel(topPartner.totalSec)}</div>
                             </div>
                             <div>
-                                <div class="mtog-metric-lbl">一起听过</div>
+                                <div class="mtog-metric-lbl">一起聽過</div>
                                 <div class="mtog-metric-val">${topPartner.songSet.size}首歌曲</div>
                             </div>
                         </div>
@@ -1696,7 +1929,6 @@
             </div>
         ` : '';
 
-        // 按日期分组展示历史记录（无绿点）
         const groups = new Map();
         records.forEach(r => {
             const label = formatHistoryDateGroup(r.startedAt || Date.now());
@@ -1718,16 +1950,16 @@
                             <div class="mtog-hist-ava">${coverImgTag(cava || DEFAULT_COVER)}</div>
                             <div class="mtog-hist-info">
                                 <div class="mtog-hist-name">${e(cname)}</div>
-                                <div class="mtog-hist-sub">${formatTimeHM(r.startedAt)} | 听了${durText}, ${songCount}首歌</div>
+                                <div class="mtog-hist-sub">${formatTimeHM(r.startedAt)} | 聽了${durText}, ${songCount}首歌</div>
                             </div>
                             ${ui.recordsManage
-                                ? `<button type="button" class="mtog-del-btn" data-del-tog-rec="${e(r.id)}" aria-label="删除记录">${SVG.trash}</button>`
-                                : `<button type="button" class="mtog-invite-pill" data-reinvite-char="${e(r.charId)}" data-reinvite-name="${e(cname)}">邀请</button>`}
+                                ? `<button type="button" class="mtog-del-btn" data-del-tog-rec="${e(r.id)}" aria-label="刪除記錄">${SVG.trash}</button>`
+                                : `<button type="button" class="mtog-invite-pill" data-reinvite-char="${e(r.charId)}">邀請</button>`}
                         </div>
                     `;
                 }).join('')}
             </div>
-        `).join('') : '<div style="text-align:center;padding:48px 0;color:var(--c-music-accent);font-size:13px;">还没有一起听记录，去播放页邀请角色一起听吧</div>';
+        `).join('') : '<div style="text-align:center;padding:48px 0;color:var(--c-music-accent);font-size:13px;">還沒有一起聽記錄，去播放頁邀請角色一起聽吧</div>';
 
         return `
             <div class="mtog-rec-page">
@@ -1735,14 +1967,14 @@
                     <div class="music-header-left">
                         <button type="button" class="music-header-action" data-act="close-subview" aria-label="返回">${SVG.back}</button>
                     </div>
-                    <div class="music-header-title">一起听记录</div>
+                    <div class="music-header-title">一起聽記錄</div>
                     <div class="music-header-right"></div>
                 </header>
                 <div class="mtog-rec-scroll">
                     ${topCardHtml}
                     <div>
                         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
-                            <span style="font-size:15px;font-weight:700;">一起听历史</span>
+                            <span style="font-size:15px;font-weight:700;">一起聽歷史</span>
                             ${records.length ? `<button type="button" class="music-clear-link" data-act="toggle-records-manage">${ui.recordsManage ? '完成' : '整理'}</button>` : ''}
                         </div>
                         ${historyListHtml}
@@ -1773,30 +2005,44 @@
         renderApp();
     }
 
-    // ── 分享与邀请一起听统一面板 ──
+    function openPlayerBgSheet() {
+        const p = db.musicProfile;
+        const mode = p.playerBgMode || 'cover';
+        openSheet('聽歌頁面背景', `
+            <div style="font-size:12px;color:var(--c-music-accent);">背景模式</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                <button type="button" class="music-opt-row" style="justify-content:center;font-weight:${mode === 'cover' ? '700' : '400'};" data-set-pbg-mode="cover">跟隨歌曲封面色</button>
+                <button type="button" class="music-opt-row" style="justify-content:center;font-weight:${mode === 'custom' ? '700' : '400'};" data-set-pbg-mode="custom">自定義背景圖片</button>
+            </div>
+            <div style="font-size:12px;color:var(--c-music-accent);margin-top:4px;">自定義背景圖鏈接 URL</div>
+            <input id="pbg-custom-url" class="music-field" value="${e(p.playerCustomBg || '')}" placeholder="https://...">
+            <button type="button" class="music-primary-btn" data-act="save-player-bg">保存背景設置</button>
+        `);
+    }
+
     function openShareAndTogetherSheet(t) {
-        if (!t) return showToastMsg('请先选择一首歌曲');
+        if (!t) return showToastMsg('請先選擇一首歌曲');
         const chars = Array.isArray(db.characters) ? db.characters : [];
         const inviteRows = chars.map(c => `
             <button type="button" class="music-opt-row" data-invite-char="${e(c.id)}">
                 ${coverImgTag(c.avatar || DEFAULT_COVER, '', 'width:36px;height:36px;border-radius:50%;object-fit:cover;flex-shrink:0;')}
-                <span style="flex:1;font-weight:600;">邀请 ${e(c.remarkName || c.realName || c.name)} 一起听</span>
+                <span style="flex:1;font-weight:600;">邀請 ${e(c.remarkName || c.realName || c.name)} 一起聽</span>
             </button>
         `).join('');
 
         const chatShareRows = chars.map(c => `
             <button type="button" class="music-opt-row" data-share-to-cid="${e(c.id)}" data-share-key="${e(t.key)}">
                 ${coverImgTag(c.avatar || DEFAULT_COVER, '', 'width:36px;height:36px;border-radius:50%;object-fit:cover;flex-shrink:0;')}
-                <span style="flex:1;font-weight:600;">分享歌曲给 ${e(c.remarkName || c.realName || c.name)}</span>
+                <span style="flex:1;font-weight:600;">分享歌曲給 ${e(c.remarkName || c.realName || c.name)}</span>
             </button>
         `).join('');
 
         openSheet(`分享《${t.name}》`, `
-            <div style="font-size:12px;color:var(--c-music-accent);">邀请一起听</div>
-            ${inviteRows || '<div style="font-size:12px;color:var(--c-music-accent);padding:4px 0;">通讯录暂无角色</div>'}
+            <div style="font-size:12px;color:var(--c-music-accent);">邀請一起聽</div>
+            ${inviteRows || '<div style="font-size:12px;color:var(--c-music-accent);padding:4px 0;">通訊錄暫無角色</div>'}
             <div style="font-size:12px;color:var(--c-music-accent);margin-top:6px;">分享歌曲</div>
             <button type="button" class="music-opt-row" style="font-weight:600;" data-share-to-mom="${e(t.key)}">
-                ${SVG.share}<span>分享到朋友圈动态</span>
+                ${SVG.share}<span>分享到朋友圈動態</span>
             </button>
             ${chatShareRows}
         `);
@@ -1809,43 +2055,43 @@
                 ${coverImgTag(c.avatar || DEFAULT_COVER, '', 'width:38px;height:38px;border-radius:50%;object-fit:cover;flex-shrink:0;')}
                 <div style="flex:1;min-width:0;">
                     <div style="font-weight:700;">${e(c.remarkName || c.realName || c.name)}</div>
-                    <div style="font-size:11px;color:var(--c-music-accent);">邀请一起听当前歌曲</div>
+                    <div style="font-size:11px;color:var(--c-music-accent);">邀請一起聽當前歌曲</div>
                 </div>
             </button>
-        `).join('') : '<div style="text-align:center;padding:24px 0;color:var(--c-music-accent);font-size:13px;">通讯录暂无角色</div>';
-        openSheet('邀请一起听', rows);
+        `).join('') : '<div style="text-align:center;padding:24px 0;color:var(--c-music-accent);font-size:13px;">通訊錄暫無角色</div>';
+        openSheet('邀請一起聽', rows);
     }
 
     function openEditProfileSheet() {
         const p = db.musicProfile;
-        openSheet('编辑主页资料', `
-            <div style="font-size:12px;color:var(--c-music-accent);">我的网名</div>
-            <input id="prof-unick" class="music-field" value="${e(p.userNickname)}" placeholder="输入网名">
-            <div style="font-size:12px;color:var(--c-music-accent);">个性签名</div>
+        openSheet('編輯主頁資料', `
+            <div style="font-size:12px;color:var(--c-music-accent);">我的網名</div>
+            <input id="prof-unick" class="music-field" value="${e(p.userNickname)}" placeholder="輸入網名">
+            <div style="font-size:12px;color:var(--c-music-accent);">個性簽名</div>
             <input id="prof-sig" class="music-field" value="${e(p.signature)}" placeholder="生きた証は眠る">
-            <div style="font-size:12px;color:var(--c-music-accent);">头像链接 URL</div>
+            <div style="font-size:12px;color:var(--c-music-accent);">頭像鏈接 URL</div>
             <input id="prof-uava" class="music-field" value="${e(p.userAvatar)}" placeholder="https://...">
-            <div style="font-size:12px;color:var(--c-music-accent);">主页背景模糊底图 URL</div>
+            <div style="font-size:12px;color:var(--c-music-accent);">主頁背景模糊底圖 URL</div>
             <input id="prof-bg" class="music-field" value="${e(p.bgImage)}" placeholder="https://...">
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
                 <div>
-                    <div style="font-size:11px;color:var(--c-music-accent);margin-bottom:4px;">听歌数</div>
+                    <div style="font-size:11px;color:var(--c-music-accent);margin-bottom:4px;">聽歌數</div>
                     <input id="prof-play" type="number" class="music-field" value="${e(p.playCount)}">
                 </div>
                 <div>
-                    <div style="font-size:11px;color:var(--c-music-accent);margin-bottom:4px;">等级 (Lv.)</div>
+                    <div style="font-size:11px;color:var(--c-music-accent);margin-bottom:4px;">等級 (Lv.)</div>
                     <input id="prof-lv" type="number" class="music-field" value="${e(p.level)}">
                 </div>
                 <div>
-                    <div style="font-size:11px;color:var(--c-music-accent);margin-bottom:4px;">关注数</div>
+                    <div style="font-size:11px;color:var(--c-music-accent);margin-bottom:4px;">關注數</div>
                     <input id="prof-fol" type="number" class="music-field" value="${e(p.following)}">
                 </div>
                 <div>
-                    <div style="font-size:11px;color:var(--c-music-accent);margin-bottom:4px;">粉丝数</div>
+                    <div style="font-size:11px;color:var(--c-music-accent);margin-bottom:4px;">粉絲數</div>
                     <input id="prof-fan" type="number" class="music-field" value="${e(p.followers)}">
                 </div>
             </div>
-            <button type="button" class="music-primary-btn" data-act="save-profile">保存资料</button>
+            <button type="button" class="music-primary-btn" data-act="save-profile">保存資料</button>
         `);
     }
 
@@ -1856,10 +2102,10 @@
         const curName = matched ? matched.name : info.name;
         const curCover = matched ? matched.cover : info.cover;
 
-        openSheet('自定义歌单信息', `
-            <div style="font-size:12px;color:var(--c-music-accent);">歌单名称</div>
-            <input id="dt-edit-name" class="music-field" value="${e(curName)}" placeholder="输入歌单名称">
-            <div style="font-size:12px;color:var(--c-music-accent);">歌单封面链接 https://...</div>
+        openSheet('自定義歌單信息', `
+            <div style="font-size:12px;color:var(--c-music-accent);">歌單名稱</div>
+            <input id="dt-edit-name" class="music-field" value="${e(curName)}" placeholder="輸入歌單名稱">
+            <div style="font-size:12px;color:var(--c-music-accent);">歌單封面鏈接 https://...</div>
             <input id="dt-edit-cover" class="music-field" value="${e(curCover)}" placeholder="https://...">
             <button type="button" class="music-primary-btn" data-act="save-detail-meta">保存修改</button>
         `);
@@ -1868,26 +2114,27 @@
     function openSettingsSheet() {
         const s = db.musicSettings;
         const mode = s.themeMode || 'auto';
-        openSheet('音乐设置', `
-            <div style="font-size:12px;color:var(--c-music-accent);">日夜间外观模式</div>
+        openSheet('音樂設置', `
+            <div style="font-size:12px;color:var(--c-music-accent);">日夜間外觀模式</div>
             <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;">
-                <button type="button" class="music-opt-row" style="justify-content:center;font-weight:${mode === 'auto' ? '700' : '400'};" data-set-theme="auto">跟随系统</button>
-                <button type="button" class="music-opt-row" style="justify-content:center;font-weight:${mode === 'light' ? '700' : '400'};" data-set-theme="light">日间白昼</button>
-                <button type="button" class="music-opt-row" style="justify-content:center;font-weight:${mode === 'dark' ? '700' : '400'};" data-set-theme="dark">夜间暗色</button>
+                <button type="button" class="music-opt-row" style="justify-content:center;font-weight:${mode === 'auto' ? '700' : '400'};" data-set-theme="auto">跟隨系統</button>
+                <button type="button" class="music-opt-row" style="justify-content:center;font-weight:${mode === 'light' ? '700' : '400'};" data-set-theme="light">日間白晝</button>
+                <button type="button" class="music-opt-row" style="justify-content:center;font-weight:${mode === 'dark' ? '700' : '400'};" data-set-theme="dark">夜間暗色</button>
             </div>
-            <div style="font-size:12px;color:var(--c-music-accent);">默认解析线路（免费直链）</div>
+            <button type="button" class="music-opt-row" data-act="open-player-bg-sheet">聽歌頁面背景（跟隨封面 / 自定義圖片）</button>
+            <div style="font-size:12px;color:var(--c-music-accent);">默認解析線路（免費直鏈）</div>
             <select id="set-provider" class="music-field">
                 ${MusicProviders.all().map(pr => `<option value="${e(pr.id)}" ${pr.id === s.provider ? 'selected' : ''}>${e(pr.name)}</option>`).join('')}
             </select>
-            <div style="font-size:12px;color:var(--c-music-accent);">优先音质</div>
+            <div style="font-size:12px;color:var(--c-music-accent);">優先音質</div>
             <select id="set-quality" class="music-field">
-                <option value="128" ${s.quality === 128 ? 'selected' : ''}>标准 128 kbps</option>
-                <option value="320" ${s.quality === 320 ? 'selected' : ''}>高品质 320 kbps</option>
-                <option value="999" ${s.quality >= 740 ? 'selected' : ''}>无损音质（可用时）</option>
+                <option value="128" ${s.quality === 128 ? 'selected' : ''}>標準 128 kbps</option>
+                <option value="320" ${s.quality === 320 ? 'selected' : ''}>高品質 320 kbps</option>
+                <option value="999" ${s.quality >= 740 ? 'selected' : ''}>無損音質（可用時）</option>
             </select>
-            <button type="button" class="music-opt-row" data-act="import-link-modal">通过网易云 / QQ 音乐链接导入歌单</button>
-            <button type="button" class="music-opt-row" data-act="import-local-files">导入本地音频文件 (.mp3 / .flac / .lrc)</button>
-            <button type="button" class="music-opt-row" data-act="export-json">导出音乐库备份 (.json)</button>
+            <button type="button" class="music-opt-row" data-act="import-link-modal">通過網易雲 / QQ 音樂鏈接導入歌單</button>
+            <button type="button" class="music-opt-row" data-act="import-local-files">導入本地音頻文件 (.mp3 / .flac / .lrc)</button>
+            <button type="button" class="music-opt-row" data-act="export-json">導出音樂庫備份 (.json)</button>
         `);
     }
 
@@ -1924,6 +2171,8 @@
         renderFloatBall();
         bindDynamicScrollHandlers();
         syncLyricsAutoScroll();
+        const chatBox = document.getElementById('ovo-tog-chat-scroll');
+        if (chatBox) chatBox.scrollTop = chatBox.scrollHeight;
     }
 
     function renderFloatBall() {
@@ -1943,7 +2192,6 @@
     }
 
     function bindDynamicScrollHandlers() {
-        // 1. 推荐页下拉刷新手势
         const recScroll = document.getElementById('ovo-rec-scroll');
         const ptrBar = document.getElementById('ovo-ptr-bar');
         const ptrText = document.getElementById('ovo-ptr-text');
@@ -1963,7 +2211,7 @@
                     pullDist = Math.min(76, dy * 0.5);
                     ptrBar.classList.add('visible');
                     ptrBar.style.height = `${pullDist}px`;
-                    if (ptrText) ptrText.textContent = pullDist >= 48 ? '松开立即刷新' : '下拉刷新歌单';
+                    if (ptrText) ptrText.textContent = pullDist >= 48 ? '鬆開立即刷新' : '下拉刷新歌單';
                 } else {
                     pulling = false;
                     ptrBar.classList.remove('visible');
@@ -1977,11 +2225,11 @@
                     ui.ptrRefreshing = true;
                     ptrBar.classList.add('refreshing');
                     ptrBar.style.height = '40px';
-                    if (ptrText) ptrText.textContent = '正在刷新推荐歌单…';
+                    if (ptrText) ptrText.textContent = '正在刷新推薦歌單…';
                     await loadDiscoveryFeeds(true);
                     ui.ptrRefreshing = false;
                     renderApp();
-                    showToastMsg('已为你刷新推荐歌单');
+                    showToastMsg('已為你刷新推薦歌單');
                 } else {
                     ptrBar.classList.remove('visible');
                     ptrBar.style.height = '0px';
@@ -1989,7 +2237,6 @@
             });
         }
 
-        // 2. 歌词列表上下滑动定位时间点
         const lrcBox = document.getElementById('ovo-lumen-lyrics');
         if (lrcBox) {
             const updateCenterLyric = () => {
@@ -2042,7 +2289,7 @@
 
     function bindEvents() {
         screenEl.addEventListener('click', async ev => {
-            const el = ev.target.closest('[data-act], [data-tab], [data-play-key], [data-open-rec], [data-open-chart], [data-open-list], [data-hot-kw], [data-song-menu], [data-del-recent], [data-toggle-heart], [data-set-theme], [data-invite-char], [data-reinvite-char], [data-del-tog-rec], [data-share-to-cid], [data-share-to-mom], [data-seek-lrc], #ovo-progress-slider, #ovo-sheet-ov');
+            const el = ev.target.closest('[data-act], [data-tab], [data-tog-subtab], [data-play-key], [data-open-rec], [data-open-chart], [data-open-list], [data-hot-kw], [data-song-menu], [data-del-recent], [data-toggle-heart], [data-set-theme], [data-set-pbg-mode], [data-invite-char], [data-reinvite-char], [data-del-tog-rec], [data-share-to-cid], [data-share-to-mom], [data-seek-lrc], #ovo-progress-slider, #ovo-sheet-ov');
             if (!el) return;
 
             if (el.id === 'ovo-sheet-ov' && ev.target === el) { closeSheet(); return; }
@@ -2062,6 +2309,12 @@
                 if (!['playing', 'buffering'].includes(MusicPlayer.state.status)) {
                     void MusicPlayer.resume();
                 }
+                renderApp();
+                return;
+            }
+
+            if (el.dataset.togSubtab && ui.together) {
+                ui.together.subTab = el.dataset.togSubtab;
                 renderApp();
                 return;
             }
@@ -2099,7 +2352,7 @@
                     playlistId: saved ? saved.id : '',
                     name: saved ? saved.name : card.name,
                     cover: (saved && saved.cover) || card.cover,
-                    description: '精选推荐歌单，点击任意单曲免费畅听。',
+                    description: '精選推薦歌單，點擊任意單曲免費暢聽。',
                     tracks: card.tracks
                 };
                 ui.subView = 'detail';
@@ -2124,7 +2377,7 @@
                     playlistId: saved ? saved.id : '',
                     name: saved ? saved.name : ch.name,
                     cover: (saved && saved.cover) || ch.cover,
-                    description: `云音乐中热度实时上升的 ${ch.name}，${ch.freq}。`,
+                    description: `雲音樂中熱度實時上升的 ${ch.name}，${ch.freq}。`,
                     tracks: ch.tracks
                 };
                 ui.subView = 'detail';
@@ -2170,9 +2423,9 @@
                 const liked = libData().liked.includes(t.key);
                 openSheet(t.name, `
                     <div style="font-size:12px;color:var(--c-music-accent);margin-bottom:4px;">${e(t.artist)}</div>
-                    <button type="button" class="music-opt-row" data-act="toggle-like-key" data-key="${e(t.key)}">${liked ? '取消喜欢' : '添加到我喜欢的音乐'}</button>
-                    <button type="button" class="music-opt-row" data-act="add-to-pl-picker" data-key="${e(t.key)}">收藏到我的歌单 / 专辑</button>
-                    <button type="button" class="music-opt-row" data-act="share-key" data-key="${e(t.key)}">分享歌曲 / 邀请一起听</button>
+                    <button type="button" class="music-opt-row" data-act="toggle-like-key" data-key="${e(t.key)}">${liked ? '取消喜歡' : '添加到我喜歡的音樂'}</button>
+                    <button type="button" class="music-opt-row" data-act="add-to-pl-picker" data-key="${e(t.key)}">收藏到我的歌單 / 專輯</button>
+                    <button type="button" class="music-opt-row" data-act="share-key" data-key="${e(t.key)}">分享歌曲 / 邀請一起聽</button>
                 `);
                 return;
             }
@@ -2198,25 +2451,32 @@
                 return;
             }
 
+            if (el.dataset.setPbgMode) {
+                db.musicProfile.playerBgMode = el.dataset.setPbgMode;
+                await saveLibrary();
+                openPlayerBgSheet();
+                return;
+            }
+
             if (el.dataset.inviteChar) {
                 startTogetherSession(el.dataset.inviteChar);
                 ui.playerOpen = true;
                 ui.playerMode = 'vinyl';
                 closeSheet();
-                showToastMsg('已发出一起听邀请');
+                showToastMsg('已發出一起聽邀請');
                 return;
             }
 
             if (el.dataset.reinviteChar) {
                 const cid = el.dataset.reinviteChar;
                 const exists = (db.characters || []).find(x => x.id === cid);
-                if (!exists) return showToastMsg('通讯录中已找不到该角色');
+                if (!exists) return showToastMsg('通訊錄中已找不到該角色');
                 startTogetherSession(cid);
                 ui.subView = 'none';
                 ui.playerOpen = true;
                 ui.playerMode = 'vinyl';
                 renderApp();
-                showToastMsg('已重新邀请一起听');
+                showToastMsg('已重新邀請一起聽');
                 return;
             }
 
@@ -2225,7 +2485,7 @@
                 db.musicProfile.togetherHistory = (db.musicProfile.togetherHistory || []).filter(r => r.id !== rid);
                 await saveLibrary();
                 renderApp();
-                showToastMsg('已删除该条一起听记录');
+                showToastMsg('已刪除該條一起聽記錄');
                 return;
             }
 
@@ -2240,7 +2500,7 @@
                         content,
                         parts: [{ type: 'text', text: content }],
                         timestamp: Date.now(),
-                        musicShare: { name: t.name, artist: t.artist, subtitle: '分享一首好听的歌给你', cover: t.cover || DEFAULT_COVER, url: '', platform: t.platform, trackId: t.id }
+                        musicShare: { name: t.name, artist: t.artist, subtitle: '分享一首好聽的歌給你', cover: t.cover || DEFAULT_COVER, url: '', platform: t.platform, trackId: t.id }
                     };
                     c.history ||= [];
                     c.history.push(msg);
@@ -2262,7 +2522,7 @@
                         authorId: 'user',
                         authorName: db.musicProfile.userNickname || '我',
                         authorAvatar: db.musicProfile.userAvatar || DEFAULT_COVER,
-                        text: '分享单曲',
+                        text: '分享單曲',
                         images: [],
                         musicShare: { name: t.name, artist: t.artist, cover: t.cover || DEFAULT_COVER, platform: t.platform, trackId: t.id },
                         timestamp: Date.now(),
@@ -2271,7 +2531,7 @@
                     });
                     if (typeof window.saveData === 'function') await window.saveData();
                     if (typeof window.renderMoments === 'function') try { window.renderMoments(); } catch (_) {}
-                    showToastMsg('已发布到朋友圈动态');
+                    showToastMsg('已發佈到朋友圈動態');
                 }
                 closeSheet();
                 return;
@@ -2289,7 +2549,7 @@
                 libData().recent = [];
                 await saveLibrary();
                 renderApp();
-                showToastMsg('已清空最近收听');
+                showToastMsg('已清空最近收聽');
             } else if (act === 'goto-search') {
                 ui.subView = 'search';
                 renderApp();
@@ -2322,7 +2582,7 @@
                 libData().mode = libData().mode === 'one' ? 'order' : 'one';
                 await saveLibrary();
                 renderApp();
-                showToastMsg(libData().mode === 'one' ? '已切换为单曲循环' : '已切换为顺序播放');
+                showToastMsg(libData().mode === 'one' ? '已切換為單曲循環' : '已切換為順序播放');
             } else if (act === 'toggle-play') {
                 ev.stopPropagation();
                 if (['playing', 'buffering', 'loading'].includes(MusicPlayer.state.status)) MusicPlayer.pause();
@@ -2339,17 +2599,17 @@
             } else if (act === 'toggle-like-key') {
                 await toggleLikeTrack(el.dataset.key);
                 closeSheet();
-                showToastMsg('已更新喜欢收藏');
+                showToastMsg('已更新喜歡收藏');
             } else if (act === 'add-to-pl-picker') {
                 const k = el.dataset.key;
                 const pls = libData().playlists;
-                openSheet('选择歌单 / 专辑', pls.length
+                openSheet('選擇歌單 / 專輯', pls.length
                     ? pls.map(p => `<button type="button" class="music-opt-row" data-act="confirm-add-pl" data-pid="${e(p.id)}" data-key="${e(k)}">${e(p.name)} (${p.keys.length}首)</button>`).join('')
-                    : '<div style="text-align:center;padding:20px 0;color:var(--c-music-accent);font-size:13px;">请先在「我的」页点 + 号创建歌单</div>');
+                    : '<div style="text-align:center;padding:20px 0;color:var(--c-music-accent);font-size:13px;">請先在「我的」頁點 + 號創建歌單</div>');
             } else if (act === 'confirm-add-pl') {
                 await addToPlaylist(el.dataset.pid, [el.dataset.key]);
                 closeSheet();
-                showToastMsg('已添加到歌单');
+                showToastMsg('已添加到歌單');
             } else if (act === 'play-detail-all') {
                 const ts = ui.detailData?.tracks || [];
                 if (ts.length) {
@@ -2379,7 +2639,7 @@
                 } else {
                     const created = await createPlaylist(info.name, (info.tracks || []).map(t => t.key), info.description, info.cover, { sourceId: info.sourceId || '' });
                     info.playlistId = created.id;
-                    showToastMsg('已收藏到我的歌单');
+                    showToastMsg('已收藏到我的歌單');
                 }
                 renderApp();
             } else if (act === 'edit-detail-meta') {
@@ -2401,11 +2661,11 @@
                     await saveLibrary();
                 }
                 closeSheet();
-                showToastMsg('已更新歌单封面与名称');
+                showToastMsg('已更新歌單封面與名稱');
             } else if (act === 'open-queue') {
                 const qKeys = libData().queue;
                 const curKey = MusicPlayer.current()?.key;
-                openSheet(`播放队列 (${qKeys.length})`, qKeys.map(k => findTrack(k)).filter(Boolean).map(t => renderTrackRow(t, { curKey })).join('') || '<div style="text-align:center;padding:20px;color:var(--c-music-accent);">队列为空</div>');
+                openSheet(`播放隊列 (${qKeys.length})`, qKeys.map(k => findTrack(k)).filter(Boolean).map(t => renderTrackRow(t, { curKey })).join('') || '<div style="text-align:center;padding:20px;color:var(--c-music-accent);">隊列為空</div>');
             } else if (act === 'toggle-player-menu') {
                 ui.playerMenuOpen = !ui.playerMenuOpen;
                 renderApp();
@@ -2423,7 +2683,7 @@
             } else if (act === 'end-together') {
                 stopTogetherSession();
                 renderApp();
-                showToastMsg('已退出一起听');
+                showToastMsg('已退出一起聽');
             } else if (act === 'invite-another-together') {
                 ui.playerMenuOpen = false;
                 openInviteTogetherSheet();
@@ -2432,6 +2692,18 @@
                 openShareAndTogetherSheet(MusicPlayer.current());
             } else if (act === 'share-key') {
                 openShareAndTogetherSheet(findTrack(el.dataset.key));
+            } else if (act === 'open-player-bg-sheet') {
+                ui.playerMenuOpen = false;
+                openPlayerBgSheet();
+            } else if (act === 'save-player-bg') {
+                const url = document.getElementById('pbg-custom-url')?.value.trim() || '';
+                db.musicProfile.playerCustomBg = OVOMusicCore.mediaUrl(url);
+                if (db.musicProfile.playerCustomBg && db.musicProfile.playerBgMode !== 'custom') {
+                    db.musicProfile.playerBgMode = 'custom';
+                }
+                await saveLibrary();
+                closeSheet();
+                showToastMsg('聽歌背景已更新');
             } else if (act === 'open-settings') {
                 openSettingsSheet();
             } else if (act === 'close-sheet') {
@@ -2454,59 +2726,59 @@
                 if (!isNaN(fn)) p.followers = Math.max(0, Math.floor(fn));
                 await saveLibrary();
                 closeSheet();
-                showToastMsg('资料已更新');
+                showToastMsg('資料已更新');
             } else if (act === 'new-album-modal') {
-                openSheet('新建专辑', `
-                    <input id="nal-name" class="music-field" placeholder="专辑名称">
-                    <input id="nal-cover" class="music-field" placeholder="专辑封面链接 https://...">
-                    <input id="nal-desc" class="music-field" placeholder="副标题 / 备注（选填）">
-                    <button type="button" class="music-primary-btn" data-act="create-album-submit">创建专辑</button>
+                openSheet('新建專輯', `
+                    <input id="nal-name" class="music-field" placeholder="專輯名稱">
+                    <input id="nal-cover" class="music-field" placeholder="專輯封面鏈接 https://...">
+                    <input id="nal-desc" class="music-field" placeholder="副標題 / 備註（選填）">
+                    <button type="button" class="music-primary-btn" data-act="create-album-submit">創建專輯</button>
                 `);
             } else if (act === 'create-album-submit') {
                 const nm = document.getElementById('nal-name')?.value.trim();
-                if (!nm) return showToastMsg('请填写专辑名称');
+                if (!nm) return showToastMsg('請填寫專輯名稱');
                 await createPlaylist(nm, [], document.getElementById('nal-desc')?.value.trim() || '', document.getElementById('nal-cover')?.value.trim() || '', { isAlbum: true });
                 closeSheet();
-                showToastMsg('专辑已创建');
+                showToastMsg('專輯已創建');
             } else if (act === 'mine-add-menu') {
-                openSheet('添加歌单', `
-                    <button type="button" class="music-opt-row" data-act="new-playlist-modal">新建自定义歌单</button>
-                    <button type="button" class="music-opt-row" data-act="import-link-modal">导入网易云 / QQ 音乐链接</button>
-                    <button type="button" class="music-opt-row" data-act="import-local-files">导入本地音频文件</button>
+                openSheet('添加歌單', `
+                    <button type="button" class="music-opt-row" data-act="new-playlist-modal">新建自定義歌單</button>
+                    <button type="button" class="music-opt-row" data-act="import-link-modal">導入網易雲 / QQ 音樂鏈接</button>
+                    <button type="button" class="music-opt-row" data-act="import-local-files">導入本地音頻文件</button>
                 `);
             } else if (act === 'new-playlist-modal') {
-                openSheet('新建歌单', `
-                    <input id="npl-name" class="music-field" placeholder="歌单名称">
-                    <input id="npl-cover" class="music-field" placeholder="封面图链接 https://...（选填）">
-                    <input id="npl-desc" class="music-field" placeholder="简介描述（选填）">
-                    <button type="button" class="music-primary-btn" data-act="create-pl-submit">立即创建</button>
+                openSheet('新建歌單', `
+                    <input id="npl-name" class="music-field" placeholder="歌單名稱">
+                    <input id="npl-cover" class="music-field" placeholder="封面圖鏈接 https://...（選填）">
+                    <input id="npl-desc" class="music-field" placeholder="簡介描述（選填）">
+                    <button type="button" class="music-primary-btn" data-act="create-pl-submit">立即創建</button>
                 `);
             } else if (act === 'create-pl-submit') {
                 const nm = document.getElementById('npl-name')?.value.trim();
-                if (!nm) return showToastMsg('请填写歌单名称');
+                if (!nm) return showToastMsg('請填寫歌單名稱');
                 await createPlaylist(nm, [], document.getElementById('npl-desc')?.value.trim() || '', document.getElementById('npl-cover')?.value.trim() || '', { isAlbum: false });
                 closeSheet();
-                showToastMsg('歌单已创建');
+                showToastMsg('歌單已創建');
             } else if (act === 'import-link-modal') {
-                openSheet('导入在线歌单 / 单曲', `
-                    <input id="imp-url" class="music-field" placeholder="粘贴网易云或 QQ 音乐链接 / ID">
+                openSheet('導入在線歌單 / 單曲', `
+                    <input id="imp-url" class="music-field" placeholder="粘貼網易雲或 QQ 音樂鏈接 / ID">
                     <select id="imp-kind" class="music-field">
-                        <option value="playlist">歌单</option>
-                        <option value="song">单曲</option>
+                        <option value="playlist">歌單</option>
+                        <option value="song">單曲</option>
                     </select>
-                    <button type="button" class="music-primary-btn" data-act="import-link-submit">开始导入</button>
+                    <button type="button" class="music-primary-btn" data-act="import-link-submit">開始導入</button>
                 `);
             } else if (act === 'import-link-submit') {
                 try {
                     const link = OVOMusicCore.parseLink(document.getElementById('imp-url')?.value || '', 'netease', document.getElementById('imp-kind')?.value || 'playlist');
-                    showToastMsg('正在读取歌单…');
+                    showToastMsg('正在讀取歌單…');
                     const res = await MusicProviders.run(link.kind, link.id, link.platform);
                     const saved = rememberTracks(res.tracks || []);
-                    await createPlaylist(res.name || '导入的歌单', saved.map(t => t.key), '', res.cover || saved[0]?.cover || '', { sourceId: link.id });
+                    await createPlaylist(res.name || '導入的歌單', saved.map(t => t.key), '', res.cover || saved[0]?.cover || '', { sourceId: link.id });
                     closeSheet();
-                    showToastMsg(`已成功导入 ${saved.length} 首歌曲`);
+                    showToastMsg(`已成功導入 ${saved.length} 首歌曲`);
                 } catch (err) {
-                    showToastMsg(err.message || '导入失败');
+                    showToastMsg(err.message || '導入失敗');
                 }
             } else if (act === 'import-local-files') {
                 const inp = document.createElement('input');
@@ -2518,9 +2790,9 @@
                     try {
                         const n = await importFiles(inp.files);
                         closeSheet();
-                        showToastMsg(`已导入 ${n} 首本地歌曲`);
+                        showToastMsg(`已導入 ${n} 首本地歌曲`);
                     } catch (err) {
-                        showToastMsg(err.message || '导入失败');
+                        showToastMsg(err.message || '導入失敗');
                     }
                 };
                 inp.click();
@@ -2531,7 +2803,6 @@
             }
         });
 
-        // 实时监听搜索框输入：只要清空，立刻回到热门搜索初始页
         screenEl.addEventListener('input', ev => {
             if (ev.target.id === 'ovo-search-input') {
                 const val = ev.target.value;
@@ -2542,9 +2813,7 @@
                     ui.searchLoading = false;
                     renderApp();
                     const inp = document.getElementById('ovo-search-input');
-                    if (inp) {
-                        inp.focus();
-                    }
+                    if (inp) inp.focus();
                 }
             }
         });
@@ -2553,6 +2822,9 @@
             ev.preventDefault();
             if (ev.target.id === 'ovo-search-form') {
                 await runSearch(document.getElementById('ovo-search-input')?.value || '');
+            } else if (ev.target.id === 'ovo-tog-chat-form') {
+                const q = document.getElementById('ovo-tog-chat-inp')?.value.trim();
+                if (q) await sendTogetherChat(q);
             }
         });
 
@@ -2564,7 +2836,7 @@
             } else if (ev.target.id === 'set-provider') {
                 db.musicSettings.provider = ev.target.value;
                 await saveLibrary();
-                showToastMsg('已切换默认解析线路');
+                showToastMsg('已切換默認解析線路');
             } else if (ev.target.id === 'set-quality') {
                 db.musicSettings.quality = Number(ev.target.value);
                 await saveLibrary();
@@ -2613,7 +2885,6 @@
             }
         });
 
-        // 实时监听底包与系统的日夜间模式变化
         const themeObserver = new MutationObserver(() => applyAutoTheme());
         themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-ui', 'data-theme', 'class'] });
         if (document.body) {
@@ -2625,7 +2896,7 @@
     }
 
     // ═══════════════════════════════════════════════════════════════════
-    // 6. 对外桥接接口
+    // 6. 對外橋接接口
     // ═══════════════════════════════════════════════════════════════════
     window.__searchOnlineMusicFn = async function (kw) {
         const res = await MusicProviders.run('search', kw, 'netease', { page: 1 });
@@ -2648,7 +2919,7 @@
             void MusicPlayer.play(found[0].key, { queue: found.map(t => t.key) });
             renderApp();
         } else {
-            showToastMsg('暂未找到可播放音源');
+            showToastMsg('暫未找到可播放音源');
         }
     };
 
@@ -2670,10 +2941,10 @@
             const p = db.musicProfile;
             const d = libData();
             const lines = [];
-            if (p) lines.push(`对方音乐主页昵称：「${p.userNickname}」（Lv.${p.level}，听歌 ${p.playCount} 首，签名：${p.signature}）`);
+            if (p) lines.push(`對方音樂主頁暱稱：「${p.userNickname}」（Lv.${p.level}，聽歌 ${p.playCount} 首，簽名：${p.signature}）`);
             const liked = d.liked.map(findTrack).filter(Boolean).slice(0, 10);
-            if (liked.length) lines.push('对方喜欢的音乐：' + liked.map(t => `《${t.name}》-${t.artist}`).join('、'));
-            return lines.length ? ('【对方音乐主页与听歌品味】：\n' + lines.join('\n')) : '';
+            if (liked.length) lines.push('對方喜歡的音樂：' + liked.map(t => `《${t.name}》-${t.artist}`).join('、'));
+            return lines.length ? ('【對方音樂主頁與聽歌品味】：\n' + lines.join('\n')) : '';
         } catch (_) { return ''; }
     };
 
