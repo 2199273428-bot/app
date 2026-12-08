@@ -2,12 +2,12 @@
     'use strict';
 
     // ═══════════════════════════════════════════════════════════════════
-    // 0. 宿主存儲、日夜間自動感知與音頻資產 IndexedDB
+    // 0. 宿主存储、日夜间自动感知与音频资产 IndexedDB
     // ═══════════════════════════════════════════════════════════════════
     const ASSET_DB_NAME = 'uwu_ovo_music_assets_v1';
     function openAssetDb() {
         return new Promise((resolve, reject) => {
-            if (!window.indexedDB) return reject(new Error('當前環境不支持 IndexedDB'));
+            if (!window.indexedDB) return reject(new Error('当前环境不支持 IndexedDB'));
             const req = indexedDB.open(ASSET_DB_NAME, 1);
             req.onupgradeneeded = () => {
                 const idb = req.result;
@@ -16,7 +16,7 @@
                 }
             };
             req.onsuccess = () => resolve(req.result);
-            req.onerror = () => reject(req.error || new Error('打開本地音頻庫失敗'));
+            req.onerror = () => reject(req.error || new Error('打开本地音频库失败'));
         });
     }
 
@@ -214,7 +214,7 @@
                 id: text(p.id, 100),
                 sourceId: text(p.sourceId, 100),
                 isAlbum: !!p.isAlbum,
-                name: text(p.name, 100) || '我的歌單',
+                name: text(p.name, 100) || '我的歌单',
                 description: text(p.description, 1000),
                 cover: mediaUrl(p.cover),
                 keys: keys(p.keys),
@@ -269,7 +269,7 @@
             if (!id || !/^[\w-]{1,200}$/.test(id)) throw new Error();
             return { platform, id, kind: /(?:song|songDetail)/i.test(u.pathname + u.hash) ? 'song' : kind };
         } catch (_) {
-            throw new Error('請填寫歌曲或歌單 ID，或網易雲 / QQ 音樂完整鏈接');
+            throw new Error('请填写歌曲或歌单 ID，或网易云 / QQ 音乐完整链接');
         }
     }
 
@@ -297,12 +297,12 @@
     window.OVOMusicCore = OVOMusicCore;
 
     // ═══════════════════════════════════════════════════════════════════
-    // 2. MusicProviders — 梯子/海外代理極速並發解析 + 跨曲庫秒切換
+    // 2. MusicProviders — 全链路并发竞速解析
     // ═══════════════════════════════════════════════════════════════════
     const presets = [
         { id: 'gd', name: 'GD Studio (海外/梯子高速)', protocol: 'gd', url: 'https://music-api.gdstudio.xyz/api.php', sources: ['netease', 'tencent', 'kuwo', 'kugou', 'joox', 'bilibili'] },
-        { id: 'openmusic', name: 'OpenMusic (多曲庫)', protocol: 'openmusic', url: 'https://meting.imlam.com/api', sources: ['netease', 'tencent', 'kugou', 'qishui'] },
-        { id: 'qijie-old', name: '祈傑 Meting (全網推薦)', protocol: 'meting', url: 'https://api.qijieya.cn/meting/', sources: ['netease', 'tencent'] },
+        { id: 'openmusic', name: 'OpenMusic (多曲库)', protocol: 'openmusic', url: 'https://meting.imlam.com/api', sources: ['netease', 'tencent', 'kugou', 'qishui'] },
+        { id: 'qijie-old', name: '祈杰 Meting (全网推荐)', protocol: 'meting', url: 'https://api.qijieya.cn/meting/', sources: ['netease', 'tencent'] },
         { id: 'qijie', name: 'Qijieya Enhanced', protocol: 'meting', url: 'https://musicapi.qijieya.cn/meting/', sources: ['netease'] },
         { id: 'ourcraft', name: 'Ourcraft', protocol: 'ourcraft', url: 'https://scriptnetease.vercel.app/api', sources: ['netease', 'kugou', 'kuwo'] },
         { id: 'jerry', name: 'JerryMusicAPI', protocol: 'netease', url: 'https://music-api.jerrynis.com/api/', sources: ['netease'] }
@@ -316,7 +316,7 @@
 
     function endpoint(p, type, id, source, page = 1) {
         const base = OVOMusicCore.mediaUrl(p.url, 'audio');
-        if (!base) throw new Error('音樂接口地址無效');
+        if (!base) throw new Error('音乐接口地址无效');
         const quality = db.musicSettings?.quality || 320;
         let u = new URL(base), args;
         if (p.protocol === 'netease') {
@@ -351,10 +351,10 @@
             const response = await fetch(url, { signal: controller.signal, credentials: 'omit', referrerPolicy: 'no-referrer' });
             if (!response.ok) throw new Error(`HTTP ${response.status}`);
             const textBody = await response.text();
-            if (textBody.length > 8000000) throw new Error('內容過大');
+            if (textBody.length > 8000000) throw new Error('内容过大');
             if (/^\s*</.test(textBody)) throw new Error('返回非JSON');
             if (!json) return textBody;
-            try { return JSON.parse(textBody); } catch (_) { throw new Error('解析失敗'); }
+            try { return JSON.parse(textBody); } catch (_) { throw new Error('解析失败'); }
         } catch (e) {
             if (signal?.aborted) throw new DOMException('已取消', 'AbortError');
             throw e;
@@ -437,7 +437,7 @@
         if (type === 'url') {
             const v = (Array.isArray(data?.data) ? data.data[0] : data?.data) || (Array.isArray(data) ? data[0] : data);
             const audio = OVOMusicCore.mediaUrl(v?.url || v?.vipmusic?.url, 'audio');
-            if (!audio) throw new Error('未獲取到播放地址');
+            if (!audio) throw new Error('未获取到播放地址');
             value = { url: audio, provider: p.id, quality: String(v.quality || v.br || v.bitrate || ''), trial: !!v.freeTrialInfo };
         } else if (type === 'lrc') {
             value = {
@@ -446,7 +446,7 @@
             };
         } else {
             const items = listFromData(data).map(r => normalize(r, p, effectiveSource)).filter(Boolean);
-            if (!items.length) throw new Error('列表為空');
+            if (!items.length) throw new Error('列表为空');
             value = {
                 tracks: items,
                 provider: p.id,
@@ -495,14 +495,14 @@
                 if (itList.length) return { tracks: itList, provider: 'itunes', total: itList.length };
             } catch (_) {}
         }
-        throw new Error(failures.join('；').slice(0, 200) || '暫未搜到結果');
+        throw new Error(failures.join('；').slice(0, 200) || '暂未搜到结果');
     }
 
     const MusicProviders = { presets, all: allProviders, get: getProvider, endpoint, normalize, run: runProvider, candidates, request };
     window.MusicProviders = MusicProviders;
 
     // ═══════════════════════════════════════════════════════════════════
-    // 3. MusicLibrary — 曲庫、「我喜歡的音樂」歌單同步與個人資料
+    // 3. MusicLibrary — 曲库、「我喜欢的音乐」歌单同步与自定义模糊背景
     // ═══════════════════════════════════════════════════════════════════
     const uid = () => globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
     const LIKED_PL_ID = 'ovo_liked_music_playlist';
@@ -511,14 +511,14 @@
     function ensureLikedPlaylistSync() {
         const d = db.musicLibrary;
         if (!d) return;
-        let likedPl = d.playlists.find(p => p.id === LIKED_PL_ID || p.name === '我喜歡的音樂');
+        let likedPl = d.playlists.find(p => p.id === LIKED_PL_ID || p.name === '我喜欢的音乐');
         if (!likedPl) {
             likedPl = {
                 id: LIKED_PL_ID,
                 sourceId: LIKED_PL_ID,
                 isAlbum: false,
-                name: '我喜歡的音樂',
-                description: '點亮愛心收藏的歌曲',
+                name: '我喜欢的音乐',
+                description: '点亮爱心收藏的歌曲',
                 cover: '',
                 keys: [...d.liked],
                 updatedAt: Date.now()
@@ -557,8 +557,10 @@
             userAvatar: (firstChar && firstChar.myAvatar) || 'https://i.postimg.cc/Y96LPskq/o-o-2.jpg',
             signature: '生きた証は眠る',
             bgImage: 'https://i.postimg.cc/Y96LPskq/o-o-2.jpg',
+            bgBlur: 0,
             playerBgMode: 'cover',
             playerCustomBg: '',
+            playerBgBlur: 0,
             playCount: 19514,
             level: 9,
             following: 19,
@@ -610,7 +612,7 @@
             id: uid(),
             sourceId: extra.sourceId || '',
             isAlbum: !!extra.isAlbum,
-            name: OVOMusicCore.text(name, 100).trim() || '我的歌單',
+            name: OVOMusicCore.text(name, 100).trim() || '我的歌单',
             keys: [...new Set(keys)].filter(findTrack),
             description: OVOMusicCore.text(description, 1000),
             cover: OVOMusicCore.mediaUrl(cover),
@@ -623,7 +625,7 @@
 
     async function addToPlaylist(id, keys) {
         const p = libData().playlists.find(p => p.id === id);
-        if (!p) throw new Error('歌單不存在');
+        if (!p) throw new Error('歌单不存在');
         p.keys = [...new Set([...p.keys, ...keys.filter(findTrack)])];
         if (p.id === LIKED_PL_ID) {
             libData().liked = [...p.keys];
@@ -635,7 +637,7 @@
     const readFileAsDataUrl = file => new Promise((resolve, reject) => {
         const r = new FileReader();
         r.onload = () => resolve(r.result);
-        r.onerror = () => reject(new Error('無法讀取文件'));
+        r.onerror = () => reject(new Error('无法读取文件'));
         r.readAsDataURL(file);
     });
     const basename = name => name.replace(/\.[^.]+$/, '').toLowerCase();
@@ -646,17 +648,17 @@
         let count = 0;
         for (const file of selected) {
             if (/\.lrc$/i.test(file.name)) {
-                if (file.size > 300000) throw new Error('歌詞文件不能超過 300KB');
+                if (file.size > 300000) throw new Error('歌词文件不能超过 300KB');
                 lyrics.set(basename(file.name), await file.text());
             }
             if (/\.(png|jpe?g|webp)$/i.test(file.name)) {
-                if (file.size > 2000000) throw new Error('封面不能超過 2MB');
+                if (file.size > 2000000) throw new Error('封面不能超过 2MB');
                 covers.set(basename(file.name), await readFileAsDataUrl(file));
             }
         }
         const assets = [], items = [];
         for (const file of selected.filter(f => /^audio\//i.test(f.type) || /\.(mp3|m4a|wav|ogg|flac|aac|opus)$/i.test(f.name))) {
-            if (file.size > 35 * 1024 * 1024) throw new Error(`${file.name} 超過 35MB`);
+            if (file.size > 35 * 1024 * 1024) throw new Error(`${file.name} 超过 35MB`);
             const id = uid(), stem = basename(file.name), parts = file.name.replace(/\.[^.]+$/, '').split(' - ');
             let encoded = await readFileAsDataUrl(file);
             if (encoded.startsWith('data:application/octet-stream') || encoded.startsWith('data:;')) {
@@ -670,13 +672,13 @@
                 assetId: id,
                 platform: 'local',
                 name: parts.length > 1 ? parts.slice(1).join(' - ') : parts[0],
-                artist: parts.length > 1 ? parts[0] : '本地音樂',
+                artist: parts.length > 1 ? parts[0] : '本地音乐',
                 cover: covers.get(stem),
                 lyric: lyrics.get(stem) || ''
             }));
             count++;
         }
-        if (!items.length) throw new Error('請選擇音頻文件');
+        if (!items.length) throw new Error('请选择音频文件');
         const next = OVOMusicCore.planImport(libData(), { tracks: items }).library;
         if (assets.length) await hostAssets.bulkPut(assets);
         db.musicLibrary = next;
@@ -704,7 +706,7 @@
     window.MusicLibrary = MusicLibrary;
 
     // ═══════════════════════════════════════════════════════════════════
-    // 4. MusicPlayer（單曲循環絕對鎖定 + 梯子秒切換兜底 + 零閃爍）
+    // 4. MusicPlayer（单曲循环绝对锁定 + 梯子秒切换兜底 + 零闪烁）
     // ═══════════════════════════════════════════════════════════════════
     const playerState = { status: 'idle', error: '', route: '', quality: '', trial: false, lyric: [], translation: [], lyricText: '', lyricOffset: 0, queueIndex: 0, timer: 0, endAfterSong: false };
     let audio, controller, generation = 0, objectUrl = '', loadedKey = '', playHistory = [], lyricController, checkpoint = 0;
@@ -765,7 +767,7 @@
         audio.addEventListener('error', () => {
             if (['playing', 'buffering'].includes(playerState.status)) {
                 playerState.status = 'error';
-                playerState.error = '音頻連接中斷，正在嘗試重連';
+                playerState.error = '音频连接中断，正在尝试重连';
                 notifyChanged(false);
             }
         });
@@ -788,7 +790,6 @@
                 pause(true);
                 return;
             }
-            // 單曲循環：無論如何只循環當前這一首
             if (libData().mode === 'one') {
                 if (audio.src) {
                     audio.currentTime = 0;
@@ -816,15 +817,14 @@
                 signal.removeEventListener('abort', aborted);
             };
             const playing = () => { cleanup(); resolve(); };
-            const failed = () => { cleanup(); reject(new Error('音頻流不可用')); };
+            const failed = () => { cleanup(); reject(new Error('音频流不可用')); };
             const aborted = () => { cleanup(); reject(new DOMException('已取消', 'AbortError')); };
             const metadata = () => {
                 if (token === generation && position > 0) {
                     try { audio.currentTime = Math.min(position, Number.isFinite(audio.duration) ? Math.max(0, audio.duration - 0.1) : position); } catch (_) {}
                 }
             };
-            // 4.5 秒未開播立即切換備用音源，防止梯子節點卡死
-            const timer = setTimeout(() => { cleanup(); reject(new Error('音頻流超時')); }, 4500);
+            const timer = setTimeout(() => { cleanup(); reject(new Error('音频流超时')); }, 4500);
             audio.addEventListener('loadedmetadata', metadata);
             audio.addEventListener('playing', playing);
             audio.addEventListener('error', failed);
@@ -893,14 +893,13 @@
                 loadedKey = t.key;
             } else if (t.platform === 'local') {
                 const asset = await hostAssets.get(t.assetId);
-                if (!asset?.data) throw new Error('本地音頻文件缺失');
+                if (!asset?.data) throw new Error('本地音频文件缺失');
                 const blob = await (await fetch(asset.data)).blob();
                 if (signal.aborted) return;
                 objectUrl = URL.createObjectURL(blob);
                 await loadAudio(objectUrl, options.resume ? libData().position : 0, token, signal);
                 loadedKey = t.key;
             } else {
-                // 第一優先：並發獲取在線直鏈並嘗試開播
                 let played = false;
                 try {
                     const result = await MusicProviders.run('url', t.id, t.platform, { signal });
@@ -912,7 +911,6 @@
                     if (signal.aborted || token !== generation || firstErr.name === 'NotAllowedError') throw firstErr;
                 }
 
-                // 第二兜底：若梯子/海外節點無法播放該直鏈，自動跨曲庫搜索同名歌曲流暢接力
                 if (!played) {
                     const altRes = await MusicProviders.run('search', `${t.name} ${t.artist}`, 'kuwo', { page: 1, signal }).catch(() => null);
                     const altTrack = altRes?.tracks?.[0];
@@ -927,7 +925,7 @@
                         played = true;
                     }
                 }
-                if (!played) throw new Error('當前節點暫無可用音頻流');
+                if (!played) throw new Error('当前节点暂无可用音频流');
             }
 
             if (signal.aborted || token !== generation) return;
@@ -939,12 +937,12 @@
             if (signal.aborted || token !== generation) return;
             if (e.name === 'NotAllowedError') {
                 playerState.status = 'paused';
-                playerState.error = '請再次點擊播放按鈕';
+                playerState.error = '请再次点击播放按钮';
                 notifyChanged(false);
                 return;
             }
             playerState.status = 'error';
-            playerState.error = e.message || '暫無可用音源';
+            playerState.error = e.message || '暂无可用音源';
             notifyChanged(false);
         }
     }
@@ -976,7 +974,6 @@
 
     function next(manual = true) {
         const d = libData();
-        // 單曲循環模式下，無論怎麼切都單曲循環當前這一首
         if (d.mode === 'one') {
             const cur = currentTrack();
             if (cur) {
@@ -1003,7 +1000,6 @@
 
     function previous() {
         const d = libData();
-        // 單曲循環模式下，點擊上一首也鎖定單曲循環當前這一首
         if (d.mode === 'one') {
             const cur = currentTrack();
             if (cur) {
@@ -1046,12 +1042,10 @@
         edit: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>',
         shuffle: '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>',
         repeatOrder: '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m17 2 4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>',
-        // 截圖 31 同款帶「1」的單曲循環 SVG
         repeatOne: '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m17 2 4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/><path d="M11 10.5l1.2-1v5"/></svg>',
         search: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
         home: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6h-5v6H4a1 1 0 0 1-1-1z"/></svg>',
         user: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4.5 20c0-3.6 3.4-6 7.5-6s7.5 2.4 7.5 6"/></svg>',
-        userSolid: '<svg viewBox="0 0 24 24" width="36" height="36" fill="currentColor"><circle cx="12" cy="9" r="4.5"/><path d="M4 21c0-4.2 3.6-7 8-7s8 2.8 8 7"/></svg>',
         cloud: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>',
         plus: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
         play: '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M7 5v14l11-7z"/></svg>',
@@ -1064,9 +1058,10 @@
         next: '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><rect x="16.8" y="5.5" width="2.2" height="13" rx="1"/><path d="M5.5 6v12L15 12z"/></svg>',
         heart: '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/></svg>',
         heartFill: '<svg viewBox="0 0 24 24" width="21" height="21" fill="#ff5468" stroke="#ff5468" stroke-width="2"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/></svg>',
+        // 截圖 34 紅圈內的快捷聊天氣泡 SVG
+        quickChatBubble: '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M12 4.5c-4.7 0-8.5 3.2-8.5 7.2 0 2.1 1 4 2.7 5.3l-.8 2.6c-.1.4.3.7.7.5l3.1-1.4c.9.2 1.8.3 2.8.3 4.7 0 8.5-3.2 8.5-7.3S16.7 4.5 12 4.5zm-3.2 8a1.1 1.1 0 1 1 0-2.2 1.1 1.1 0 0 1 0 2.2zm3.2 0a1.1 1.1 0 1 1 0-2.2 1.1 1.1 0 0 1 0 2.2zm3.2 0a1.1 1.1 0 1 1 0-2.2 1.1 1.1 0 0 1 0 2.2z"/></svg>',
         shareArc: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9"/><path d="M13 11l7-7"/><path d="M15 4h5v5"/></svg>',
         queue: '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg>',
-        // 截圖 29、30 同款帶小三角的播放列表圖標
         queuePill: '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 5.5l4.5 2.5L4 10.5z" fill="currentColor" stroke="none"/><path d="M11 8h9M4 13.5h16M4 19h16"/></svg>',
         more: '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>',
         twoDotsV: '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><circle cx="12" cy="8.5" r="1.7"/><circle cx="12" cy="15.5" r="1.7"/></svg>',
@@ -1123,6 +1118,8 @@
         playerMode: 'vinyl',   // 'vinyl' | 'lyrics'
         playerBgColor: '#232c1d',
         playerMenuOpen: false,
+        quickInputOpen: false,
+        quickStickerOpen: false,
         stickerOpen: false,
         lyricScrolling: false,
         lyricTargetIdx: -1,
@@ -1167,7 +1164,6 @@
         return `<img ${cls ? `class="${cls}"` : ''} ${style ? `style="${style}"` : ''} src="${safeSrc}" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='${DEFAULT_COVER}'" alt="">`;
     }
 
-    // ── 获取底包中可用的表情包列表 ──
     function getAvailableChatStickers() {
         const list = [];
         const seen = new Set();
@@ -1206,7 +1202,6 @@
         return list.slice(0, 60);
     }
 
-    // ── 检查角色天气/位置是否开启并计算距离 ──
     function getTogetherDistanceSubtitle(c, activeRecordId, inChatTab = false) {
         const rec = (db.musicProfile.togetherHistory || []).find(r => r.id === activeRecordId);
         const mins = Math.max(1, Math.round((Number(rec?.durationSec) || 60) / 60));
@@ -1236,7 +1231,6 @@
         return `相距${km}公里,${tail}`;
     }
 
-    // ── 气泡逐条自动消失调度（避免一直挂在屏幕上） ──
     function scheduleBubbleAutoFade() {
         if (bubbleDecayTimer) clearTimeout(bubbleDecayTimer);
         if (!ui.together || !Array.isArray(ui.together.visibleBubbles) || !ui.together.visibleBubbles.length) return;
@@ -1299,7 +1293,7 @@
         `;
     }
 
-    // ── 邀请一起聽：發送邀請並調用 API 等對方同意後才進入雙人一起聽 ──
+    // ── 邀请一起听：发送邀请并调用 API 等对方同意后才进入双人一起听；只要挂着房间就持续计入时长 ──
     async function startTogetherSession(charId) {
         const c = (db.characters || []).find(x => x.id === charId);
         if (!c) return;
@@ -1307,7 +1301,6 @@
         db.musicProfile.togetherChats ||= {};
         db.musicProfile.togetherChats[c.id] ||= [];
 
-        // 新開啟一起聽會話時，當前會話消息與氣泡從零開始（歷史記錄仍保留在 togetherChats 供查看記錄回顧）
         const session = {
             charId: c.id,
             status: 'waiting',
@@ -1320,7 +1313,6 @@
         ui.together = session;
         renderApp();
 
-        // 向該角色聊天發送一條一起聽邀請消息
         const songDesc = cur ? `《${cur.name}》- ${cur.artist}` : '音乐';
         const invText = `[${c.myName || '我'}邀请你一起听${songDesc}]`;
         c.history ||= [];
@@ -1337,7 +1329,6 @@
         }
         if (typeof window.saveData === 'function') void window.saveData();
 
-        // 調用 API 詢問角色是否同意一起聽
         try {
             let replyText = '';
             if (typeof window.getApiConfigForFeature === 'function' && typeof window.fetchAiResponse === 'function') {
@@ -1363,7 +1354,6 @@
             const rejected = /^\[拒绝\]/.test(replyText) || (/拒绝|不想听|没空|不去|算了|不要一起/.test(replyText) && !/怎么会拒绝|不会拒绝/.test(replyText));
             const cleanReply = replyText.replace(/^\[拒绝\]\s*/, '');
 
-            // 將對方的同意/拒絕回覆也同步到聊天記錄
             if (cleanReply) {
                 const charReplyMsg = {
                     id: 'msg_' + (Date.now() + 1),
@@ -1386,7 +1376,6 @@
                 return;
             }
 
-            // 對方同意後，正式進入雙人一起聽
             const recId = uid();
             db.musicProfile.togetherHistory ||= [];
             db.musicProfile.togetherHistory.unshift({
@@ -1415,13 +1404,19 @@
             await saveLibrary();
             renderApp();
 
+            // 只要挂在一起听房间内就会持续累计时长（即使暂停播放也算时间）
             if (togetherDurationTimer) clearInterval(togetherDurationTimer);
             togetherDurationTimer = setInterval(() => {
                 if (!ui.together || !ui.together.activeRecordId) return;
                 const item = (db.musicProfile.togetherHistory || []).find(r => r.id === ui.together.activeRecordId);
-                if (item && ['playing', 'buffering'].includes(MusicPlayer.state.status)) {
+                if (item) {
                     item.durationSec = (Number(item.durationSec) || 0) + 15;
                     void saveLibrary();
+                    const statusEl = screenEl?.querySelector('.mp-together-status');
+                    const partnerObj = (db.characters || []).find(x => x.id === ui.together.charId);
+                    if (statusEl && partnerObj) {
+                        statusEl.textContent = getTogetherDistanceSubtitle(partnerObj, ui.together.activeRecordId, ui.together.subTab === 'chat');
+                    }
                 }
             }, 15000);
         } catch (err) {
@@ -1442,10 +1437,11 @@
         }
     }
 
-    // 退出一起聽：清空當前會話狀態，歷史記錄保留在 togetherChats / togetherHistory 供查看記錄查看
     function stopTogetherSession() {
         ui.together = null;
         ui.playerMenuOpen = false;
+        ui.quickInputOpen = false;
+        ui.quickStickerOpen = false;
         ui.stickerOpen = false;
         if (togetherDurationTimer) {
             clearInterval(togetherDurationTimer);
@@ -1457,7 +1453,6 @@
         }
     }
 
-    // 用戶連發多條消息（僅存入當前會話與歷史記錄，不觸發 AI）
     async function appendUserTogetherMessage(textVal, stickerUrl = '') {
         const session = ui.together;
         const c = (db.characters || []).find(x => x.id === session?.charId);
@@ -1482,7 +1477,6 @@
         renderApp();
     }
 
-    // 點擊右側「發送」按鈕才調用 API 讓 AI 回覆
     async function triggerTogetherAiReply() {
         const session = ui.together;
         const c = (db.characters || []).find(x => x.id === session?.charId);
@@ -1491,6 +1485,7 @@
 
         session.busy = true;
         ui.stickerOpen = false;
+        ui.quickStickerOpen = false;
         renderApp();
 
         try {
@@ -1744,12 +1739,13 @@
         `;
     }
 
-    // ── Render: 2. 「我的」界面 ──
+    // ── Render: 2. 「我的」界面（支持自定义背景图片与自定义模糊程度） ──
     function renderMinePage() {
         const p = db.musicProfile;
         const d = libData();
         const albums = d.playlists.filter(pl => pl.isAlbum);
         const userPlaylists = d.playlists.filter(pl => !pl.isAlbum);
+        const blurPx = Math.max(0, Math.min(30, Number(p.bgBlur) || 0));
 
         const albumsHtml = albums.length ? albums.map(al => {
             const cov = al.cover || findTrack(al.keys[0])?.cover || DEFAULT_COVER;
@@ -1781,7 +1777,7 @@
         `;
 
         return `
-            <div class="music-mine-bg-layer" style="background-image:url('${e(p.bgImage || p.userAvatar || DEFAULT_COVER)}');"></div>
+            <div class="music-mine-bg-layer" style="background-image:url('${e(p.bgImage || p.userAvatar || DEFAULT_COVER)}');${blurPx > 0 ? `filter:blur(${blurPx}px);transform:scale(1.06);` : ''}"></div>
             <div class="music-mine-veil-layer"></div>
             <header class="music-header">
                 <div class="music-header-left">
@@ -1910,7 +1906,7 @@
         `;
     }
 
-    // ── Render: 底部悬浮胶囊播放器 + 矮底栏（1:1 还原截图 29、30） ──
+    // ── Render: 底部悬浮胶囊播放器（歌名/歌手超长自动向左滑过） ──
     function renderBottomDock() {
         if (['detail', 'togetherRecords', 'togetherHistoryDetail'].includes(ui.subView)) return '';
         const cur = MusicPlayer.current();
@@ -1921,14 +1917,20 @@
         const circumference = 2 * Math.PI * 13;
         const dashOffset = circumference * (1 - pct / 100);
 
+        const fullLabel = cur ? `${cur.name} - ${cur.artist}` : '';
+        const isLongText = fullLabel.length > 18;
+
         const pillBarHtml = cur ? `
             <div class="music-pill-bar-wrap">
                 <div class="music-pill-bar" data-act="open-player">
                     <div class="music-pill-vinyl" data-playing="${isPlaying ? '1' : '0'}">
                         ${coverImgTag(cur.cover || DEFAULT_COVER)}
                     </div>
-                    <div class="music-pill-text">
-                        ${e(cur.name)} <span>- ${e(cur.artist)}</span>
+                    <div class="music-pill-marquee-box ${isLongText ? 'is-scrolling' : ''}">
+                        <div class="music-pill-text">
+                            ${e(cur.name)} <span>- ${e(cur.artist)}</span>
+                            ${isLongText ? `&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;${e(cur.name)} <span>- ${e(cur.artist)}</span>` : ''}
+                        </div>
                     </div>
                     <div class="music-pill-actions">
                         <button type="button" class="music-pill-ring-btn" data-act="toggle-play" aria-label="播放或暂停">
@@ -1959,7 +1961,7 @@
         `;
     }
 
-    // ── Render: 4. 全屏黑胶 & 一起听（无闪烁、歌词不显示歌名歌手、气泡自动淡出） ──
+    // ── Render: 4. 全屏黑胶 & 一起听 ──
     function renderFullPlayer() {
         const cur = MusicPlayer.current();
         if (!ui.playerOpen || !cur) return '';
@@ -1983,16 +1985,17 @@
             });
         }
         const useCustomBg = p.playerBgMode === 'custom' && !!p.playerCustomBg;
-        const playerStyle = useCustomBg
-            ? `background-image:url('${e(p.playerCustomBg)}');`
-            : `background-color:${ui.playerBgColor};`;
+        const pBlurPx = Math.max(0, Math.min(30, Number(p.playerBgBlur) || 0));
+        const customBgLayerHtml = useCustomBg
+            ? `<div class="mp-custom-bg-img" style="background-image:url('${e(p.playerCustomBg)}');${pBlurPx > 0 ? `filter:blur(${pBlurPx}px);` : ''}"></div><div class="mp-custom-bg-veil"></div>`
+            : '';
+        const playerStyle = useCustomBg ? '' : `background-color:${ui.playerBgColor};`;
 
         const partner = ui.together ? (db.characters || []).find(x => x.id === ui.together.charId) : null;
         const isChatTab = !!(ui.together && ui.together.subTab === 'chat');
         const animClass = ui.playerAnimateIn ? 'animate-in' : '';
         ui.playerAnimateIn = false;
 
-        // 一起听双头像区（仅当对方同意后 status === 'active' 才显示）
         let togetherHeaderHtml = '';
         if (ui.together && ui.together.status === 'active' && partner) {
             const statusText = getTogetherDistanceSubtitle(partner, ui.together.activeRecordId, isChatTab);
@@ -2016,14 +2019,15 @@
             ? `<button type="button" class="mp-top-btn" data-act="toggle-player-menu" aria-label="更多">${SVG.twoDotsV}</button>`
             : `<button type="button" class="mp-top-btn" data-act="open-share-sheet" aria-label="分享">${SVG.shareArc}</button>`;
 
+        // 「退出一起听」放在「听歌背景设置」下面
         const popoverHtml = (isActiveTogether && ui.playerMenuOpen) ? `
             <div class="mp-popover-backdrop" data-act="close-player-menu"></div>
             <div class="mp-popover-menu">
                 <button type="button" class="mp-popover-item" data-act="open-together-records">${SVG.history}<span>查看记录</span></button>
-                <button type="button" class="mp-popover-item" data-act="end-together">${SVG.exitDoor}<span>退出一起听</span></button>
                 <button type="button" class="mp-popover-item" data-act="invite-another-together">${SVG.inviteUser}<span>邀请别人一起听</span></button>
                 <button type="button" class="mp-popover-item" data-act="open-share-sheet">${SVG.shareArc}<span>分享歌曲</span></button>
                 <button type="button" class="mp-popover-item" data-act="open-player-bg-sheet">${SVG.imageIcon}<span>听歌背景设置</span></button>
+                <button type="button" class="mp-popover-item" data-act="end-together">${SVG.exitDoor}<span>退出一起听</span></button>
             </div>
         ` : '';
 
@@ -2036,7 +2040,7 @@
             </div>
         ` : '';
 
-        // ── 分支 A：一起听聊天页面 ──
+        // ── 分支 A：一起听完整聊天页面（表情包在输入框下面） ──
         if (isActiveTogether && isChatTab && partner) {
             const chatList = ui.together.sessionMessages || [];
             const msgsHtml = chatList.length ? chatList.map(m => {
@@ -2063,7 +2067,7 @@
 
             return `
                 <div class="music-player mp-lumen ${animClass}" style="${playerStyle}">
-                    ${useCustomBg ? '<div class="mp-custom-bg-veil"></div>' : ''}
+                    ${customBgLayerHtml}
                     <div class="mp-top">
                         <button type="button" class="mp-top-btn" data-act="close-player" aria-label="收起">${SVG.down}</button>
                         <div class="mp-top-center"></div>
@@ -2083,21 +2087,21 @@
                             </div>
                         </div>
                         <div class="mp-tog-chat-scroll" id="ovo-tog-chat-scroll">${msgsHtml}</div>
-                        ${stickerDrawerHtml}
                         <div class="mp-tog-input-row">
                             <div class="mp-tog-input-pill">
-                                <input id="ovo-tog-chat-inp" type="text" placeholder="输入消息，回车可连发多句…" autocomplete="off" ${ui.together.busy ? 'disabled' : ''}>
+                                <input id="ovo-tog-chat-inp" type="text" placeholder="请输入消息内容" autocomplete="off" ${ui.together.busy ? 'disabled' : ''}>
                                 <button type="button" class="mp-tog-emoji-btn" data-act="toggle-tog-sticker" aria-label="表情包">${SVG.smiley}</button>
                             </div>
                             <button type="button" class="mp-tog-send-btn" data-act="send-tog-api" ${ui.together.busy ? 'disabled' : ''}>${ui.together.busy ? '…' : '发送'}</button>
                         </div>
+                        ${stickerDrawerHtml}
                     </div>
                     ${togBottomSwitcherHtml}
                 </div>
             `;
         }
 
-        // ── 分支 B：黑胶 / 歌词听歌页面（歌词模式下顶部不显示歌名与歌手） ──
+        // ── 分支 B：黑胶 / 歌词听歌页面 ──
         const lyrics = MusicPlayer.state.lyric;
         let activeLrcIdx = -1;
         for (let i = 0; i < lyrics.length; i++) {
@@ -2113,9 +2117,32 @@
             </div>
         ` : '';
 
+        // 快捷弹窗输入框 + 下方表情包面板（Matching Screenshots 35, 36, 37）
+        const quickStickers = ui.quickStickerOpen ? getAvailableChatStickers() : [];
+        const quickInputOverlayHtml = (isActiveTogether && ui.quickInputOpen) ? `
+            <div class="mp-quick-input-overlay" id="ovo-quick-input-ov">
+                <div class="mp-quick-input-sheet">
+                    <div class="mp-quick-bar-row">
+                        <div class="mp-quick-pill">
+                            <input id="ovo-quick-chat-inp" type="text" placeholder="请输入消息内容" autocomplete="off" ${ui.together.busy ? 'disabled' : ''}>
+                            <button type="button" class="mp-tog-emoji-btn" data-act="toggle-quick-sticker" aria-label="表情包">${SVG.smiley}</button>
+                        </div>
+                        <button type="button" class="mp-tog-send-btn" data-act="send-quick-api" ${ui.together.busy ? 'disabled' : ''}>${ui.together.busy ? '…' : '发送'}</button>
+                    </div>
+                    ${ui.quickStickerOpen ? `
+                        <div class="mp-quick-sticker-panel">
+                            ${quickStickers.length
+                                ? `<div class="mp-sticker-grid">${quickStickers.map(st => `<button type="button" class="mp-sticker-item" data-send-quick-sticker="${e(st.url)}"><img src="${e(st.url)}" referrerpolicy="no-referrer" alt=""></button>`).join('')}</div>`
+                                : '<div style="text-align:center;padding:18px 0;color:rgba(255,255,255,0.55);font-size:12px;">聊天页面暂未收藏表情包</div>'}
+                        </div>
+                    ` : ''}
+                </div>
+            </div>
+        ` : '';
+
         return `
             <div class="music-player mp-lumen ${animClass}" style="${playerStyle}">
-                ${useCustomBg ? '<div class="mp-custom-bg-veil"></div>' : ''}
+                ${customBgLayerHtml}
                 <div class="mp-top">
                     <button type="button" class="mp-top-btn" data-act="close-player" aria-label="收起">${SVG.down}</button>
                     <div class="mp-top-center"></div>
@@ -2138,8 +2165,8 @@
                         ${guideHtml}
                         <div class="mp-lyrics" id="ovo-lumen-lyrics">
                             ${lyrics.length
-                                ? lyrics.map((l, i) => `<div class="mp-lyric-line" ${i === activeLrcIdx ? 'data-active="1"' : ''} data-lrc-idx="${i}" data-seek-lrc="${l.time}">${e(l.text)}</div>`).join('')
-                                : `<div style="text-align:center;padding-top:90px;color:rgba(255,255,255,0.45);font-size:14px;" data-act="toggle-vinyl-lyrics">${e(MusicPlayer.state.lyricText || '纯音乐 / 暂未获取到歌词')}</div>`}
+                                ? lyrics.map((l, i) => `<div class="mp-lyric-line" ${i === activeLrcIdx ? 'data-active="1"' : ''} data-lrc-idx="${i}">${e(l.text)}</div>`).join('')
+                                : `<div style="text-align:center;padding-top:90px;color:rgba(255,255,255,0.45);font-size:14px;">${e(MusicPlayer.state.lyricText || '纯音乐 / 暂未获取到歌词')}</div>`}
                         </div>
                     </div>
                 </div>
@@ -2149,6 +2176,7 @@
                         <div class="mp-song-sub">${e(cur.artist)}</div>
                     </div>
                     <div class="mp-meta-actions">
+                        ${isActiveTogether ? `<button type="button" class="mp-tog-quick-btn" data-act="open-quick-input" aria-label="发消息">${SVG.quickChatBubble}</button>` : ''}
                         <button type="button" class="mp-meta-btn" id="ovo-player-heart-btn" data-act="toggle-like-cur" aria-label="喜欢">${isLiked ? SVG.heartFill : SVG.heart}</button>
                     </div>
                 </div>
@@ -2174,6 +2202,7 @@
                     <button type="button" class="mp-ctrl-side" data-act="open-queue" aria-label="播放列表">${SVG.queue}</button>
                 </div>
                 ${togBottomSwitcherHtml}
+                ${quickInputOverlayHtml}
             </div>
         `;
     }
@@ -2279,7 +2308,7 @@
         `;
     }
 
-    // ── Render: 6. 查看某个角色的一起听历史聊天记录（点击记录卡片进入） ──
+    // ── Render: 6. 查看某个角色的一起听历史聊天记录 ──
     function renderTogetherHistoryDetailSubView() {
         const p = db.musicProfile;
         const cid = ui.historyDetailCharId;
@@ -2340,6 +2369,7 @@
     function openPlayerBgSheet() {
         const p = db.musicProfile;
         const mode = p.playerBgMode || 'cover';
+        const blurVal = Math.max(0, Math.min(30, Number(p.playerBgBlur) || 0));
         openSheet('听歌页面背景', `
             <div style="font-size:12px;color:var(--c-music-accent);">背景模式</div>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
@@ -2348,6 +2378,11 @@
             </div>
             <div style="font-size:12px;color:var(--c-music-accent);margin-top:4px;">自定义背景图链接 URL</div>
             <input id="pbg-custom-url" class="music-field" value="${e(p.playerCustomBg || '')}" placeholder="https://...">
+            <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--c-music-accent);margin-top:4px;">
+                <span>背景模糊程度</span>
+                <span id="pbg-blur-label">${blurVal}px</span>
+            </div>
+            <input id="pbg-blur-range" class="music-range" type="range" min="0" max="30" value="${blurVal}">
             <button type="button" class="music-primary-btn" data-act="save-player-bg">保存背景设置</button>
         `);
     }
@@ -2396,6 +2431,7 @@
 
     function openEditProfileSheet() {
         const p = db.musicProfile;
+        const blurVal = Math.max(0, Math.min(30, Number(p.bgBlur) || 0));
         openSheet('编辑主页资料', `
             <div style="font-size:12px;color:var(--c-music-accent);">我的网名</div>
             <input id="prof-unick" class="music-field" value="${e(p.userNickname)}" placeholder="输入网名">
@@ -2403,8 +2439,13 @@
             <input id="prof-sig" class="music-field" value="${e(p.signature)}" placeholder="生きた証は眠る">
             <div style="font-size:12px;color:var(--c-music-accent);">头像链接 URL</div>
             <input id="prof-uava" class="music-field" value="${e(p.userAvatar)}" placeholder="https://...">
-            <div style="font-size:12px;color:var(--c-music-accent);">主页背景模糊底图 URL</div>
+            <div style="font-size:12px;color:var(--c-music-accent);">主页背景图片 URL</div>
             <input id="prof-bg" class="music-field" value="${e(p.bgImage)}" placeholder="https://...">
+            <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--c-music-accent);">
+                <span>背景模糊程度</span>
+                <span id="prof-blur-label">${blurVal}px</span>
+            </div>
+            <input id="prof-blur-range" class="music-range" type="range" min="0" max="30" value="${blurVal}">
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
                 <div>
                     <div style="font-size:11px;color:var(--c-music-accent);margin-bottom:4px;">听歌数</div>
@@ -2453,7 +2494,8 @@
                 <button type="button" class="music-opt-row" style="justify-content:center;font-weight:${mode === 'light' ? '700' : '400'};" data-set-theme="light">日间白昼</button>
                 <button type="button" class="music-opt-row" style="justify-content:center;font-weight:${mode === 'dark' ? '700' : '400'};" data-set-theme="dark">夜间暗色</button>
             </div>
-            <button type="button" class="music-opt-row" data-act="open-player-bg-sheet">听歌页面背景（跟随封面 / 自定义图片）</button>
+            <button type="button" class="music-opt-row" data-act="edit-profile">主页背景图片与模糊程度设置</button>
+            <button type="button" class="music-opt-row" data-act="open-player-bg-sheet">听歌页面背景（跟随封面 / 自定义图片与模糊度）</button>
             <div style="font-size:12px;color:var(--c-music-accent);">默认解析线路（免费直链）</div>
             <select id="set-provider" class="music-field">
                 ${MusicProviders.all().map(pr => `<option value="${e(pr.id)}" ${pr.id === s.provider ? 'selected' : ''}>${e(pr.name)}</option>`).join('')}
@@ -2485,10 +2527,10 @@
         }
     }
 
-    // 局部无缝切换黑胶与歌词（零重绘闪烁，立即定位到当前歌词句）
     function toggleVinylLyricsInPlace() {
         ui.lyricScrolling = false;
         ui.lyricTargetIdx = -1;
+        screenEl.querySelector('.mp-lyric-seek-guide')?.remove();
         ui.playerMode = ui.playerMode === 'lyrics' ? 'vinyl' : 'lyrics';
         const vinylStage = document.getElementById('ovo-stage-vinyl');
         const lyricsStage = document.getElementById('ovo-stage-lyrics');
@@ -2503,7 +2545,6 @@
         }
     }
 
-    // 局部同步播放/暂停状态（绝不整页重绘）
     function syncPlaybackDomInPlace() {
         if (!screenEl) return;
         const isPlaying = ['playing', 'buffering'].includes(MusicPlayer.state.status);
@@ -2610,8 +2651,10 @@
             });
         }
 
+        // 歌词：只有手指滑动才出现时间和播放按钮，单纯点击只会切回黑胶
         const lrcBox = document.getElementById('ovo-lumen-lyrics');
         if (lrcBox) {
+            let touchStartY = 0, hasDragged = false;
             const updateCenterLyric = () => {
                 const boxRect = lrcBox.getBoundingClientRect();
                 const midY = boxRect.top + boxRect.height / 2;
@@ -2635,18 +2678,26 @@
                     }
                 }
             };
-            lrcBox.addEventListener('touchstart', () => {
-                ui.lyricScrolling = true;
-                clearTimeout(lyricScrollTimer);
-                updateCenterLyric();
-                if (!screenEl.querySelector('.mp-lyric-seek-guide')) {
-                    const wrap = document.getElementById('ovo-stage-lyrics');
-                    const line = MusicPlayer.state.lyric[ui.lyricTargetIdx >= 0 ? ui.lyricTargetIdx : 0];
-                    if (wrap && line) {
-                        const guideDiv = document.createElement('div');
-                        guideDiv.className = 'mp-lyric-seek-guide';
-                        guideDiv.innerHTML = `<span class="mp-lyric-seek-time">${fmtDuration(line.time)}</span><span class="mp-lyric-seek-line"></span><button type="button" class="mp-lyric-seek-play" data-seek-lrc="${line.time}" aria-label="从此处播放">${SVG.play}</button>`;
-                        wrap.insertBefore(guideDiv, lrcBox);
+            lrcBox.addEventListener('touchstart', ev => {
+                touchStartY = ev.touches[0].clientY;
+                hasDragged = false;
+            }, { passive: true });
+            lrcBox.addEventListener('touchmove', ev => {
+                const moveY = Math.abs(ev.touches[0].clientY - touchStartY);
+                if (moveY > 10) {
+                    hasDragged = true;
+                    ui.lyricScrolling = true;
+                    clearTimeout(lyricScrollTimer);
+                    updateCenterLyric();
+                    if (!screenEl.querySelector('.mp-lyric-seek-guide')) {
+                        const wrap = document.getElementById('ovo-stage-lyrics');
+                        const line = MusicPlayer.state.lyric[ui.lyricTargetIdx >= 0 ? ui.lyricTargetIdx : 0];
+                        if (wrap && line) {
+                            const guideDiv = document.createElement('div');
+                            guideDiv.className = 'mp-lyric-seek-guide';
+                            guideDiv.innerHTML = `<span class="mp-lyric-seek-time">${fmtDuration(line.time)}</span><span class="mp-lyric-seek-line"></span><button type="button" class="mp-lyric-seek-play" data-seek-lrc="${line.time}" aria-label="从此处播放">${SVG.play}</button>`;
+                            wrap.insertBefore(guideDiv, lrcBox);
+                        }
                     }
                 }
             }, { passive: true });
@@ -2662,6 +2713,10 @@
             }, { passive: true });
             lrcBox.addEventListener('click', ev => {
                 if (ev.target.closest('[data-seek-lrc]')) return;
+                if (hasDragged) {
+                    hasDragged = false;
+                    return;
+                }
                 toggleVinylLyricsInPlace();
             });
         }
@@ -2676,6 +2731,27 @@
             }
         });
 
+        screenEl.addEventListener('input', ev => {
+            if (ev.target.id === 'ovo-search-input') {
+                const val = ev.target.value;
+                ui.searchQuery = val;
+                if (!val.trim()) {
+                    ui.searchResults = [];
+                    ui.searchError = '';
+                    ui.searchLoading = false;
+                    renderApp();
+                    const inp = document.getElementById('ovo-search-input');
+                    if (inp) inp.focus();
+                }
+            } else if (ev.target.id === 'prof-blur-range') {
+                const lbl = document.getElementById('prof-blur-label');
+                if (lbl) lbl.textContent = `${ev.target.value}px`;
+            } else if (ev.target.id === 'pbg-blur-range') {
+                const lbl = document.getElementById('pbg-blur-label');
+                if (lbl) lbl.textContent = `${ev.target.value}px`;
+            }
+        });
+
         screenEl.addEventListener('keydown', async ev => {
             if (ev.target.id === 'ovo-tog-chat-inp' && ev.key === 'Enter') {
                 ev.preventDefault();
@@ -2686,14 +2762,29 @@
                     const nextInp = document.getElementById('ovo-tog-chat-inp');
                     if (nextInp) nextInp.focus();
                 }
+            } else if (ev.target.id === 'ovo-quick-chat-inp' && ev.key === 'Enter') {
+                ev.preventDefault();
+                const val = ev.target.value;
+                if (val.trim()) {
+                    ev.target.value = '';
+                    await appendUserTogetherMessage(val);
+                    const nextInp = document.getElementById('ovo-quick-chat-inp');
+                    if (nextInp) nextInp.focus();
+                }
             }
         });
 
         screenEl.addEventListener('click', async ev => {
-            const el = ev.target.closest('[data-act], [data-tab], [data-tog-subtab], [data-play-key], [data-open-rec], [data-open-chart], [data-open-list], [data-hot-kw], [data-song-menu], [data-del-recent], [data-toggle-heart], [data-set-theme], [data-set-pbg-mode], [data-invite-char], [data-reinvite-char], [data-del-tog-rec], [data-view-tog-chat], [data-send-tog-sticker], [data-share-to-cid], [data-share-to-mom], [data-seek-lrc], #ovo-progress-slider, #ovo-sheet-ov');
+            const el = ev.target.closest('[data-act], [data-tab], [data-tog-subtab], [data-play-key], [data-open-rec], [data-open-chart], [data-open-list], [data-hot-kw], [data-song-menu], [data-del-recent], [data-toggle-heart], [data-set-theme], [data-set-pbg-mode], [data-invite-char], [data-reinvite-char], [data-del-tog-rec], [data-view-tog-chat], [data-send-tog-sticker], [data-send-quick-sticker], [data-share-to-cid], [data-share-to-mom], [data-seek-lrc], #ovo-progress-slider, #ovo-sheet-ov, #ovo-quick-input-ov');
             if (!el) return;
 
             if (el.id === 'ovo-sheet-ov' && ev.target === el) { closeSheet(); return; }
+            if (el.id === 'ovo-quick-input-ov' && ev.target === el) {
+                ui.quickInputOpen = false;
+                ui.quickStickerOpen = false;
+                renderApp();
+                return;
+            }
 
             if (el.id === 'ovo-progress-slider') {
                 const rect = el.getBoundingClientRect();
@@ -2729,6 +2820,8 @@
             if (el.dataset.togSubtab && ui.together) {
                 ui.together.subTab = el.dataset.togSubtab;
                 ui.stickerOpen = false;
+                ui.quickInputOpen = false;
+                ui.quickStickerOpen = false;
                 renderApp();
                 return;
             }
@@ -2736,6 +2829,14 @@
             if (el.dataset.sendTogSticker) {
                 const url = el.dataset.sendTogSticker;
                 ui.stickerOpen = false;
+                await appendUserTogetherMessage('', url);
+                return;
+            }
+
+            if (el.dataset.sendQuickSticker) {
+                const url = el.dataset.sendQuickSticker;
+                ui.quickStickerOpen = false;
+                ui.quickInputOpen = false;
                 await appendUserTogetherMessage('', url);
                 return;
             }
@@ -2978,6 +3079,7 @@
             if (act === 'exit-app') {
                 ui.playerOpen = false;
                 ui.playerMenuOpen = false;
+                ui.quickInputOpen = false;
                 closeSheet();
                 screenEl.classList.remove('active');
                 renderFloatBall();
@@ -3013,6 +3115,7 @@
             } else if (act === 'close-player') {
                 ui.playerOpen = false;
                 ui.playerMenuOpen = false;
+                ui.quickInputOpen = false;
                 renderApp();
             } else if (act === 'toggle-vinyl-lyrics') {
                 toggleVinylLyricsInPlace();
@@ -3121,6 +3224,23 @@
             } else if (act === 'close-player-menu') {
                 ui.playerMenuOpen = false;
                 renderApp();
+            } else if (act === 'open-quick-input') {
+                ui.quickInputOpen = true;
+                ui.quickStickerOpen = false;
+                renderApp();
+                setTimeout(() => document.getElementById('ovo-quick-chat-inp')?.focus(), 40);
+            } else if (act === 'toggle-quick-sticker') {
+                ui.quickStickerOpen = !ui.quickStickerOpen;
+                renderApp();
+            } else if (act === 'send-quick-api') {
+                const inp = document.getElementById('ovo-quick-chat-inp');
+                const pendingText = inp ? inp.value.trim() : '';
+                ui.quickInputOpen = false;
+                ui.quickStickerOpen = false;
+                if (pendingText) {
+                    await appendUserTogetherMessage(pendingText);
+                }
+                await triggerTogetherAiReply();
             } else if (act === 'toggle-tog-sticker') {
                 ui.stickerOpen = !ui.stickerOpen;
                 renderApp();
@@ -3157,7 +3277,9 @@
                 openPlayerBgSheet();
             } else if (act === 'save-player-bg') {
                 const url = document.getElementById('pbg-custom-url')?.value.trim() || '';
+                const blurVal = Number(document.getElementById('pbg-blur-range')?.value);
                 db.musicProfile.playerCustomBg = OVOMusicCore.mediaUrl(url);
+                if (!isNaN(blurVal)) db.musicProfile.playerBgBlur = Math.max(0, Math.min(30, blurVal));
                 if (db.musicProfile.playerCustomBg && db.musicProfile.playerBgMode !== 'custom') {
                     db.musicProfile.playerBgMode = 'custom';
                 }
@@ -3176,6 +3298,8 @@
                 p.signature = document.getElementById('prof-sig')?.value.trim() || '';
                 p.userAvatar = document.getElementById('prof-uava')?.value.trim() || p.userAvatar;
                 p.bgImage = document.getElementById('prof-bg')?.value.trim() || p.bgImage;
+                const blurVal = Number(document.getElementById('prof-blur-range')?.value);
+                if (!isNaN(blurVal)) p.bgBlur = Math.max(0, Math.min(30, blurVal));
                 const pc = Number(document.getElementById('prof-play')?.value);
                 const lv = Number(document.getElementById('prof-lv')?.value);
                 const fl = Number(document.getElementById('prof-fol')?.value);
@@ -3263,21 +3387,6 @@
             }
         });
 
-        screenEl.addEventListener('input', ev => {
-            if (ev.target.id === 'ovo-search-input') {
-                const val = ev.target.value;
-                ui.searchQuery = val;
-                if (!val.trim()) {
-                    ui.searchResults = [];
-                    ui.searchError = '';
-                    ui.searchLoading = false;
-                    renderApp();
-                    const inp = document.getElementById('ovo-search-input');
-                    if (inp) inp.focus();
-                }
-            }
-        });
-
         screenEl.addEventListener('submit', async ev => {
             ev.preventDefault();
             if (ev.target.id === 'ovo-search-form') {
@@ -3320,7 +3429,6 @@
             const dur = (Number.isFinite(MusicPlayer.audio?.duration) && MusicPlayer.audio.duration > 0) ? MusicPlayer.audio.duration : (cur.duration || 1);
             const pct = Math.max(0, Math.min(100, (pos / dur) * 100));
 
-            // 更新悬浮胶囊播放环进度
             const ringProg = document.getElementById('ovo-pill-ring-prog');
             if (ringProg) {
                 const c = 2 * Math.PI * 13;
