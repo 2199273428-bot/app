@@ -708,8 +708,7 @@
 
     const MusicLibrary = { init: initLibrary, data: libData, find: findTrack, remember: rememberTracks, save: saveLibrary, like: toggleLikeTrack, create: createPlaylist, add: addToPlaylist, importFiles, exportData, uid };
     window.MusicLibrary = MusicLibrary;
-
-    // ═══════════════════════════════════════════════════════════════════
+        // ═══════════════════════════════════════════════════════════════════
     // 4. MusicPlayer（单曲循环 + 彻底停止销毁流 + 全并发秒出歌词）
     // ═══════════════════════════════════════════════════════════════════
     const playerState = { status: 'idle', error: '', route: '', quality: '', trial: false, lyric: [], translation: [], lyricText: '', lyricOffset: 0, queueIndex: 0, timer: 0, endAfterSong: false };
@@ -1011,7 +1010,11 @@
         if (navigator.mediaSession) {
             try { navigator.mediaSession.playbackState = 'none'; } catch (_) {}
         }
-        renderFloatBall();
+        if (floatEl) {
+            floatEl.hidden = true;
+            floatEl.style.display = 'none';
+            floatEl.innerHTML = '';
+        }
         notifyChanged(true);
     }
 
@@ -1084,8 +1087,9 @@
 
     const MusicPlayer = { init: initPlayer, state: playerState, current: currentTrack, play, pause, stop: stopAndDismiss, resume, next, previous, seek, get audio() { return audio; } };
     window.MusicPlayer = MusicPlayer;
-        // ═══════════════════════════════════════════════════════════════════
-    // 5. 纯 SVG 图标库与全功能 UI 渲染器（第 2 / 2 部分）
+
+    // ═══════════════════════════════════════════════════════════════════
+    // 5. 纯 SVG 图标库与全功能 UI 渲染器
     // ═══════════════════════════════════════════════════════════════════
     const e = OVOMusicCore.escape;
     const DEFAULT_COVER = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#4e5d46"/><stop offset="100%" stop-color="#273122"/></linearGradient></defs><rect width="300" height="300" fill="url(#g)"/><circle cx="150" cy="150" r="64" fill="none" stroke="rgba(255,255,255,0.4)" stroke-width="10"/><circle cx="150" cy="150" r="18" fill="rgba(255,255,255,0.85)"/></svg>');
@@ -1185,7 +1189,7 @@
         searchResults: [],
         searchLoading: false,
         searchError: '',
-        together: null,        // { charId, status: 'active', activeRecordId, subTab: 'music' | 'chat', busy: false, visibleBubbles: [] }
+        together: null,        // { charId, status: 'active', activeRecordId, subTab: 'music' | 'chat', busy: false, sessionMessages: [], visibleBubbles: [] }
         recordsManage: false,
         ptrRefreshing: false,
         sheetHtml: ''
@@ -1220,6 +1224,47 @@
     function coverImgTag(src, cls = '', style = '') {
         const safeSrc = e(src || DEFAULT_COVER);
         return `<img ${cls ? `class="${cls}"` : ''} ${style ? `style="${style}"` : ''} src="${safeSrc}" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='${DEFAULT_COVER}'" alt="">`;
+    }
+
+    // ── 聊天消息时间戳格式化（今天几点 / 昨天 几点 / 几月几号 / 几年几月几号） ──
+    function formatChatBubbleTime(ts) {
+        const d = new Date(Number(ts) || Date.now());
+        const now = new Date();
+        const hm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+        const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+        const dayStart = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+        const diffDays = Math.round((todayStart - dayStart) / 86400000);
+        if (diffDays === 0) return hm;
+        if (diffDays === 1) return `昨天 ${hm}`;
+        if (d.getFullYear() === now.getFullYear()) {
+            return `${d.getMonth() + 1}月${d.getDate()}日 ${hm}`;
+        }
+        return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日 ${hm}`;
+    }
+
+    function renderTogetherMessageListWithTime(list, userAva, partnerAva, isLightBg = false) {
+        if (!Array.isArray(list) || !list.length) return '';
+        let lastTs = 0;
+        return list.map(m => {
+            const ts = Number(m.time) || Date.now();
+            let timeHtml = '';
+            if (!lastTs || ts - lastTs > 300000) {
+                timeHtml = `<div class="mp-chat-time-divider">${e(formatChatBubbleTime(ts))}</div>`;
+            }
+            lastTs = ts;
+            const mine = m.role === 'user';
+            const innerHtml = m.stickerUrl
+                ? `<img class="mp-chat-sticker-img" src="${e(m.stickerUrl)}" referrerpolicy="no-referrer" alt="">`
+                : isLightBg
+                    ? `<div style="max-width:74%;padding:10px 14px;border-radius:18px;background:${mine ? 'var(--c-music-primary-dim)' : 'var(--c-music-surface)'};color:var(--c-music-text);font-size:13.5px;line-height:1.45;word-break:break-word;">${e(m.content)}</div>`
+                    : `<div class="mp-chat-msg-bubble">${e(m.content)}</div>`;
+            return `${timeHtml}
+                <div class="mp-chat-msg-row ${mine ? 'mine' : ''}">
+                    <div class="mp-chat-msg-ava">${coverImgTag(mine ? userAva : partnerAva)}</div>
+                    ${innerHtml}
+                </div>
+            `;
+        }).join('');
     }
 
     // ── 与聊天页表情包完全同步 ──
@@ -1321,7 +1366,7 @@
         return list.slice(0, 120);
     }
 
-    // ── 一起听键盘弹起/收起适配（收回键盘时快捷输入框自动消失） ──
+    // ── 一起听与设置弹窗键盘顶起适配 ──
     function applyMusicKeyboardOffset(nextH) {
         const prevH = musicKbHeight;
         musicKbHeight = Math.max(0, Math.round(Number(nextH) || 0));
@@ -1357,6 +1402,12 @@
             if (chatBox && musicKbHeight > 0) {
                 setTimeout(() => { chatBox.scrollTop = chatBox.scrollHeight; }, 30);
             }
+        }
+
+        // 3. 底部弹窗（编辑资料 / 音乐设置等）随键盘顶起
+        const sheetBox = screenEl.querySelector('.music-sheet-box');
+        if (sheetBox) {
+            sheetBox.style.transform = musicKbHeight > 0 ? `translateY(-${musicKbHeight}px)` : '';
         }
     }
 
@@ -1468,48 +1519,63 @@
         }, 15000);
     }
 
-    // ── 与 404 聊天记录双向互通工具 ──
-    function getSyncedChatMessages(c) {
-        if (!c) return [];
-        const myN = c.myName || '我';
-        const chN = c.realName || c.name || 'TA';
-        const res = [];
-        (Array.isArray(c.history) ? c.history : []).forEach(m => {
+    // ── 提取 404 聊天中的近期记忆供 API 感知（不搬运气泡到一起听界面） ──
+    function getChar404MemorySnippet(c) {
+        if (!c || !Array.isArray(c.history)) return '';
+        const lines = [];
+        c.history.slice(-24).forEach(m => {
             if (!m || m.role === 'system') return;
             const raw = String(m.content || '').trim();
-            if (!raw) return;
-            if (/^\[system/i.test(raw)) return;
-            if (m.musicTogether || /^\[[^\]]*(?:邀请你一起听|邀請你一起聽)/.test(raw)) return;
-            if (m.musicShare || /^\[[^\]]*分享了歌曲/.test(raw)) return;
-
-            let clean = raw;
-            if (m.role === 'assistant') {
-                clean = clean.replace(/^\[[^\[\]：:]+?的消息[：:]\s*([\s\S]+?)\]$/, '$1').trim();
-            } else if (m.role === 'user') {
-                clean = clean.replace(/^\[[^\[\]：:]+?(?:的消息|发送了)[：:]\s*([\s\S]+?)\]$/, '$1').trim();
+            if (!raw || /^\[system/i.test(raw)) return;
+            const clean = raw
+                .replace(/^\[[^\[\]：:]+?(?:的消息|发送了)[：:]\s*([\s\S]+?)\]$/, '$1')
+                .trim();
+            if (clean) {
+                lines.push(`${m.role === 'assistant' ? (c.realName || c.name || 'TA') : (c.myName || '我')}: ${clean.slice(0, 120)}`);
             }
-            let stickerUrl = m.stickerUrl || '';
-            if (!stickerUrl) {
-                const sm = clean.match(/^\[[^\[\]：:]+?的表情包[：:]\s*([^\[\]]+?)\]$/);
-                if (sm) {
-                    const hit = getAvailableChatStickers().find(s => s.name === sm[1].trim());
-                    if (hit) stickerUrl = hit.url;
-                }
-            }
-            clean = clean.replace(new RegExp(`^\\[(?:${myN}|${chN})的消息[：:]\\s*([\\s\\S]+?)\\]$`), '$1').trim();
-            if (!clean && !stickerUrl) return;
-            res.push({
-                id: m.id || uid(),
-                role: m.role === 'assistant' ? 'assistant' : 'user',
-                content: clean,
-                stickerUrl,
-                time: m.timestamp || Date.now()
-            });
         });
-        return res;
+        return lines.slice(-12).join('\n');
     }
 
-    // ── 邀请一起听：发送邀请卡片到 404 聊天中，不自动进入一起听，只有点击卡片「接受」才进入 ──
+    // ── 通用 API 调用器（兼容宿主函数与 db.apiSettings 直连） ──
+    async function requestCharacterApiReply(c, messages) {
+        if (typeof window.getApiConfigForFeature === 'function' && typeof window.fetchAiResponse === 'function') {
+            try {
+                const cfg = window.getApiConfigForFeature('chat', db.apiSettings, { character: c });
+                const body = { model: cfg.model, messages, temperature: 0.78 };
+                const headers = typeof window.getApiConfigHeaders === 'function' ? window.getApiConfigHeaders(cfg) : { 'Content-Type': 'application/json', ...(cfg.key ? { Authorization: `Bearer ${cfg.key}` } : {}) };
+                const ep = typeof window.getApiConfigEndpoint === 'function' ? window.getApiConfigEndpoint(cfg) : cfg.url;
+                const res = await window.fetchAiResponse(cfg, body, headers, ep, false);
+                if (res) return String(res);
+            } catch (_) {}
+        }
+
+        const rawCfg = (c && c.apiSettings && (c.apiSettings.url || c.apiSettings.apiUrl || c.apiSettings.key || c.apiSettings.apiKey))
+            ? c.apiSettings
+            : (db.apiSettings || {});
+        let baseUrl = String(rawCfg.url || rawCfg.apiUrl || rawCfg.endpoint || rawCfg.baseUrl || '').trim();
+        const apiKey = String(rawCfg.key || rawCfg.apiKey || rawCfg.token || '').trim();
+        const model = String((c && c.model) || rawCfg.model || 'gpt-4o-mini').trim();
+        if (!baseUrl) throw new Error('请先在「api」应用中配置接口地址与密钥');
+        if (!/\/chat\/completions\/?$/i.test(baseUrl)) {
+            baseUrl = baseUrl.replace(/\/+$/, '') + (/\/v1$/i.test(baseUrl) ? '/chat/completions' : '/v1/chat/completions');
+        }
+        const resp = await fetch(baseUrl, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {})
+            },
+            body: JSON.stringify({ model, messages, temperature: 0.78 })
+        });
+        if (!resp.ok) throw new Error(`API 请求失败 (${resp.status})`);
+        const data = await resp.json();
+        const content = data?.choices?.[0]?.message?.content || data?.reply || data?.response || '';
+        if (!String(content).trim()) throw new Error('API 返回内容为空');
+        return String(content);
+    }
+
+    // ── 邀请一起听：发送卡片到 404，不自动进入一起听 ──
     function sendTogetherInviteOnly(charId) {
         const c = (db.characters || []).find(x => x.id === charId);
         if (!c) return;
@@ -1539,7 +1605,7 @@
         }
         if (typeof window.renderChatList === 'function') window.renderChatList();
         if (typeof window.saveData === 'function') void window.saveData();
-        showToastMsg(`已向 ${c.remarkName || c.realName || c.name} 发送一起听邀请，点击聊天中的卡片接受后进入`);
+        showToastMsg(`已发送一起听邀请给 ${c.remarkName || c.realName || c.name}`);
     }
 
     async function activateTogetherSession(charId) {
@@ -1547,7 +1613,7 @@
         if (!c) return;
         const cur = MusicPlayer.current();
         db.musicProfile.togetherChats ||= {};
-        db.musicProfile.togetherChats[c.id] = getSyncedChatMessages(c);
+        db.musicProfile.togetherChats[c.id] ||= [];
 
         const recId = uid();
         db.musicProfile.togetherHistory ||= [];
@@ -1568,6 +1634,7 @@
             activeRecordId: recId,
             subTab: 'music',
             busy: false,
+            sessionMessages: [],
             visibleBubbles: []
         };
         screenEl?.classList.add('active');
@@ -1604,7 +1671,7 @@
         }
     }
 
-    // ── 将消息同时写入 404 聊天记录与一起听 ──
+    // ── 一起听发消息（仅留在一起听历史与当前会话中，不污染 404 气泡，但记录隐藏记忆上下文） ──
     async function appendUserTogetherMessage(textVal, stickerUrl = '') {
         const session = ui.together;
         const c = (db.characters || []).find(x => x.id === session?.charId);
@@ -1615,56 +1682,39 @@
         if (!cleanText && !cleanSticker) return;
 
         const now = Date.now();
-        const myN = c.myName || '我';
-        c.history ||= [];
-
-        const chatMsg = cleanSticker
-            ? {
-                id: 'msg_' + now,
-                role: 'user',
-                type: 'sticker',
-                stickerUrl: cleanSticker,
-                content: `[${myN}的表情包：表情]`,
-                parts: [{ type: 'text', text: `[${myN}的表情包：表情]` }],
-                timestamp: now
-            }
-            : {
-                id: 'msg_' + now,
-                role: 'user',
-                content: cleanText,
-                parts: [{ type: 'text', text: cleanText }],
-                timestamp: now
-            };
-        c.history.push(chatMsg);
-        if (typeof window.addMessageBubble === 'function' && window.currentChatId === c.id) {
-            window.addMessageBubble(chatMsg, c.id, 'private');
-        }
-        if (typeof window.renderChatList === 'function') window.renderChatList();
-
         const msgObj = {
-            id: chatMsg.id,
+            id: uid(),
             role: 'user',
             content: cleanText || '[表情包]',
             stickerUrl: cleanSticker || '',
             time: now
         };
+        session.sessionMessages ||= [];
+        session.sessionMessages.push(msgObj);
         db.musicProfile.togetherChats ||= {};
-        db.musicProfile.togetherChats[c.id] = getSyncedChatMessages(c);
+        db.musicProfile.togetherChats[c.id] ||= [];
+        db.musicProfile.togetherChats[c.id].push(msgObj);
+
+        c.history ||= [];
+        const sysMem = `[system: （网易云一起听记忆）${c.myName || '我'}在一起听时说：${cleanText || '[表情包]'}]`;
+        c.history.push({
+            id: 'msg_tog_mem_' + now,
+            role: 'user',
+            content: sysMem,
+            parts: [{ type: 'text', text: sysMem }],
+            timestamp: now
+        });
+
         pushFloatingBubble(msgObj);
         await saveLibrary();
         renderApp();
     }
 
-    // ── 点击「回复」直接调用 API，真实生成并同步进 404 聊天记录 ──
+    // ── 点击「回复」直接调用 API，携带 404 记忆与一起听上下文 ──
     async function triggerTogetherAiReply() {
         const session = ui.together;
         const c = (db.characters || []).find(x => x.id === session?.charId);
         if (!c || session.busy) return;
-
-        if (typeof window.getApiConfigForFeature !== 'function' || typeof window.fetchAiResponse !== 'function') {
-            showToastMsg('未检测到可用的 API 接口配置');
-            return;
-        }
 
         session.busy = true;
         ui.stickerOpen = false;
@@ -1675,47 +1725,47 @@
             const cur = MusicPlayer.current();
             const chN = c.realName || c.name || 'TA';
             const myN = c.myName || '我';
-            const syncedMsgs = getSyncedChatMessages(c);
-            const sysPrompt = `你是${chN}，正在网易云音乐与${myN}开启“一起听”并实时聊天。角色设定：${OVOMusicCore.text(c.persona, 4000)}\n当前播放歌曲：${cur ? `《${cur.name}》- ${cur.artist}` : '暂无'}。${MusicPlayer.state.lyricText ? '当前歌词参考：' + OVOMusicCore.text(MusicPlayer.state.lyricText, 1200) : ''}\n请完全贴合你的人设、语气和你们的聊天上下文自然回复，口语化简短（1-2句），不要输出系统标签或格式前缀。`;
-            const cfg = window.getApiConfigForFeature('chat', db.apiSettings, { character: c });
-            const historyPayload = syncedMsgs.slice(-16).map(m => ({
-                role: m.role,
+            const mem404 = getChar404MemorySnippet(c);
+            const allTogHistory = (db.musicProfile.togetherChats && db.musicProfile.togetherChats[c.id]) || [];
+
+            const sysPrompt = `你是${chN}，正在网易云音乐与${myN}开启“一起听”并实时聊天。
+角色设定：${OVOMusicCore.text(c.persona, 4000)}
+${mem404 ? `【你们在微信(404)近期的聊天记忆参考】：\n${mem404}\n` : ''}当前播放歌曲：${cur ? `《${cur.name}》- ${cur.artist}` : '暂无'}。${MusicPlayer.state.lyricText ? '当前歌词参考：' + OVOMusicCore.text(MusicPlayer.state.lyricText, 1200) : ''}
+请完全贴合你的人设、语气以及你们的共同记忆自然回复，口语化简短（1-2句），不要输出系统标签或格式前缀。`;
+
+            const historyPayload = allTogHistory.slice(-16).map(m => ({
+                role: m.role === 'assistant' ? 'assistant' : 'user',
                 content: m.content
             }));
             if (!historyPayload.length) {
                 historyPayload.push({ role: 'user', content: `（我们正在一起听${cur ? `《${cur.name}》` : '歌'}）` });
             }
-            const body = {
-                model: cfg.model,
-                messages: [
-                    { role: 'system', content: sysPrompt },
-                    ...historyPayload
-                ],
-                temperature: 0.78
-            };
-            const reply = await window.fetchAiResponse(cfg, body, window.getApiConfigHeaders(cfg), window.getApiConfigEndpoint(cfg), false);
-            let clean = String(reply || '').replace(/<think(?:ing)?>[\s\S]*?<\/think(?:ing)?>/gi, '').trim();
+
+            const rawReply = await requestCharacterApiReply(c, [
+                { role: 'system', content: sysPrompt },
+                ...historyPayload
+            ]);
+            let clean = String(rawReply || '').replace(/<think(?:ing)?>[\s\S]*?<\/think(?:ing)?>/gi, '').trim();
             clean = clean.replace(/^\[[^\[\]：:]+?的消息[：:]\s*([\s\S]+?)\]$/, '$1').trim();
             if (clean) {
                 const now = Date.now();
-                const wrapped = `[${chN}的消息：${clean}]`;
-                const assistantMsg = {
-                    id: 'msg_' + now,
-                    role: 'assistant',
-                    content: wrapped,
-                    parts: [{ type: 'text', text: wrapped }],
-                    timestamp: now
-                };
-                c.history ||= [];
-                c.history.push(assistantMsg);
-                if (typeof window.addMessageBubble === 'function' && window.currentChatId === c.id) {
-                    window.addMessageBubble(assistantMsg, c.id, 'private');
-                }
-                if (typeof window.renderChatList === 'function') window.renderChatList();
-
-                const msgObj = { id: assistantMsg.id, role: 'assistant', content: clean, time: now };
+                const msgObj = { id: uid(), role: 'assistant', content: clean, time: now };
+                session.sessionMessages ||= [];
+                session.sessionMessages.push(msgObj);
                 db.musicProfile.togetherChats ||= {};
-                db.musicProfile.togetherChats[c.id] = getSyncedChatMessages(c);
+                db.musicProfile.togetherChats[c.id] ||= [];
+                db.musicProfile.togetherChats[c.id].push(msgObj);
+
+                c.history ||= [];
+                const sysMem = `[system: （网易云一起听记忆）你在一起听时回复${myN}：${clean}]`;
+                c.history.push({
+                    id: 'msg_tog_mem_' + now,
+                    role: 'user',
+                    content: sysMem,
+                    parts: [{ type: 'text', text: sysMem }],
+                    timestamp: now
+                });
+
                 pushFloatingBubble(msgObj);
             } else {
                 showToastMsg('API 返回为空，请重试');
@@ -2034,7 +2084,7 @@
         `;
     }
 
-    // ── Render: 3. 歌单详情页 ──
+    // ── Render: 3. 歌单详情页（顶部封面与标题固定，仅下方歌曲列表滑动） ──
     function renderDetailSubView() {
         const info = ui.detailData;
         if (!info) return '';
@@ -2069,7 +2119,7 @@
 
         return `
             <div class="sp-detail-shell">
-                <div class="sp-detail-scroll">
+                <div class="sp-detail-fixed-top">
                     <div class="sp-detail-hero" style="background-image:url('${e(heroCover)}');">
                         <div class="sp-detail-topbar">
                             <button type="button" class="sp-detail-iconbtn" data-act="close-subview" aria-label="返回">${SVG.back}</button>
@@ -2092,13 +2142,14 @@
                         <span style="display:inline-flex;align-items:center;gap:14px;"><span>#</span><span>TITLE</span></span>
                         <span>${SVG.heart}</span>
                     </div>
-                    <div>${rowsHtml}</div>
+                </div>
+                <div class="sp-detail-list-scroll">
+                    ${rowsHtml}
                 </div>
             </div>
         `;
     }
-
-    function renderTrackRow(t, opts = {}) {
+        function renderTrackRow(t, opts = {}) {
         const isPlaying = opts.curKey === t.key;
         return `
             <div class="music-song" ${isPlaying ? 'data-playing="1"' : ''} data-play-key="${e(t.key)}">
@@ -2248,21 +2299,12 @@
             </div>
         ` : '';
 
-        // ── 分支 A：一起听完整聊天页面（与 404 聊天记录完全互通，仅留一个「回复」按钮调用 API） ──
+        // ── 分支 A：一起听独立聊天页面（仅留「回复」按钮调用 API，按回车发消息，带时间分段） ──
         if (isActiveTogether && isChatTab && partner) {
-            const chatList = getSyncedChatMessages(partner);
-            const msgsHtml = chatList.length ? chatList.map(m => {
-                const mine = m.role === 'user';
-                const innerHtml = m.stickerUrl
-                    ? `<img class="mp-chat-sticker-img" src="${e(m.stickerUrl)}" referrerpolicy="no-referrer" alt="">`
-                    : `<div class="mp-chat-msg-bubble">${e(m.content)}</div>`;
-                return `
-                    <div class="mp-chat-msg-row ${mine ? 'mine' : ''}">
-                        <div class="mp-chat-msg-ava">${coverImgTag(mine ? (p.userAvatar || DEFAULT_COVER) : (partner.avatar || DEFAULT_COVER))}</div>
-                        ${innerHtml}
-                    </div>
-                `;
-            }).join('') : '<div style="text-align:center;padding:36px 0;color:rgba(255,255,255,0.45);font-size:12.5px;">输入消息按回车发送，点击「回复」调用对方回应</div>';
+            const chatList = ui.together.sessionMessages || [];
+            const msgsHtml = chatList.length
+                ? renderTogetherMessageListWithTime(chatList, p.userAvatar || DEFAULT_COVER, partner.avatar || DEFAULT_COVER, false)
+                : '<div style="text-align:center;padding:36px 0;color:rgba(255,255,255,0.45);font-size:12.5px;">输入消息按回车发送，点击「回复」调用对方回应</div>';
 
             const stickers = ui.stickerOpen ? getAvailableChatStickers() : [];
             const stickerDrawerHtml = ui.stickerOpen ? `
@@ -2517,7 +2559,7 @@
         `;
     }
 
-    // ── Render: 6. 查看某个角色的一起听历史聊天记录（与 404 聊天互通） ──
+    // ── Render: 6. 查看某个角色的一起听历史聊天记录（带时间标签） ──
     function renderTogetherHistoryDetailSubView() {
         const p = db.musicProfile;
         const cid = ui.historyDetailCharId;
@@ -2525,20 +2567,11 @@
         const recFallback = (p.togetherHistory || []).find(r => r.charId === cid);
         const cname = partner ? (partner.remarkName || partner.realName || partner.name) : (recFallback?.charName || '一起听记录');
         const cava = partner ? (partner.avatar || recFallback?.charAvatar) : (recFallback?.charAvatar || DEFAULT_COVER);
-        const chatList = partner ? getSyncedChatMessages(partner) : ((p.togetherChats && p.togetherChats[cid]) || []);
+        const chatList = (p.togetherChats && p.togetherChats[cid]) || [];
 
-        const listHtml = chatList.length ? chatList.map(m => {
-            const mine = m.role === 'user';
-            const innerHtml = m.stickerUrl
-                ? `<img class="mp-chat-sticker-img" src="${e(m.stickerUrl)}" referrerpolicy="no-referrer" alt="">`
-                : `<div style="max-width:74%;padding:10px 14px;border-radius:18px;background:${mine ? 'var(--c-music-primary-dim)' : 'var(--c-music-surface)'};color:var(--c-music-text);font-size:13.5px;line-height:1.45;word-break:break-word;">${e(m.content)}</div>`;
-            return `
-                <div class="mp-chat-msg-row ${mine ? 'mine' : ''}">
-                    <div class="mp-chat-msg-ava">${coverImgTag(mine ? (p.userAvatar || DEFAULT_COVER) : cava)}</div>
-                    ${innerHtml}
-                </div>
-            `;
-        }).join('') : '<div style="text-align:center;padding:48px 0;color:var(--c-music-accent);font-size:13px;">暂无与该角色的聊天记录</div>';
+        const listHtml = chatList.length
+            ? renderTogetherMessageListWithTime(chatList, p.userAvatar || DEFAULT_COVER, cava, true)
+            : '<div style="text-align:center;padding:48px 0;color:var(--c-music-accent);font-size:13px;">暂无与该角色的一起听聊天记录</div>';
 
         return `
             <div class="mtog-rec-page" style="z-index:78;">
@@ -2572,6 +2605,7 @@
 
     function closeSheet() {
         ui.sheetHtml = '';
+        musicKbHeight = 0;
         renderApp();
     }
 
@@ -2808,22 +2842,27 @@
         if (chatBox) chatBox.scrollTop = chatBox.scrollHeight;
     }
 
-    // ── 悬浮球：刚进小手机没点进音乐前绝不显示；点进音乐退出后右侧带 × 关闭彻底停止音乐；点黑胶打开全屏黑胶页 ──
+    // ── 悬浮球：刚进小手机没点进音乐前绝不显示；点 × 彻底停止并立刻隐藏悬浮球 ──
     function renderFloatBall() {
         if (!floatEl) return;
         const cur = MusicPlayer.current();
         const isPlaying = ['playing', 'buffering'].includes(MusicPlayer.state.status);
         const visible = !!ui.hasEnteredMusic && !!cur && !screenEl.classList.contains('active') && ['playing', 'paused', 'buffering'].includes(MusicPlayer.state.status);
-        floatEl.hidden = !visible;
-        if (visible) {
-            floatEl.innerHTML = `
-                <div class="music-float-cover-wrap" ${isPlaying ? 'data-playing="1"' : ''}>
-                    ${coverImgTag(cur.cover || DEFAULT_COVER)}
-                </div>
-                <span class="music-float-title" style="max-width:92px;font-size:12px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${e(cur.name)}</span>
-                <button type="button" class="music-float-close-btn" data-float-close="1" aria-label="关闭音乐">${SVG.closeMini}</button>
-            `;
+        if (!visible) {
+            floatEl.hidden = true;
+            floatEl.style.display = 'none';
+            floatEl.innerHTML = '';
+            return;
         }
+        floatEl.hidden = false;
+        floatEl.style.display = 'flex';
+        floatEl.innerHTML = `
+            <div class="music-float-cover-wrap" ${isPlaying ? 'data-playing="1"' : ''}>
+                ${coverImgTag(cur.cover || DEFAULT_COVER)}
+            </div>
+            <span class="music-float-title" style="max-width:92px;font-size:12px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${e(cur.name)}</span>
+            <button type="button" class="music-float-close-btn" data-float-close="1" aria-label="关闭音乐">${SVG.closeMini}</button>
+        `;
     }
 
     function bindFloatBallDrag(el) {
@@ -3007,8 +3046,12 @@
         screenEl.addEventListener('focusin', ev => {
             if (ev.target.matches('.music-field')) {
                 setTimeout(() => {
+                    if (window.visualViewport) {
+                        const kb = Math.max(0, window.innerHeight - window.visualViewport.height);
+                        if (kb > 50) applyMusicKeyboardOffset(kb);
+                    }
                     try { ev.target.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (_) {}
-                }, 260);
+                }, 120);
             } else if (ev.target.id === 'ovo-tog-chat-inp' || ev.target.id === 'ovo-quick-chat-inp') {
                 setTimeout(() => {
                     if (window.visualViewport) {
@@ -3030,10 +3073,10 @@
                         renderApp();
                     }
                 }, 140);
-            } else if (ev.target.id === 'ovo-tog-chat-inp') {
+            } else if (ev.target.id === 'ovo-tog-chat-inp' || ev.target.matches('.music-field')) {
                 setTimeout(() => {
                     const act = document.activeElement;
-                    if (!act || act.id !== 'ovo-tog-chat-inp') {
+                    if (!act || (act.id !== 'ovo-tog-chat-inp' && !act.matches('.music-field'))) {
                         if (!window.visualViewport || window.innerHeight - window.visualViewport.height <= 50) {
                             applyMusicKeyboardOffset(0);
                         }
@@ -3879,6 +3922,7 @@
             floatEl.id = 'music-floating-ball';
             floatEl.className = 'music-float';
             floatEl.hidden = true;
+            floatEl.style.display = 'none';
             bindFloatBallDrag(floatEl);
             document.body.appendChild(floatEl);
         }
