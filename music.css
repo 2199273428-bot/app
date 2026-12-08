@@ -234,7 +234,9 @@
 .sp-detail-scroll::-webkit-scrollbar,
 .mp-lyrics::-webkit-scrollbar,
 .mtog-rec-scroll::-webkit-scrollbar,
-.mp-tog-chat-scroll::-webkit-scrollbar {
+.mp-tog-chat-scroll::-webkit-scrollbar,
+.music-sheet-body::-webkit-scrollbar,
+.mp-sticker-grid::-webkit-scrollbar {
     display: none;
 }
 
@@ -1319,7 +1321,7 @@
     color: #f5f5f7;
     overflow: hidden;
     transition: background-color 0.45s ease;
-    animation: music-player-in 0.32s var(--ease-out);
+    animation: music-player-in 0.28s var(--ease-out);
 }
 
 .mp-custom-bg-veil {
@@ -1386,7 +1388,7 @@
     background: rgba(255, 255, 255, 0.12);
 }
 
-/* Listen Together Dual Avatars + Speech Bubbles */
+/* Listen Together Dual Avatars with Headphone Cords (Matching Screenshot 28) */
 .mp-together-stage {
     position: relative;
     z-index: 8;
@@ -1397,22 +1399,55 @@
     flex-shrink: 0;
 }
 
+.mp-together-pair-box {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.mp-cord-left,
+.mp-cord-right {
+    position: absolute;
+    top: 26px;
+    width: 24px;
+    height: 52px;
+    color: rgba(255, 255, 255, 0.55);
+    pointer-events: none;
+    z-index: 4;
+}
+
+.mp-cord-left {
+    left: -13px;
+}
+
+.mp-cord-right {
+    right: -13px;
+}
+
 .mp-together-avatars {
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 10px;
 }
 
 .mp-together-ava {
-    width: 58px;
-    height: 58px;
+    width: 60px;
+    height: 60px;
     border-radius: 50%;
     overflow: hidden;
-    background: rgba(255, 255, 255, 0.12);
-    border: 1.5px solid rgba(255, 255, 255, 0.25);
+    background: rgba(255, 255, 255, 0.14);
+    border: 1.5px solid rgba(255, 255, 255, 0.35);
     box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
     flex-shrink: 0;
+    position: relative;
+    z-index: 2;
+}
+
+.mp-together-ava + .mp-together-ava,
+.mp-together-ava + .mp-together-placeholder {
+    margin-left: -4px;
+    z-index: 1;
 }
 
 .mp-together-ava img {
@@ -1423,10 +1458,11 @@
 }
 
 .mp-together-placeholder {
-    width: 58px;
-    height: 58px;
+    width: 60px;
+    height: 60px;
     border-radius: 50%;
-    background: rgba(255, 255, 255, 0.08);
+    background: rgba(255, 255, 255, 0.1);
+    border: 1.5px solid rgba(255, 255, 255, 0.2);
     position: relative;
     display: flex;
     align-items: center;
@@ -1438,7 +1474,7 @@
 .mp-together-silhouette {
     position: absolute;
     inset: 0;
-    color: rgba(255, 255, 255, 0.14);
+    color: rgba(255, 255, 255, 0.16);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -1488,18 +1524,18 @@
     letter-spacing: 0.3px;
 }
 
-/* Floating Speech Bubbles under Dual Avatars (Matching Screenshot 17) */
+/* Floating Speech Bubbles under Dual Avatars (Matching Screenshot 28) */
 .mp-tog-bubbles-row {
     position: relative;
     z-index: 9;
     width: 100%;
     max-width: 340px;
-    margin: 8px auto 0;
-    padding: 0 12px;
+    margin: 10px auto 0;
+    padding: 0 14px;
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
-    gap: 10px;
+    gap: 12px;
     pointer-events: none;
 }
 
@@ -1522,14 +1558,14 @@
 .mp-tog-speech-bubble {
     position: relative;
     max-width: 100%;
-    padding: 9px 14px;
-    border-radius: 18px;
-    background: rgba(255, 255, 255, 0.22);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
+    padding: 10px 16px;
+    border-radius: 22px;
+    background: rgba(255, 255, 255, 0.24);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
     color: #ffffff;
-    font-size: 13px;
-    line-height: 1.4;
+    font-size: 13.5px;
+    line-height: 1.42;
     word-break: break-word;
     box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);
 }
@@ -1537,23 +1573,31 @@
 .mp-tog-bubble-col.left .mp-tog-speech-bubble:first-child::before {
     content: "";
     position: absolute;
-    top: -5px;
-    right: 18px;
-    width: 10px;
-    height: 10px;
-    background: rgba(255, 255, 255, 0.22);
+    top: -6px;
+    right: 22px;
+    width: 12px;
+    height: 6px;
+    background: rgba(255, 255, 255, 0.24);
     clip-path: polygon(50% 0%, 0% 100%, 100% 100%);
 }
 
 .mp-tog-bubble-col.right .mp-tog-speech-bubble:first-child::before {
     content: "";
     position: absolute;
-    top: -5px;
-    left: 18px;
-    width: 10px;
-    height: 10px;
-    background: rgba(255, 255, 255, 0.22);
+    top: -6px;
+    left: 22px;
+    width: 12px;
+    height: 6px;
+    background: rgba(255, 255, 255, 0.24);
     clip-path: polygon(50% 0%, 0% 100%, 100% 100%);
+}
+
+.mp-tog-bubble-sticker {
+    width: 64px;
+    height: 64px;
+    border-radius: 10px;
+    object-fit: contain;
+    display: block;
 }
 
 /* Center Body: Big Vinyl Disc or Interactive Lyrics */
@@ -1632,7 +1676,7 @@
     display: block;
 }
 
-/* Interactive Lyrics Panel */
+/* Clean NetEase-Style Lyrics Panel (Matching Screenshots 22 & 23) */
 .mp-lyrics-wrap {
     position: relative;
     width: 100%;
@@ -1672,45 +1716,48 @@
 
 .mp-lyric-seek-guide {
     position: absolute;
-    left: 14px;
-    right: 14px;
+    left: 16px;
+    right: 16px;
     top: 50%;
     transform: translateY(-50%);
-    height: 36px;
-    border-radius: 10px;
-    background: rgba(255, 255, 255, 0.12);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
+    height: 28px;
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    padding: 0 12px;
+    gap: 10px;
     pointer-events: none;
     z-index: 6;
 }
 
 .mp-lyric-seek-time {
-    font-size: 11.5px;
+    font-size: 11px;
     font-variant-numeric: tabular-nums;
-    color: rgba(255, 255, 255, 0.85);
+    color: rgba(255, 255, 255, 0.65);
+    flex-shrink: 0;
+}
+
+.mp-lyric-seek-line {
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(90deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.06) 50%, rgba(255, 255, 255, 0.22) 100%);
 }
 
 .mp-lyric-seek-play {
     pointer-events: auto;
-    width: 28px;
-    height: 28px;
+    width: 24px;
+    height: 24px;
     border: 0;
     border-radius: 50%;
     background: transparent;
-    color: #ffffff;
+    color: rgba(255, 255, 255, 0.85);
     display: flex;
     align-items: center;
     justify-content: center;
     cursor: pointer;
     padding: 0;
+    flex-shrink: 0;
 }
 
-/* Track Meta Row */
+/* Track Meta Row (Title/Artist left, ONLY Heart right) */
 .mp-meta-row {
     position: relative;
     z-index: 4;
@@ -1757,7 +1804,7 @@
     height: 38px;
     border-radius: 50%;
     border: 0;
-    background: rgba(255, 255, 255, 0.12);
+    background: transparent;
     color: rgba(255, 255, 255, 0.92);
     display: flex;
     align-items: center;
@@ -1873,7 +1920,7 @@
     transform: scale(0.92);
 }
 
-/* Listen Together Bottom Pill Switcher [ ♫ | 💬 ] (Matching Screenshots 15, 16, 18) */
+/* Listen Together Bottom Pill Switcher [ ♫ | 💬 ] */
 .mp-tog-bottom-bar {
     position: relative;
     z-index: 6;
@@ -1914,7 +1961,7 @@
     color: #ffffff;
 }
 
-/* Listen Together Full Chat View (Matching Screenshots 16 & 18) */
+/* Listen Together Full Chat View */
 .mp-tog-chat-wrap {
     position: relative;
     z-index: 4;
@@ -1987,6 +2034,14 @@
     background: rgba(255, 255, 255, 0.22);
 }
 
+.mp-chat-sticker-img {
+    width: 96px;
+    height: 96px;
+    border-radius: 12px;
+    object-fit: contain;
+    display: block;
+}
+
 .mp-tog-input-row {
     display: flex;
     align-items: center;
@@ -2003,8 +2058,9 @@
     border: 1px solid rgba(255, 255, 255, 0.08);
     display: flex;
     align-items: center;
-    padding: 0 14px;
-    gap: 8px;
+    padding: 0 8px 0 14px;
+    gap: 6px;
+    min-width: 0;
 }
 
 .mp-tog-input-pill input {
@@ -2022,9 +2078,24 @@
     color: rgba(255, 255, 255, 0.45);
 }
 
+.mp-tog-emoji-btn {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    border: 0;
+    background: transparent;
+    color: rgba(255, 255, 255, 0.72);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    padding: 0;
+    flex-shrink: 0;
+}
+
 .mp-tog-send-btn {
     height: 36px;
-    padding: 0 16px;
+    padding: 0 15px;
     border-radius: 999px;
     border: 0;
     background: rgba(255, 255, 255, 0.24);
@@ -2037,6 +2108,44 @@
 
 .mp-tog-send-btn:disabled {
     opacity: 0.45;
+}
+
+/* Sticker Drawer inside Listen Together Chat */
+.mp-sticker-drawer {
+    margin: 6px 16px 2px;
+    padding: 10px;
+    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.12);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    max-height: 150px;
+    overflow-y: auto;
+    flex-shrink: 0;
+}
+
+.mp-sticker-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+}
+
+.mp-sticker-item {
+    aspect-ratio: 1;
+    border-radius: 10px;
+    border: 0;
+    background: rgba(255, 255, 255, 0.08);
+    padding: 4px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+}
+
+.mp-sticker-item img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
 }
 
 /* Top-Right Popover Menu (Listen Together) */
@@ -2117,6 +2226,7 @@
     display: flex;
     align-items: center;
     gap: 16px;
+    cursor: pointer;
 }
 
 .mtog-pair-wrap {
@@ -2200,6 +2310,7 @@
     background: var(--c-music-surface);
     border: 1px solid var(--c-music-surface-solid);
     margin-bottom: 10px;
+    cursor: pointer;
 }
 
 .mtog-hist-ava {
@@ -2268,7 +2379,7 @@
     flex-shrink: 0;
 }
 
-/* ── Bottom Sheet Modal & Queue Drawer ── */
+/* ── Bottom Sheet Modal & Keyboard-Safe Form ── */
 .music-sheet-overlay {
     position: absolute;
     inset: 0;
@@ -2284,7 +2395,7 @@
 .music-sheet-box {
     width: 100%;
     max-width: 480px;
-    max-height: 84%;
+    max-height: 82dvh;
     background: var(--c-music-panel);
     color: var(--c-music-text);
     border-radius: 22px 22px 0 0;
@@ -2322,10 +2433,13 @@
 
 .music-sheet-body {
     flex: 1;
+    min-height: 0;
     overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
     display: flex;
     flex-direction: column;
     gap: 10px;
+    padding-bottom: 42vh;
 }
 
 .music-opt-row {
@@ -2341,6 +2455,7 @@
     font-size: 13.5px;
     text-align: left;
     cursor: pointer;
+    flex-shrink: 0;
 }
 
 .music-opt-row:active {
@@ -2357,6 +2472,7 @@
     color: var(--c-music-text);
     font-size: 13px;
     outline: none;
+    flex-shrink: 0;
 }
 
 .music-primary-btn {
@@ -2370,6 +2486,7 @@
     font-weight: 600;
     cursor: pointer;
     margin-top: 6px;
+    flex-shrink: 0;
 }
 
 /* ── Floating Glass Ball ── */
