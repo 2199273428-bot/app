@@ -2749,183 +2749,183 @@ jobs:
               }
 
               function injectCustomAppIconsRows() {
-  var container = Array.from(document.querySelectorAll('.modal, .screen, [id*="custom"], [id*="theme"], [class*="modal"]')).find(function(el) {
-    var visible = (el.offsetParent !== null) || el.classList.contains('active') || el.classList.contains('visible');
-    if (!visible) return false;
-    var t = el.textContent || '';
-    return t.indexOf('夜间模式') >= 0 && (t.indexOf('控制台') >= 0 || t.indexOf('阅读器') >= 0);
-  });
-  if (!container) return;
+                var container = Array.from(document.querySelectorAll('.modal, .screen, [id*="custom"], [id*="theme"], [class*="modal"]')).find(function(el) {
+                  var visible = (el.offsetParent !== null) || el.classList.contains('active') || el.classList.contains('visible');
+                  if (!visible) return false;
+                  var t = el.textContent || '';
+                  return t.indexOf('夜间模式') >= 0 && (t.indexOf('控制台') >= 0 || t.indexOf('阅读器') >= 0);
+                });
+                if (!container) return;
 
-  // 优先选未换图的「阅读器 / 白昼模式 / 控制台」当模板，避开已换图的「<3」
-  var sampleLeaf = Array.from(container.querySelectorAll('div, span')).find(function(el) {
-    var tx = (el.textContent || '').trim();
-    return el.children.length === 0 && (tx === '阅读器' || tx === '白昼模式' || tx === '控制台' || tx === '<3');
-  });
-  var sampleRow = sampleLeaf ? sampleLeaf.parentElement : null;
-  while (sampleRow && sampleRow !== container && sampleRow.offsetHeight < 44) sampleRow = sampleRow.parentElement;
-  if (!sampleRow || !sampleRow.parentElement) return;
-  var parentList = sampleRow.parentElement;
+                // 优先选未换图的「阅读器 / 白昼模式 / 控制台」当模板，避开已换图的「<3」
+                var sampleLeaf = Array.from(container.querySelectorAll('div, span')).find(function(el) {
+                  var tx = (el.textContent || '').trim();
+                  return el.children.length === 0 && (tx === '阅读器' || tx === '白昼模式' || tx === '控制台' || tx === '<3');
+                });
+                var sampleRow = sampleLeaf ? sampleLeaf.parentElement : null;
+                while (sampleRow && sampleRow !== container && sampleRow.offsetHeight < 44) sampleRow = sampleRow.parentElement;
+                if (!sampleRow || !sampleRow.parentElement) return;
+                var parentList = sampleRow.parentElement;
 
-  // 找到真正的滚动容器加底部留白 + 聚焦自动居中，防止键盘挡死下面两行
-  var scrollBox = parentList;
-  while (scrollBox && scrollBox !== container) {
-    var ovY = getComputedStyle(scrollBox).overflowY;
-    if (ovY === 'auto' || ovY === 'scroll') break;
-    scrollBox = scrollBox.parentElement;
-  }
-  (scrollBox || parentList).classList.add('ext-icon-scroll-fix');
+                // 找到真正的滚动容器加底部留白 + 聚焦自动居中，防止键盘挡死下面两行
+                var scrollBox = parentList;
+                while (scrollBox && scrollBox !== container) {
+                  var ovY = getComputedStyle(scrollBox).overflowY;
+                  if (ovY === 'auto' || ovY === 'scroll') break;
+                  scrollBox = scrollBox.parentElement;
+                }
+                (scrollBox || parentList).classList.add('ext-icon-scroll-fix');
 
-  if (!container.dataset.kbScrollBound) {
-    container.dataset.kbScrollBound = '1';
-    container.addEventListener('focusin', function(e) {
-      var target = e.target;
-      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) {
-        setTimeout(function() {
-          try { target.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (err) {}
-        }, 280);
-      }
-    });
-  }
+                if (!container.dataset.kbScrollBound) {
+                  container.dataset.kbScrollBound = '1';
+                  container.addEventListener('focusin', function(e) {
+                    var target = e.target;
+                    if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) {
+                      setTimeout(function() {
+                        try { target.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (err) {}
+                      }, 280);
+                    }
+                  });
+                }
 
-  // 隐藏底包自带的旧「音乐」行
-  Array.from(parentList.children).forEach(function(child) {
-    if (child.id && child.id.indexOf('ext-custom-icon-') === 0) return;
-    var leaf = Array.from(child.querySelectorAll('div, span')).find(function(el) {
-      return el.children.length === 0 && (el.textContent || '').trim() === '音乐';
-    });
-    if (leaf) child.style.display = 'none';
-  });
+                // 隐藏底包自带的旧「音乐」行
+                Array.from(parentList.children).forEach(function(child) {
+                  if (child.id && child.id.indexOf('ext-custom-icon-') === 0) return;
+                  var leaf = Array.from(child.querySelectorAll('div, span')).find(function(el) {
+                    return el.children.length === 0 && (el.textContent || '').trim() === '音乐';
+                  });
+                  if (leaf) child.style.display = 'none';
+                });
 
-  function pickImageFromAlbum(onPicked) {
-    var oldInp = document.getElementById('ext-icon-album-picker');
-    if (oldInp) oldInp.remove();
-    var inp = document.createElement('input');
-    inp.id = 'ext-icon-album-picker';
-    inp.type = 'file';
-    inp.accept = 'image/*';
-    inp.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0;';
-    document.body.appendChild(inp);
-    inp.onchange = function() {
-      var f = inp.files && inp.files[0];
-      if (!f) { inp.remove(); return; }
-      var rd = new FileReader();
-      rd.onload = function() {
-        if (typeof rd.result === 'string') onPicked(rd.result);
-        inp.remove();
-      };
-      rd.readAsDataURL(f);
-    };
-    inp.click();
-  }
+                function pickImageFromAlbum(onPicked) {
+                  var oldInp = document.getElementById('ext-icon-album-picker');
+                  if (oldInp) oldInp.remove();
+                  var inp = document.createElement('input');
+                  inp.id = 'ext-icon-album-picker';
+                  inp.type = 'file';
+                  inp.accept = 'image/*';
+                  inp.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0;';
+                  document.body.appendChild(inp);
+                  inp.onchange = function() {
+                    var f = inp.files && inp.files[0];
+                    if (!f) { inp.remove(); return; }
+                    var rd = new FileReader();
+                    rd.onload = function() {
+                      if (typeof rd.result === 'string') onPicked(rd.result);
+                      inp.remove();
+                    };
+                    rd.readAsDataURL(f);
+                  };
+                  inp.click();
+                }
 
-  function createClonedIconRow(appKey, appTitle, defaultSvg) {
-    var rowId = 'ext-custom-icon-' + appKey;
-    var savedUrl = getCustomAppIconUrl(appKey, '');
-    var exist = parentList.querySelector('#' + rowId);
-    if (exist) {
-      var exImg = exist.querySelector('img');
-      if (exImg) exImg.src = savedUrl || defaultSvg;
-      var exInp = exist.querySelector('input:not([type="file"])');
-      if (exInp && document.activeElement !== exInp) exInp.value = savedUrl;
-      return;
-    }
+                function createClonedIconRow(appKey, appTitle, defaultSvg) {
+                  var rowId = 'ext-custom-icon-' + appKey;
+                  var savedUrl = getCustomAppIconUrl(appKey, '');
+                  var exist = parentList.querySelector('#' + rowId);
+                  if (exist) {
+                    var exImg = exist.querySelector('img');
+                    if (exImg) exImg.src = savedUrl || defaultSvg;
+                    var exInp = exist.querySelector('input:not([type="file"])');
+                    if (exInp && document.activeElement !== exInp) exInp.value = savedUrl;
+                    return;
+                  }
 
-    var row = sampleRow.cloneNode(true);
-    row.id = rowId;
-    row.style.display = '';
-    [row].concat(Array.from(row.querySelectorAll('*'))).forEach(function(node) {
-      Array.from(node.attributes || []).forEach(function(attr) {
-        if (attr.name.indexOf('data-') === 0) node.removeAttribute(attr.name);
-      });
-    });
-    row.querySelectorAll('input[type="file"]').forEach(function(f) { f.remove(); });
+                  var row = sampleRow.cloneNode(true);
+                  row.id = rowId;
+                  row.style.display = '';
+                  [row].concat(Array.from(row.querySelectorAll('*'))).forEach(function(node) {
+                    Array.from(node.attributes || []).forEach(function(attr) {
+                      if (attr.name.indexOf('data-') === 0) node.removeAttribute(attr.name);
+                    });
+                  });
+                  row.querySelectorAll('input[type="file"]').forEach(function(f) { f.remove(); });
 
-    var imgEl = row.querySelector('img');
-    if (imgEl) imgEl.src = savedUrl || defaultSvg;
+                  var imgEl = row.querySelector('img');
+                  if (imgEl) imgEl.src = savedUrl || defaultSvg;
 
-    var nameLeaf = Array.from(row.querySelectorAll('div, span')).find(function(el) {
-      var tx = (el.textContent || '').trim();
-      return el.children.length === 0 && (tx === '阅读器' || tx === '白昼模式' || tx === '控制台' || tx === '<3');
-    });
-    if (nameLeaf) nameLeaf.textContent = appTitle;
+                  var nameLeaf = Array.from(row.querySelectorAll('div, span')).find(function(el) {
+                    var tx = (el.textContent || '').trim();
+                    return el.children.length === 0 && (tx === '阅读器' || tx === '白昼模式' || tx === '控制台' || tx === '<3');
+                  });
+                  if (nameLeaf) nameLeaf.textContent = appTitle;
 
-    var urlInp = row.querySelector('input:not([type="file"])');
-    var urlLeaf = null;
-    if (urlInp) {
-      urlInp.value = savedUrl;
-      urlInp.placeholder = 'URL';
-      urlInp.removeAttribute('readonly');
-      urlInp.removeAttribute('disabled');
-      urlInp.addEventListener('change', function() {
-        var val = urlInp.value.trim();
-        setCustomAppIconUrl(appKey, val);
-        if (imgEl) imgEl.src = val || defaultSvg;
-        if (typeof showToast === 'function') showToast(val ? ('已更新' + appTitle + '图标') : ('已还原' + appTitle + '默认图标'));
-      });
-    } else {
-      urlLeaf = Array.from(row.querySelectorAll('button, span, div')).find(function(el) {
-        var tx = (el.textContent || '').trim();
-        return el.children.length === 0 && (tx === 'URL' || tx.indexOf('data:image') === 0 || tx.indexOf('http') === 0);
-      });
-      if (urlLeaf) {
-        urlLeaf.textContent = savedUrl || 'URL';
-        urlLeaf.addEventListener('click', function(e) {
-          e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
-          var u = prompt('输入「' + appTitle + '」图标链接（留空则还原默认）', getCustomAppIconUrl(appKey, ''));
-          if (u !== null) {
-            var clean = u.trim();
-            setCustomAppIconUrl(appKey, clean);
-            if (imgEl) imgEl.src = clean || defaultSvg;
-            urlLeaf.textContent = clean || 'URL';
-            if (typeof showToast === 'function') showToast(clean ? ('已更新' + appTitle + '图标') : ('已还原' + appTitle + '默认图标'));
-          }
-        }, true);
-      }
-    }
+                  var urlInp = row.querySelector('input:not([type="file"])');
+                  var urlLeaf = null;
+                  if (urlInp) {
+                    urlInp.value = savedUrl;
+                    urlInp.placeholder = 'URL';
+                    urlInp.removeAttribute('readonly');
+                    urlInp.removeAttribute('disabled');
+                    urlInp.addEventListener('change', function() {
+                      var val = urlInp.value.trim();
+                      setCustomAppIconUrl(appKey, val);
+                      if (imgEl) imgEl.src = val || defaultSvg;
+                      if (typeof showToast === 'function') showToast(val ? ('已更新' + appTitle + '图标') : ('已还原' + appTitle + '默认图标'));
+                    });
+                  } else {
+                    urlLeaf = Array.from(row.querySelectorAll('button, span, div')).find(function(el) {
+                      var tx = (el.textContent || '').trim();
+                      return el.children.length === 0 && (tx === 'URL' || tx.indexOf('data:image') === 0 || tx.indexOf('http') === 0);
+                    });
+                    if (urlLeaf) {
+                      urlLeaf.textContent = savedUrl || 'URL';
+                      urlLeaf.addEventListener('click', function(e) {
+                        e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+                        var u = prompt('输入「' + appTitle + '」图标链接（留空则还原默认）', getCustomAppIconUrl(appKey, ''));
+                        if (u !== null) {
+                          var clean = u.trim();
+                          setCustomAppIconUrl(appKey, clean);
+                          if (imgEl) imgEl.src = clean || defaultSvg;
+                          urlLeaf.textContent = clean || 'URL';
+                          if (typeof showToast === 'function') showToast(clean ? ('已更新' + appTitle + '图标') : ('已还原' + appTitle + '默认图标'));
+                        }
+                      }, true);
+                    }
+                  }
 
-    var rightBtns = Array.from(row.querySelectorAll('label, button')).filter(function(el) {
-      return el !== urlInp && el !== urlLeaf && (el.textContent || '').trim() !== 'URL';
-    });
-    if (rightBtns.length < 2) {
-      rightBtns = Array.from(row.querySelectorAll('div, span, label, button')).filter(function(el) {
-        return el !== row && el !== nameLeaf && el !== urlLeaf && !el.contains(imgEl) && el.querySelector('svg, img') && el.offsetWidth > 0 && el.offsetWidth <= 48;
-      });
-    }
-    var camBtn = rightBtns[0];
-    var rstBtn = rightBtns[rightBtns.length - 1];
+                  var rightBtns = Array.from(row.querySelectorAll('label, button')).filter(function(el) {
+                    return el !== urlInp && el !== urlLeaf && (el.textContent || '').trim() !== 'URL';
+                  });
+                  if (rightBtns.length < 2) {
+                    rightBtns = Array.from(row.querySelectorAll('div, span, label, button')).filter(function(el) {
+                      return el !== row && el !== nameLeaf && el !== urlLeaf && !el.contains(imgEl) && el.querySelector('svg, img') && el.offsetWidth > 0 && el.offsetWidth <= 48;
+                    });
+                  }
+                  var camBtn = rightBtns[0];
+                  var rstBtn = rightBtns[rightBtns.length - 1];
 
-    if (camBtn) {
-      if (camBtn.tagName === 'LABEL') camBtn.removeAttribute('for');
-      camBtn.addEventListener('click', function(e) {
-        e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
-        pickImageFromAlbum(function(dataUrl) {
-          setCustomAppIconUrl(appKey, dataUrl);
-          if (imgEl) imgEl.src = dataUrl;
-          if (urlInp) urlInp.value = dataUrl;
-          if (urlLeaf) urlLeaf.textContent = '已选本地图';
-          if (typeof showToast === 'function') showToast('已从相册更新' + appTitle + '图标');
-        });
-      }, true);
-    }
+                  if (camBtn) {
+                    if (camBtn.tagName === 'LABEL') camBtn.removeAttribute('for');
+                    camBtn.addEventListener('click', function(e) {
+                      e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+                      pickImageFromAlbum(function(dataUrl) {
+                        setCustomAppIconUrl(appKey, dataUrl);
+                        if (imgEl) imgEl.src = dataUrl;
+                        if (urlInp) urlInp.value = dataUrl;
+                        if (urlLeaf) urlLeaf.textContent = '已选本地图';
+                        if (typeof showToast === 'function') showToast('已从相册更新' + appTitle + '图标');
+                      });
+                    }, true);
+                  }
 
-    if (rstBtn && rstBtn !== camBtn) {
-      rstBtn.addEventListener('click', function(e) {
-        e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
-        setCustomAppIconUrl(appKey, '');
-        if (imgEl) imgEl.src = defaultSvg;
-        if (urlInp) urlInp.value = '';
-        if (urlLeaf) urlLeaf.textContent = 'URL';
-        if (typeof showToast === 'function') showToast('已还原' + appTitle + '默认图标');
-      }, true);
-    }
+                  if (rstBtn && rstBtn !== camBtn) {
+                    rstBtn.addEventListener('click', function(e) {
+                      e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+                      setCustomAppIconUrl(appKey, '');
+                      if (imgEl) imgEl.src = defaultSvg;
+                      if (urlInp) urlInp.value = '';
+                      if (urlLeaf) urlLeaf.textContent = 'URL';
+                      if (typeof showToast === 'function') showToast('已还原' + appTitle + '默认图标');
+                    }, true);
+                  }
 
-    parentList.appendChild(row);
-  }
+                  parentList.appendChild(row);
+                }
 
-  createClonedIconRow('ohni', '匿名信', PIXEL_MAIL_SVG);
-  createClonedIconRow('music', '音乐', MUSIC_ICON_SVG);
-}
+                createClonedIconRow('ohni', '匿名信', PIXEL_MAIL_SVG);
+                createClonedIconRow('music', '音乐', MUSIC_ICON_SVG);
+              }
 
               // 聊天设置页注入
               function injectChatSettingsEnhancements() {
