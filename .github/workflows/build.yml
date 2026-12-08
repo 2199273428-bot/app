@@ -1365,13 +1365,16 @@ jobs:
                       var addSize = ((headFlags & 0x8000) !== 0 && pos + 11 <= bytes.length) ? view.getUint32(pos + 7, true) : 0;
                       if (headType === 0x74 && pos + 32 <= bytes.length) {
                         var unpSize = view.getUint32(pos + 11, true);
-                        var nameSize = view.getUint16(pos + 25, true);
-                        var attr = view.getUint32(pos + 27, true);
-                        var nameOff = pos + ((headFlags & 0x0100) !== 0 ? 40 : 32);
-                        if (nameOff + nameSize <= bytes.length) {
-                          var rawName = decodeArchiveEntryName(bytes.subarray(nameOff, nameOff + nameSize)).split('\0')[0].replace(/\\/g, '/');
-                          var isDir = ((attr & 0x10) !== 0) || ((headFlags & 0xE0) === 0xE0) || /\/$/.test(rawName);
-                          if (rawName) entries.push({ name: rawName.replace(/\/$/, ''), isDir: isDir, size: unpSize });
+                                var nameSize = view.getUint16(pos + 26, true);
+                      var attr = view.getUint32(pos + 28, true);
+                      var nameOff = pos + ((headFlags & 0x0100) !== 0 ? 40 : 32);
+                      if (nameOff + nameSize <= pos + headSize) {
+          var rawBytes = bytes.subarray(nameOff, nameOff + nameSize);
+          var zeroIdx = rawBytes.indexOf(0);
+          if (zeroIdx !== -1) rawBytes = rawBytes.subarray(0, zeroIdx);
+          var rawName = decodeArchiveEntryName(rawBytes, false);
+          var isDir = ((attr & 0x10) !== 0) || ((headFlags & 0x00e0) === 0x00e0) || /[\/\\]$/.test(rawName);
+          if (rawName) entries.push({ name: rawName.replace(/\\/g, '/').replace(/\/$/, ''), uncompSize: unpSize, compSize: addSize, isDir: isDir });
                         }
                       }
                       pos += headSize + addSize;
@@ -1395,8 +1398,8 @@ jobs:
                       if (hSize <= 0 || bodyStart + hSize > bytes.length) break;
                       var hType = readVint();
                       var hFlags = readVint();
-                      if ((hFlags & 0x0002) !== 0) readVint(); // extraSize
-                      var dataSize = ((hFlags & 0x0004) !== 0) ? readVint() : 0;
+                            if ((hFlags & 0x0001) !== 0) readVint();
+                            var dataSize = ((hFlags & 0x0002) !== 0) ? readVint() : 0;
                       if (hType === 2) {
                         var fFlags = readVint();
                         var uSize = readVint();
@@ -2774,19 +2777,27 @@ jobs:
                   if (ovY === 'auto' || ovY === 'scroll') break;
                   scrollBox = scrollBox.parentElement;
                 }
-                (scrollBox || parentList).classList.add('ext-icon-scroll-fix');
-
-                if (!container.dataset.kbScrollBound) {
-                  container.dataset.kbScrollBound = '1';
-                  container.addEventListener('focusin', function(e) {
-                    var target = e.target;
-                    if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) {
-                      setTimeout(function() {
-                        try { target.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (err) {}
-                      }, 280);
-                    }
-                  });
-                }
+                        var targetScroll = scrollBox || parentList;
+                  if (targetScroll && !targetScroll.dataset.kbScrollBound) {
+          targetScroll.dataset.kbScrollBound = '1';
+          targetScroll.addEventListener('focusin', function(e) {
+            var target = e.target;
+            if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) {
+              targetScroll.style.paddingBottom = '42vh';
+              setTimeout(function() {
+                try { target.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (err) {}
+              }, 280);
+            }
+          });
+          targetScroll.addEventListener('focusout', function() {
+            setTimeout(function() {
+              var active = document.activeElement;
+              if (!active || !targetScroll.contains(active)) {
+                targetScroll.style.paddingBottom = '';
+              }
+            }, 120);
+          });
+        }
 
                 // 隐藏底包自带的旧「音乐」行
                 Array.from(parentList.children).forEach(function(child) {
