@@ -2797,9 +2797,9 @@ jobs:
               }
             }, 120);
           });
-        }
+            }
 
-                // 隐藏底包自带的旧「音乐」行
+                               // 隐藏底包自带的旧「音乐」行
                 Array.from(parentList.children).forEach(function(child) {
                   if (child.id && child.id.indexOf('ext-custom-icon-') === 0) return;
                   var leaf = Array.from(child.querySelectorAll('div, span')).find(function(el) {
