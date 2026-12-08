@@ -67,7 +67,9 @@
 
 #music-standalone-screen [hidden],
 #music-floating-ball[hidden],
-.music-float[hidden] {
+.music-float[hidden],
+#music-floating-ball:empty,
+.music-float:empty {
     display: none !important;
 }
 
@@ -1456,7 +1458,7 @@
     background: rgba(255, 255, 255, 0.12);
 }
 
-/* Listen Together Dual Avatars with Headphone Cords */
+/* Listen Together Dual Avatars (Waiting & Active States) */
 .mp-together-stage {
     position: relative;
     z-index: 8;
@@ -1499,6 +1501,10 @@
     justify-content: center;
 }
 
+.mp-together-avatars.is-waiting {
+    gap: 16px;
+}
+
 .mp-together-ava {
     width: 60px;
     height: 60px;
@@ -1512,7 +1518,7 @@
     z-index: 2;
 }
 
-.mp-together-ava + .mp-together-ava {
+.mp-together-avatars:not(.is-waiting) .mp-together-ava + .mp-together-ava {
     margin-left: -4px;
     z-index: 1;
 }
@@ -1522,6 +1528,19 @@
     height: 100%;
     object-fit: cover;
     display: block;
+}
+
+.mp-tog-wait-placeholder {
+    width: 60px;
+    height: 60px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.12);
+    border: 1.5px solid rgba(255, 255, 255, 0.18);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: rgba(255, 255, 255, 0.65);
+    flex-shrink: 0;
 }
 
 .mp-together-status {
@@ -2521,7 +2540,7 @@
     flex-shrink: 0;
 }
 
-/* ── Bottom Sheet Modal & Keyboard-Safe Form (No Excess Blank Space) ── */
+/* ── Bottom Sheet Modal & Keyboard-Safe Form ── */
 .music-sheet-overlay {
     position: absolute;
     inset: 0;
@@ -2638,7 +2657,7 @@
     flex-shrink: 0;
 }
 
-/* ── Floating Glass Ball (Only Shown After Entering Music, Right Close × Button) ── */
+/* ── Floating Glass Ball ── */
 .music-float {
     position: fixed;
     right: 14px;
