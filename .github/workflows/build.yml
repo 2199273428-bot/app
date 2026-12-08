@@ -274,8 +274,7 @@ jobs:
 
           (async () => { await processHtml(path.join(WWW_DIR, 'index.html')); await processCssFiles(WWW_DIR); })();
           EOF
-
-          # 4. 注入样式与适配脚本
+                    # 4. 注入样式与适配脚本
           cat << 'EOF' > /tmp/adapter_head.html
           <style id="ext-adapter-styles">
             :root {
@@ -285,7 +284,7 @@ jobs:
               --svg-tencent-map-thumb-dark: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 245 74' width='245' height='74'><rect width='245' height='74' rx='2' fill='%231F2329' /><path d='M-10,60 Q45,46 95,58 T195,38 L255,24 L255,80 L-10,80 Z' fill='%231E2E26' opacity='0.75' /><path d='M165,-5 Q180,28 212,46 T255,66' stroke='%231D3A54' stroke-width='8.5' fill='none' stroke-linecap='round' /><path d='M18,6 L52,3 L56,19 L34,22 L32,15 L16,16 Z' fill='%23282C34' /><path d='M72,2 L114,5 L111,21 L88,19 L86,28 L68,25 Z' fill='%23282C34' /><path d='M128,8 L158,2 L164,18 L142,24 L140,16 L126,19 Z' fill='%23282C34' /><path d='M8,36 L44,31 L49,51 L28,55 L25,45 L6,48 Z' fill='%23282C34' /><path d='M64,42 L96,36 L102,60 L78,64 L75,51 L61,53 Z' fill='%23282C34' /><path d='M118,39 L156,33 L162,49 L138,56 L134,47 L115,50 Z' fill='%23282C34' /><path d='M188,50 L228,40 L235,60 L206,68 L202,57 L185,62 Z' fill='%23282C34' /><path d='M202,5 L236,10 L231,27 L198,21 Z' fill='%231E2E26' /><path d='M-10,30 Q75,22 148,34 T255,19' stroke='%23333842' stroke-width='5' fill='none' /><path d='M52,-10 L68,84 M112,-10 L98,84 M174,-10 L152,84' stroke='%23333842' stroke-width='3.8' fill='none' /><path d='M-10,46 L118,24 L255,39' stroke='%23333842' stroke-width='2.8' fill='none' /><path d='M-10,14 Q88,32 172,15 T255,30' stroke='%236B582C' stroke-width='6' fill='none' /><path d='M-10,14 Q88,32 172,15 T255,30' stroke='%23856D37' stroke-width='3' fill='none' /></svg>");
             }
             html, body { background-color: #1a1a1c !important; }
-                        * { -webkit-touch-callout: none !important; -webkit-user-select: none !important; user-select: none !important; }
+            * { -webkit-touch-callout: none !important; -webkit-user-select: none !important; user-select: none !important; }
             input, textarea, [contenteditable="true"] {
               -webkit-touch-callout: default !important;
               -webkit-user-select: text !important;
@@ -455,7 +454,7 @@ jobs:
             body.dark-mode .wx-file-size,
             body.dark .wx-file-size { color: #9a9ea4; }
 
-            /* 404 聊天区域音乐分享卡片 & 邀请一起听卡片 */
+            /* 404 聊天区域音乐分享卡片 & 邀请一起听卡片（带 by 网易云网名） */
             .wx-music-card { width: 242px; border-radius: 10px; overflow: hidden; background: #ffffff; box-shadow: 0 1px 4px rgba(0,0,0,0.08), 0 0 0 1px rgba(0,0,0,0.05); color: #191919; text-align: left; cursor: pointer; }
             .wx-music-body { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 12px 13px 10px; }
             .wx-music-txt { flex: 1; min-width: 0; }
@@ -466,11 +465,13 @@ jobs:
             .wx-music-tri { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,0.18); }
             .wx-music-foot { padding: 5px 13px 6px; border-top: 1px solid rgba(0,0,0,0.05); font-size: 11px; color: #8c8c8c; display: flex; align-items: center; gap: 5px; }
 
-            .wx-tog-invite-card { width: 238px; border-radius: 10px; padding: 11px 12px; box-sizing: border-box; background: #ffffff; box-shadow: 0 1px 4px rgba(0,0,0,0.08), 0 0 0 1px rgba(0,0,0,0.05); color: #191919; text-align: left; cursor: pointer; }
-            .wx-tog-invite-title { font-size: 14.5px; font-weight: 500; line-height: 1.4; color: #191919; margin-bottom: 9px; }
-            .wx-tog-invite-box { display: flex; align-items: center; gap: 10px; background: #f5f5f7; border-radius: 8px; padding: 6px 10px 6px 6px; }
-            .wx-tog-invite-box img { width: 42px; height: 42px; border-radius: 6px; object-fit: cover; flex: none; background: #222; }
-            .wx-tog-invite-box span { font-size: 14px; font-weight: 500; color: #333; }
+            .wx-tog-invite-card { width: 242px; border-radius: 10px; overflow: hidden; background: #ffffff; box-shadow: 0 1px 4px rgba(0,0,0,0.08), 0 0 0 1px rgba(0,0,0,0.05); color: #191919; text-align: left; cursor: pointer; }
+            .wx-tog-invite-body { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 12px 13px 10px; }
+            .wx-tog-invite-txt { flex: 1; min-width: 0; }
+            .wx-tog-invite-title { font-size: 14.5px; font-weight: 500; line-height: 1.4; color: #191919; }
+            .wx-tog-invite-by { font-size: 12px; color: #8c8c8c; margin-top: 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+            .wx-tog-invite-ava { width: 48px; height: 48px; border-radius: 6px; object-fit: cover; flex: none; background: #222; }
+            .wx-tog-invite-foot { padding: 5px 13px 6px; border-top: 1px solid rgba(0,0,0,0.05); font-size: 11px; color: #8c8c8c; display: flex; align-items: center; gap: 5px; }
 
             html[data-ui="dark"] .wx-music-card,
             html[data-theme="dark"] .wx-music-card,
@@ -491,15 +492,15 @@ jobs:
             html[data-ui="dark"] .wx-music-foot,
             html[data-theme="dark"] .wx-music-foot,
             body.dark-mode .wx-music-foot,
-            body.dark .wx-music-foot { border-top-color: rgba(255,255,255,0.08); color: #9a9ea4; }
-            html[data-ui="dark"] .wx-tog-invite-box,
-            html[data-theme="dark"] .wx-tog-invite-box,
-            body.dark-mode .wx-tog-invite-box,
-            body.dark .wx-tog-invite-box { background: #323236; }
-            html[data-ui="dark"] .wx-tog-invite-box span,
-            html[data-theme="dark"] .wx-tog-invite-box span,
-            body.dark-mode .wx-tog-invite-box span,
-            body.dark .wx-tog-invite-box span { color: #e5e5ea; }
+            body.dark .wx-music-foot,
+            html[data-ui="dark"] .wx-tog-invite-foot,
+            html[data-theme="dark"] .wx-tog-invite-foot,
+            body.dark-mode .wx-tog-invite-foot,
+            body.dark .wx-tog-invite-foot { border-top-color: rgba(255,255,255,0.08); color: #9a9ea4; }
+            html[data-ui="dark"] .wx-tog-invite-by,
+            html[data-theme="dark"] .wx-tog-invite-by,
+            body.dark-mode .wx-tog-invite-by,
+            body.dark .wx-tog-invite-by { color: #9a9ea4; }
 
             /* 表情包联想发送后纯图片样式 */
             .ext-stk-bubble-img { width: 118px; height: 118px; max-width: 140px; max-height: 140px; object-fit: contain; border-radius: 10px; display: block; background: transparent; }
@@ -654,8 +655,6 @@ jobs:
             .ext-pk-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: #fff; padding: 9px 11px; border-radius: 12px; margin-bottom: 6px; box-shadow: 0 0 0 1px rgba(0,0,0,.05); }
             .ext-pk-txt { flex: 1; min-width: 0; font-size: 12px; color: #222; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
             .ext-pk-del { flex: none; border: 0; background: #f6eaea; color: #c95a5a; border-radius: 10px; padding: 4px 9px; font-size: 11px; cursor: pointer; }
-
-                        
           </style>
           EOF
 
@@ -674,41 +673,12 @@ jobs:
               var MUSIC_ICON_SVG = "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" rx="6" fill="#ec4141"/><circle cx="12" cy="12" r="7" fill="#18191c"/><circle cx="12" cy="12" r="2.6" fill="#ec4141"/><circle cx="12" cy="12" r="1" fill="#fff"/></svg>');
               var NCM_MINI_BADGE_SVG = '<svg viewBox="0 0 20 20" width="13" height="13" style="flex:none;"><rect width="20" height="20" rx="4" fill="#ec4141"/><path d="M11.5 5v6.2a2.6 2.6 0 1 1-1.4-2.3V6.8l3.6-.8v2.2l-2.2.5" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
-              // 全线条 SVG 图标表（零 Emoji）
               var SVG = {
                 search: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
-                flame: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c.5 3.5-2 5.5-2 8.5a4 4 0 0 0 8 0c0-2.5-1.5-4.5-3-6.5 3.5 1 6 4.5 6 8.5a9 9 0 1 1-18 0c0-4.2 3-7.8 9-10.5z"/></svg>',
-                disc: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/></svg>',
-                mic: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8"/></svg>',
-                headphone: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13a8 8 0 0 1 16 0v5a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3M4 13h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-5z"/></svg>',
-                users: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M3 19c0-3 2.7-5 6-5s6 2 6 5"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14c2.5 0 4.5 1.5 4.5 4"/></svg>',
-                menu: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>',
-                qr: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM18 18h3v3h-3zM14 21h2M21 14v2"/></svg>',
-                plus: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
-                lock: '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',
-                unlock: '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-1.8"/></svg>',
-                heart: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20.5s-7.5-4.8-9.2-9.5C1.5 7.4 4.2 4 7.8 4c2 0 3.4 1 4.2 2.3C12.8 5 14.2 4 16.2 4c3.6 0 6.3 3.4 5 7-1.7 4.7-9.2 9.5-9.2 9.5z"/></svg>',
-                heartFill: '<svg viewBox="0 0 24 24" width="20" height="20" fill="#ff4d67" stroke="#ff4d67" stroke-width="1.9"><path d="M12 20.5s-7.5-4.8-9.2-9.5C1.5 7.4 4.2 4 7.8 4c2 0 3.4 1 4.2 2.3C12.8 5 14.2 4 16.2 4c3.6 0 6.3 3.4 5 7-1.7 4.7-9.2 9.5-9.2 9.5z"/></svg>',
-                comment: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.5 8.5 0 0 1-12.5 7.5L3 20.5l1.5-5A8.5 8.5 0 1 1 21 11.5z"/><circle cx="9.5" cy="11.5" r="1" fill="currentColor"/><circle cx="12.5" cy="11.5" r="1" fill="currentColor"/><circle cx="15.5" cy="11.5" r="1" fill="currentColor"/></svg>',
-                share: '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7M12 3v12M8 7l4-4 4 4"/></svg>',
-                play: '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M7 5.5v13l11-6.5z"/></svg>',
-                pause: '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>',
-                prev: '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><rect x="5" y="6" width="2.2" height="12" rx="1"/><path d="M18 6.5v11L9 12z"/></svg>',
-                next: '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><rect x="16.8" y="6" width="2.2" height="12" rx="1"/><path d="M6 6.5v11L15 12z"/></svg>',
-                list: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/><circle cx="18" cy="18" r="2"/></svg>',
-                chevDown: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>',
-                chevLeft: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>',
                 close: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>',
-                note: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>',
-                clock: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
-                folder: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>',
-                crown: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 8 4.5 4L12 6l4.5 6L21 8l-2 10H5L3 8z"/></svg>',
-                shirt: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m16 3 5 3-2 4-3-1v11H8V9l-3 1-2-4 5-3a4 4 0 0 0 8 0z"/></svg>',
-                grid: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/></svg>',
-                spark: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v3M12 18v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M3 12h3M18 12h3M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>',
-                bars: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 18v-5M10 18V8M14 18v-7M18 18v-4"/></svg>',
-                pin: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6-5.3-6-10a6 6 0 1 1 12 0c0 4.7-6 10-6 10z"/><circle cx="12" cy="11" r="2.2"/></svg>',
-                phone: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/></svg>'
+                list: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/><circle cx="18" cy="18" r="2"/></svg>',
+                chevLeft: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>',
+                pin: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6-5.3-6-10a6 6 0 1 1 12 0c0 4.7-6 10-6 10z"/><circle cx="12" cy="11" r="2.2"/></svg>'
               };
 
               // 0) 桥接 Capacitor 原生电量
@@ -991,25 +961,10 @@ jobs:
               }
 
               function getPublicMusicSummaryForAI() {
-                try {
-                  var st = window.__extMusicState;
-                  if (!st) return '';
-                  var lines = [];
-                  if (st.profile) {
-                    lines.push('对方网易云主页昵称：「' + (st.profile.nickname || '云村用户') + '」（Lv.' + (st.profile.level || 6) + '，' + (st.profile.villageAge || '村龄3年') + '）');
-                  }
-                  if (!st.favPrivate && Array.isArray(st.favorites) && st.favorites.length > 0) {
-                    var favNames = st.favorites.slice(0, 12).map(function(s) { return '《' + s.name + '》-' + s.artist; }).join('、');
-                    lines.push('对方公开的「我喜欢的音乐」：' + favNames);
-                  }
-                  if (Array.isArray(st.customPlaylists)) {
-                    st.customPlaylists.filter(function(p) { return p && !p.isPrivate && Array.isArray(p.tracks) && p.tracks.length > 0; }).forEach(function(pl) {
-                      var ts = pl.tracks.slice(0, 8).map(function(s) { return '《' + s.name + '》'; }).join('、');
-                      lines.push('对方公开歌单「' + pl.name + '」：' + ts);
-                    });
-                  }
-                  return lines.length ? ('【对方网易云公开音乐品味】：\n' + lines.join('\n')) : '';
-                } catch (e) { return ''; }
+                if (typeof window.getPublicMusicSummaryForAI === 'function' && window.getPublicMusicSummaryForAI !== getPublicMusicSummaryForAI) {
+                  return window.getPublicMusicSummaryForAI();
+                }
+                return '';
               }
 
               function buildRealtimeAwarenessNote() {
@@ -1120,11 +1075,8 @@ jobs:
                   }
                 } catch (e) {}
               }
-
-                            // =========================================================================
-              // 压缩包解析（支持 ZIP / IPA / RAR4 / RAR5 目录读取）与 .docx 正文提取
-              // =========================================================================
-                            function formatFileSize(bytes) {
+                            // 壓縮包解析（支援 ZIP / IPA / RAR4 / RAR5 目錄讀取）與 .docx 正文提取
+              function formatFileSize(bytes) {
                 var b = Number(bytes) || 0;
                 if (b < 1024) return b + 'B';
                 if (b < 1024 * 1024) return (b / 1024).toFixed(b < 10240 ? 1 : 0).replace(/\.0$/, '') + 'KB';
@@ -1171,9 +1123,6 @@ jobs:
                 }
               }
 
-              // =========================================================================
-              // 压缩包解析（支持 ZIP / IPA / RAR4 / RAR5 目录读取）与 .docx 正文提取
-              // =========================================================================
               function parseZipCentralDirectory(arrayBuffer) {
                 var entries = [];
                 try {
@@ -1212,9 +1161,7 @@ jobs:
                   var view = new DataView(arrayBuffer);
                   var bytes = new Uint8Array(arrayBuffer);
                   if (bytes.length < 16) return entries;
-                  // RAR5: 52 61 72 21 1A 07 01 00
                   var isRar5 = (bytes[0] === 0x52 && bytes[1] === 0x61 && bytes[2] === 0x72 && bytes[3] === 0x21 && bytes[4] === 0x1A && bytes[5] === 0x07 && bytes[6] === 0x01 && bytes[7] === 0x00);
-                  // RAR4: 52 61 72 21 1A 07 00
                   var isRar4 = !isRar5 && (bytes[0] === 0x52 && bytes[1] === 0x61 && bytes[2] === 0x72 && bytes[3] === 0x21 && bytes[4] === 0x1A && bytes[5] === 0x07 && bytes[6] === 0x00);
 
                   if (isRar4) {
@@ -1224,19 +1171,20 @@ jobs:
                       var headFlags = view.getUint16(pos + 3, true);
                       var headSize = view.getUint16(pos + 5, true);
                       if (headSize < 7) break;
-                      var addSize = ((headFlags & 0x8000) !== 0 && pos + 11 <= bytes.length) ? view.getUint32(pos + 7, true) : 0;
+                      var hasAdd = ((headFlags & 0x8000) !== 0) || (headType === 0x74);
+                      var addSize = (hasAdd && pos + 11 <= bytes.length) ? view.getUint32(pos + 7, true) : 0;
                       if (headType === 0x74 && pos + 32 <= bytes.length) {
                         var unpSize = view.getUint32(pos + 11, true);
-                                var nameSize = view.getUint16(pos + 26, true);
-                      var attr = view.getUint32(pos + 28, true);
-                      var nameOff = pos + ((headFlags & 0x0100) !== 0 ? 40 : 32);
-                      if (nameOff + nameSize <= pos + headSize) {
-          var rawBytes = bytes.subarray(nameOff, nameOff + nameSize);
-          var zeroIdx = rawBytes.indexOf(0);
-          if (zeroIdx !== -1) rawBytes = rawBytes.subarray(0, zeroIdx);
-          var rawName = decodeArchiveEntryName(rawBytes, false);
-          var isDir = ((attr & 0x10) !== 0) || ((headFlags & 0x00e0) === 0x00e0) || /[\/\\]$/.test(rawName);
-          if (rawName) entries.push({ name: rawName.replace(/\\/g, '/').replace(/\/$/, ''), uncompSize: unpSize, compSize: addSize, isDir: isDir });
+                        var nameSize = view.getUint16(pos + 26, true);
+                        var attr = view.getUint32(pos + 28, true);
+                        var nameOff = pos + ((headFlags & 0x0100) !== 0 ? 40 : 32);
+                        if (nameOff + nameSize <= pos + headSize) {
+                          var rawBytes = bytes.subarray(nameOff, nameOff + nameSize);
+                          var zeroIdx = rawBytes.indexOf(0);
+                          if (zeroIdx !== -1) rawBytes = rawBytes.subarray(0, zeroIdx);
+                          var rawName = decodeArchiveEntryName(rawBytes);
+                          var isDir = ((attr & 0x10) !== 0) || ((headFlags & 0x00e0) === 0x00e0) || /[\/\\]$/.test(rawName);
+                          if (rawName) entries.push({ name: rawName.replace(/\\/g, '/').replace(/\/$/, ''), size: unpSize, compSize: addSize, isDir: isDir });
                         }
                       }
                       pos += headSize + addSize;
@@ -1254,22 +1202,22 @@ jobs:
                       return val;
                     }
                     while (p5 + 6 <= bytes.length) {
-                      p5 += 4; // crc32
+                      p5 += 4;
                       var hSize = readVint();
                       var bodyStart = p5;
                       if (hSize <= 0 || bodyStart + hSize > bytes.length) break;
                       var hType = readVint();
                       var hFlags = readVint();
-                            if ((hFlags & 0x0001) !== 0) readVint();
-                            var dataSize = ((hFlags & 0x0002) !== 0) ? readVint() : 0;
+                      if ((hFlags & 0x0001) !== 0) readVint();
+                      var dataSize = ((hFlags & 0x0002) !== 0) ? readVint() : 0;
                       if (hType === 2) {
                         var fFlags = readVint();
                         var uSize = readVint();
-                        readVint(); // attr
-                        if ((fFlags & 0x0002) !== 0) p5 += 4; // mtime
-                        if ((fFlags & 0x0004) !== 0) p5 += 4; // crc
-                        readVint(); // compInfo
-                        readVint(); // hostOs
+                        readVint();
+                        if ((fFlags & 0x0002) !== 0) p5 += 4;
+                        if ((fFlags & 0x0004) !== 0) p5 += 4;
+                        readVint();
+                        readVint();
                         var nLen = readVint();
                         if (p5 + nLen <= bodyStart + hSize) {
                           var fn5 = decodeArchiveEntryName(bytes.subarray(p5, p5 + nLen)).replace(/\\/g, '/');
@@ -1334,7 +1282,6 @@ jobs:
                 }
               }
 
-              // 压缩包内部条目专用图标（文件夹 / HTML 标签 / 问号 / 文档）
               function buildArchiveEntryIcon(name, isDir) {
                 if (isDir) {
                   return '<svg viewBox="0 0 40 40" width="38" height="38"><path d="M4 10a3 3 0 0 1 3-3h9l3 3h14a3 3 0 0 1 3 3v18a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V10z" fill="#d8dee9"/><path d="M4 13h32v18a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V13z" fill="#e2e7f0"/></svg>';
@@ -1349,10 +1296,9 @@ jobs:
                 return '<svg viewBox="0 0 40 48" width="36" height="44"><path d="M6 2h20l10 10v30a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V6a4 4 0 0 1 4-4z" fill="#e3e7ee"/><path d="M26 2v10h10z" fill="#cbd2df"/><text x="19" y="34" text-anchor="middle" fill="#8690a2" font-size="16" font-weight="700" font-family="-apple-system,sans-serif">?</text></svg>';
               }
 
-              // 微信同款压缩包全屏预览页面（支持层级进入文件夹）
               function openArchiveViewerModal(fileCard) {
                 var allEntries = Array.isArray(fileCard.archiveEntries) ? fileCard.archiveEntries : [];
-                var curPrefix = ''; // 当前目录路径，如 '' 或 'css/'
+                var curPrefix = '';
 
                 function getDirItems(prefix) {
                   var folderMap = {}, files = [];
@@ -1462,11 +1408,11 @@ jobs:
                 }
                 renderArchiveView();
               }
-                                        function formatChatListSummary(rawText) {
+
+              function formatChatListSummary(rawText) {
                 var text = String(rawText || '').replace(/\s+/g, ' ').trim();
                 if (!text) return '';
 
-                // 1. 各种文档/文件（兼容 [我发送了文件：...]、[TA分享了文件：...]、[文件：...] 以及带大小/正文）
                 var fileMatch = text.match(/^[\[［]\s*(?:[^\]］:：]{0,30}?(?:发送了|分享了))?\s*(?:文件|檔案|文档|文檔|file|doc)\s*[:：]\s*([\s\S]+)$/i);
                 if (fileMatch) {
                   var fName = fileMatch[1]
@@ -1477,20 +1423,17 @@ jobs:
                     .trim();
                   if (fName) return '[檔案] ' + fName;
                 }
-                // 匹配裸露的 "xxx.docx (12KB)，文件内容如下：..."
                 var fileSizeTail = text.match(/^([^\s(（\[［][^(（\n]*?\.[a-z0-9]{1,8})\s*[\(（]\s*[\d.]+\s*(?:B|KB|MB|GB)\s*[\)）][\s\S]*$/i);
                 if (fileSizeTail) {
                   return '[檔案] ' + fileSizeTail[1].trim();
                 }
 
-                // 2. 个人名片（兼容 [我分享了个人名片：网名]、[TA推荐了名片：网名|简介] 等）
                 var cardMatch = text.match(/^[\[［]\s*(?:[^\]］:：]{0,30}?(?:发送了|分享了|推荐了|推薦了))?\s*(?:个人名片|個人名片|好友名片|名片|推荐好友|推薦好友|contact|card)\s*[:：]\s*([^\]］|｜]+)/i);
                 if (cardMatch) {
                   var cName = cardMatch[1].replace(/[\]］]+$/, '').trim();
                   if (cName) return '[個人名片] ' + cName;
                 }
 
-                // 3. 位置（兼容 [我发送了位置：地点|地址|距离]、[位置：地点] 等）
                 var locMatch = text.match(/^[\[［]\s*(?:[^\]］:：]{0,30}?(?:发送了|分享了))?\s*(?:位置|定位|共享位置|发送位置|地点|地點|location)\s*[:：]\s*([^\]］|｜]+)/i);
                 if (locMatch) {
                   var lName = locMatch[1].replace(/[\]］]+$/, '').trim();
@@ -1500,7 +1443,7 @@ jobs:
                 return text;
               }
 
-                            (function hookChatsListPreview() {
+              (function hookChatsListPreview() {
                 if (window.__chatsPreviewHooked) return;
                 window.__chatsPreviewHooked = true;
 
@@ -1524,7 +1467,6 @@ jobs:
                 }
 
                 function findPreviewNodeInItem(item, ch) {
-                  // 1. 优先匹配常见类名（确保是叶子节点，不误伤外层容器）
                   var candidates = item.querySelectorAll('[class*="preview"], [class*="last-msg"], [class*="last-message"], [class*="subtitle"], [class*="desc"], [class*="msg"], [class*="message"]');
                   for (var i = 0; i < candidates.length; i++) {
                     var c = candidates[i];
@@ -1532,7 +1474,6 @@ jobs:
                       return c;
                     }
                   }
-                  // 2. 兜底：自动排除昵称、时间、未读红点，剩下的文字节点就是最后一条消息预览
                   var nameSet = {};
                   if (ch) {
                     [ch.remarkName, ch.realName, ch.name, ch.charNickname].forEach(function(n) {
@@ -1567,7 +1508,6 @@ jobs:
                     }
                   });
 
-                  // 文本兜底扫描
                   var nodes = document.querySelectorAll('#chat-list-container div, #chat-list-container p, #chat-list-container span, .chat-list div, .chat-list p, .chat-list span');
                   for (var i = 0; i < nodes.length; i++) {
                     var el = nodes[i];
@@ -1582,7 +1522,6 @@ jobs:
                   }
                 }
 
-                // 挂钩 renderChatList，列表一刷新立刻同步改写
                 var origRender = window.renderChatList;
                 if (typeof origRender === 'function' && !origRender.__previewHooked) {
                   window.renderChatList = function() {
@@ -1605,6 +1544,7 @@ jobs:
                 else document.addEventListener('DOMContentLoaded', startObserve);
                 setInterval(rewriteChatListSummaries, 800);
               })();
+
               function buildFileCardHtml(msg) {
                 var f = msg.fileCard || {};
                 var name = f.name || '未命名文件.txt';
@@ -1645,7 +1585,6 @@ jobs:
 
               function openFilePreviewModal(fileCard) {
                 if (!fileCard) return;
-                // 如果是包含文件列表的压缩包，直接打开微信同款压缩包目录浏览界面
                 if (Array.isArray(fileCard.archiveEntries) && fileCard.archiveEntries.length > 0) {
                   openArchiveViewerModal(fileCard);
                   return;
@@ -1779,16 +1718,13 @@ jobs:
                 picker.click();
               }
 
-              // =========================================================================
-              // 双模式消息删除（拦截长按菜单与多选底栏，准确抓取当前消息 ID）
-              // =========================================================================
-                                          function setupDualModeMessageDelete() {
+              // 雙模式消息刪除
+              function setupDualModeMessageDelete() {
                 if (window.__dualDelHooked) return;
                 window.__dualDelHooked = true;
 
                 function collectSelectedMessageIds() {
                   var idSet = new Set();
-                  // 1. 读取底包原生多选集合
                   var globalPool = (typeof selectedMessageIds !== 'undefined' ? selectedMessageIds : null) || window.selectedMessageIds || window.selectedIds;
                   if (globalPool) {
                     if (typeof globalPool.forEach === 'function') {
@@ -1797,7 +1733,6 @@ jobs:
                       globalPool.forEach(function(id) { if (id) idSet.add(String(id)); });
                     }
                   }
-                  // 2. 兜底读取 DOM 中处于多选高亮状态的气泡
                   document.querySelectorAll(
                     '#message-area .message-wrapper.selected,' +
                     '#message-area .message-wrapper.is-selected,' +
@@ -1810,8 +1745,6 @@ jobs:
                   return Array.from(idSet);
                 }
 
-                // 不再拦截长按菜单的「删除」，让它正常进入底包原生多选界面
-                // 只拦截多选底栏里的「删除已选」确认按钮
                 document.addEventListener('click', function(e) {
                   var btn = e.target && e.target.closest ? e.target.closest('button, [data-action], [id*="delete"]') : null;
                   if (!btn) return;
@@ -1860,7 +1793,6 @@ jobs:
                           var disp = ids.length > 1 ? (myN + ' 删除了 ' + ids.length + ' 条消息') : (myN + ' 删除了一条消息');
                           pushHiddenContext(chat, myN + '刚刚删除了 ' + ids.length + ' 条聊天消息' + (removedSummaries.length ? ('（被删除的原内容为：「' + removedSummaries.join('；') + '」）') : '') + '。你可以视情况自然追问或装作没看见。', disp);
                         }
-                        // 退出原生多选状态
                         if (typeof exitMultiSelectMode === 'function') {
                           try { exitMultiSelectMode(); } catch (err) {}
                         } else {
@@ -1879,9 +1811,7 @@ jobs:
                 }, true);
               }
 
-              // =========================================================================
-              // 404 聊天卡片：音乐分享卡片 & 邀请一起听卡片（参考图14、15、18）
-              // =========================================================================
+              // 聊天卡片：音樂分享卡片 & 邀請一起聽卡片
               function buildMusicShareCardHtml(msg) {
                 var m = msg.musicShare || {};
                 var title = (m.name || '未知歌曲') + (m.artist ? (' - ' + m.artist) : '');
@@ -1896,22 +1826,29 @@ jobs:
                 '</div>';
               }
 
-              function buildTogetherInviteCardHtml(msg) {
+              function buildTogetherInviteCardHtml(msg, chat) {
                 var inv = msg.musicTogether || {};
-                var myMusicAv = (window.__extMusicState && window.__extMusicState.profile && window.__extMusicState.profile.avatar) || DEFAULT_AVATAR;
-                var av = inv.inviterAvatar || myMusicAv;
+                var myMusicNick = (typeof db !== 'undefined' && db.musicProfile && db.musicProfile.userNickname) || (chat && chat.myName) || '我';
+                var myMusicAv = (typeof db !== 'undefined' && db.musicProfile && db.musicProfile.userAvatar) || (chat && chat.myAvatar) || DEFAULT_AVATAR;
+                var isUser = msg.role === 'user' || inv.inviterId === 'user';
+                var byName = inv.inviterName || (isUser ? myMusicNick : ((chat && (chat.charNickname || chat.realName || chat.name)) || '好友'));
+                var av = inv.inviterAvatar || (isUser ? myMusicAv : ((chat && chat.avatar) || DEFAULT_AVATAR));
                 return '<div class="wx-tog-invite-card" data-music-together="1">' +
-                  '<div class="wx-tog-invite-title">我的耳机分你一半，和我一起听歌吧~</div>' +
-                  '<div class="wx-tog-invite-box"><img src="' + escHtml(av) + '"><span>加入一起听</span></div>' +
+                  '<div class="wx-tog-invite-body">' +
+                    '<div class="wx-tog-invite-txt">' +
+                      '<div class="wx-tog-invite-title">我的耳机分你一半，和我一起听歌吧~</div>' +
+                      '<div class="wx-tog-invite-by">by ' + escHtml(byName) + '</div>' +
+                    '</div>' +
+                    '<img class="wx-tog-invite-ava" src="' + escHtml(av) + '" referrerpolicy="no-referrer">' +
+                  '</div>' +
+                  '<div class="wx-tog-invite-foot">' + NCM_MINI_BADGE_SVG + '<span>網易雲音樂</span></div>' +
                 '</div>';
               }
 
-              // 点击“加入一起听”弹出双人耳机线邀请框（参考图15）
               function openEarphoneTogetherModal(inv, chat) {
-                var st = window.__extMusicState;
-                var myAv = (st && st.profile && st.profile.avatar) || (chat && chat.myAvatar) || DEFAULT_AVATAR;
+                var myAv = (typeof db !== 'undefined' && db.musicProfile && db.musicProfile.userAvatar) || (chat && chat.myAvatar) || DEFAULT_AVATAR;
                 var charAv = (inv && inv.inviterAvatar) || (chat && chat.avatar) || DEFAULT_AVATAR;
-                var inviterName = (inv && inv.inviterName) || (chat && (chat.remarkName || chat.realName || chat.name)) || '好友';
+                var inviterName = (inv && inv.inviterName) || (chat && (chat.charNickname || chat.remarkName || chat.realName || chat.name)) || '好友';
 
                 var html = '<div class="ncm-earphone-box">' +
                   '<button type="button" class="ncm-earphone-close" id="ep-close">' + SVG.close + '</button>' +
@@ -1948,7 +1885,7 @@ jobs:
                 });
               }
 
-              // 定位卡片 & 个人名片
+              // 定位卡片 & 個人名片
               function buildLocationCardHtml(msg) {
                 var loc = msg.location || {};
                 var rawName = (loc.name || '').trim(), addr = (loc.address || '').trim(), dist = (loc.distance || '').trim();
@@ -2078,7 +2015,7 @@ jobs:
                       var myN = (curChat && curChat.myName) ? curChat.myName : '我', myAv = (curChat && curChat.myAvatar) ? curChat.myAvatar : '';
                       var greetText = card.greeting || ('你好呀，我是' + card.name + '，通过名片加上你了～');
                       var newChar = {
-                                                id: newId, realName: card.name, remarkName: card.name, charNickname: card.name, name: card.name,
+                        id: newId, realName: card.name, remarkName: card.name, charNickname: card.name, name: card.name,
                         avatar: card.avatar || DEFAULT_AVATAR, myName: myN, myAvatar: myAv,
                         persona: card.persona || card.bio || ('名字叫' + card.name + '的新朋友。'),
                         maxMemory: (curChat && curChat.maxMemory) ? curChat.maxMemory : 50, worldBookIds: [],
@@ -2098,7 +2035,7 @@ jobs:
                 });
               }
 
-              // 月历选择器
+              // 月曆選擇器
               function openBirthdayCalendarModal(initialVal, onConfirm) {
                 var now = new Date(), selY = now.getFullYear(), selM = now.getMonth() + 1, selD = now.getDate();
                 var m = String(initialVal || '').trim().match(/^(?:(\d{4})[-/.年])?(\d{1,2})[-/.月](\d{1,2})日?$/);
@@ -2134,7 +2071,7 @@ jobs:
                 renderCal();
               }
 
-              // 表情包智能匹配输入栏候选条
+              // 表情包智能匹配輸入欄候選條
               function sendMatchedStickerDirectly(chat, stickerObj, inputEl) {
                 var myN = (chat && chat.myName) ? chat.myName : '我';
                 if (inputEl) { inputEl.value = ''; inputEl.dispatchEvent(new Event('input', { bubbles: true })); }
@@ -2240,7 +2177,6 @@ jobs:
                 return '<div class="qn-card"><span class="qn-quote">”</span><div class="qn-top"><span class="qn-tag">问卷</span><span class="qn-modepill">' + (qn.mode === 'one' ? '单向' : '双向') + '</span></div><div class="qn-title">' + escHtml(qn.title) + '</div><div class="qn-meta"><span>' + qn.questions.length + ' 道题</span></div><div class="qn-action-row">' + actionHtml + '</div></div>';
               }
 
-              // AI 指令解析（含音乐分享与一起听邀请）
               function applyAiFamilyCardControl(actionType, chat, charName, notices) {
                 var w = getWalletObj();
                 if (!w || !Array.isArray(w.cards)) return false;
@@ -2315,7 +2251,8 @@ jobs:
                   } else if (type === 'MUSIC_TOGETHER') {
                     var tp = p.split(/[|｜]/).map(function(s) { return s.trim(); });
                     var tSong = tp[0] || '', tArt = tp[1] || '';
-                    cards.push({ musicTogether: { inviterId: chat.id, inviterName: charName, inviterAvatar: chat.avatar || DEFAULT_AVATAR, songName: tSong, artist: tArt }, _customContent: '[' + charName + '邀请你一起听歌' + (tSong ? ('：《' + tSong + '》') : '') + ']' });
+                    var cMusicNick = chat.charNickname || chat.realName || chat.name || charName;
+                    cards.push({ musicTogether: { inviterId: chat.id, inviterName: cMusicNick, inviterAvatar: chat.avatar || DEFAULT_AVATAR, songName: tSong, artist: tArt }, _customContent: '[' + cMusicNick + '邀请你一起听歌' + (tSong ? ('：《' + tSong + '》') : '') + ']' });
                   } else if ((type === 'LOC' || type === 'LOCATION') && p) {
                     var lp2 = p.split(/[|｜]/).map(function(s) { return s.trim(); }).filter(Boolean);
                     if (lp2.length >= 1) cards.push({ location: { name: lp2[0], address: lp2[1] || '', distance: lp2[2] || '' }, _customContent: '[' + charName + '发送了位置：' + lp2.join('|') + ']' });
@@ -2391,11 +2328,26 @@ jobs:
                 return true;
               }
 
-              // 消息渲染拦截
               var __upgradeTimer = null, __upgradingBubbles = false;
               function scheduleUpgradeBubbles() { if (__upgradeTimer) clearTimeout(__upgradeTimer); __upgradeTimer = setTimeout(upgradeVoteAndQnBubbles, 60); }
-                            function renderSpecialCardIntoBubble(bubble, msg, chat) {
+              function renderSpecialCardIntoBubble(bubble, msg, chat) {
                 if (!bubble || !msg) return;
+                if (!msg.musicTogether && typeof msg.content === 'string') {
+                  var invMatch = msg.content.trim().match(/^[\[［]\s*([^\[\]：:]+?)\s*(?:邀请|邀請)你一起(?:听|聽)\s*([^\[\]]+?)\s*[\]］]$/);
+                  if (invMatch) {
+                    var isU = msg.role === 'user';
+                    var mNick = (typeof db !== 'undefined' && db.musicProfile && db.musicProfile.userNickname) || invMatch[1].trim();
+                    var mAv = (typeof db !== 'undefined' && db.musicProfile && db.musicProfile.userAvatar) || (chat && chat.myAvatar) || DEFAULT_AVATAR;
+                    var songPart = invMatch[2].replace(/[《》]/g, '').split(/\s*-\s*/);
+                    msg.musicTogether = {
+                      inviterId: isU ? 'user' : (chat ? chat.id : ''),
+                      inviterName: isU ? mNick : ((chat && (chat.charNickname || chat.realName || chat.name)) || invMatch[1].trim()),
+                      inviterAvatar: isU ? mAv : ((chat && chat.avatar) || DEFAULT_AVATAR),
+                      songName: (songPart[0] || '').trim(),
+                      artist: (songPart[1] || '').trim()
+                    };
+                  }
+                }
                 if (!msg.fileCard && typeof msg.content === 'string') {
                   var fm = msg.content.trim().match(/^\[[^\[\]：:]+?(?:发送了文件|分享了文件)[：:]\s*([^\[\]|｜()]+?)(?:\s*\(([^()]+)\))?(?:，文件内容如下：\n([\s\S]*))?\]$/);
                   if (fm) {
@@ -2415,7 +2367,7 @@ jobs:
                   bubble.innerHTML = buildMusicShareCardHtml(msg);
                 } else if (msg.musicTogether && !bubble.querySelector('.wx-tog-invite-card')) {
                   bubble.style.background = 'transparent'; bubble.style.padding = '0'; bubble.style.boxShadow = 'none';
-                  bubble.innerHTML = buildTogetherInviteCardHtml(msg);
+                  bubble.innerHTML = buildTogetherInviteCardHtml(msg, chat);
                 } else if (msg.location && !bubble.querySelector('.wx-loc-card')) {
                   bubble.style.background = 'transparent'; bubble.style.padding = '0'; bubble.style.boxShadow = 'none';
                   bubble.innerHTML = buildLocationCardHtml(msg);
@@ -2496,7 +2448,6 @@ jobs:
                 } finally { __upgradingBubbles = false; }
               }
 
-              // 居中圆角弹窗
               function showCenterModal(innerHtml, onMount) {
                 var old = document.getElementById('ext-cmodal-ov'); if (old) old.remove();
                 var ov = document.createElement('div');
@@ -2576,7 +2527,7 @@ jobs:
                 });
               }
 
-                            function openTrueQnModal() {
+              function openTrueQnModal() {
                 var chat = getCurrentPrivateChat();
                 if (!chat) return showToast && showToast('问卷目前只支持私聊');
                 if (typeof showPanel === 'function') showPanel('none');
@@ -2637,7 +2588,7 @@ jobs:
                 });
               }
 
-              // 头像库
+              // 頭像庫
               function getAvatarLibData() {
                 var def = { char: [], user: [], couple: [] };
                 if (typeof db !== 'undefined' && db.avatarLibraryV2 && typeof db.avatarLibraryV2 === 'object') {
@@ -2728,9 +2679,7 @@ jobs:
                 render();
               }
 
-                            // =========================================================================
-              // 个性化设置 -> 自定义图标：自动触发 + 克隆原生像素按钮样式 + 同步桌面图标
-              // =========================================================================
+              // 個人化設置 -> 自定義圖標
               if (!window.__extCustomIconTriggerBound) {
                 window.__extCustomIconTriggerBound = true;
                 document.addEventListener('click', function(e) {
@@ -2754,7 +2703,6 @@ jobs:
                 });
                 if (!container) return;
 
-                // 优先选未换图的「阅读器 / 白昼模式 / 控制台」当模板，避开已换图的「<3」
                 var sampleLeaf = Array.from(container.querySelectorAll('div, span')).find(function(el) {
                   var tx = (el.textContent || '').trim();
                   return el.children.length === 0 && (tx === '阅读器' || tx === '白昼模式' || tx === '控制台' || tx === '<3');
@@ -2764,36 +2712,34 @@ jobs:
                 if (!sampleRow || !sampleRow.parentElement) return;
                 var parentList = sampleRow.parentElement;
 
-                // 找到真正的滚动容器加底部留白 + 聚焦自动居中，防止键盘挡死下面两行
                 var scrollBox = parentList;
                 while (scrollBox && scrollBox !== container) {
                   var ovY = getComputedStyle(scrollBox).overflowY;
                   if (ovY === 'auto' || ovY === 'scroll') break;
                   scrollBox = scrollBox.parentElement;
                 }
-                        var targetScroll = scrollBox || parentList;
-                  if (targetScroll && !targetScroll.dataset.kbScrollBound) {
-          targetScroll.dataset.kbScrollBound = '1';
-          targetScroll.addEventListener('focusin', function(e) {
-            var target = e.target;
-            if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) {
-              targetScroll.style.paddingBottom = '42vh';
-              setTimeout(function() {
-                try { target.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (err) {}
-              }, 280);
-            }
-          });
-          targetScroll.addEventListener('focusout', function() {
-            setTimeout(function() {
-              var active = document.activeElement;
-              if (!active || !targetScroll.contains(active)) {
-                targetScroll.style.paddingBottom = '';
-              }
-            }, 120);
-          });
-            }
+                var targetScroll = scrollBox || parentList;
+                if (targetScroll && !targetScroll.dataset.kbScrollBound) {
+                  targetScroll.dataset.kbScrollBound = '1';
+                  targetScroll.addEventListener('focusin', function(e) {
+                    var target = e.target;
+                    if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) {
+                      targetScroll.style.paddingBottom = '42vh';
+                      setTimeout(function() {
+                        try { target.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (err) {}
+                      }, 280);
+                    }
+                  });
+                  targetScroll.addEventListener('focusout', function() {
+                    setTimeout(function() {
+                      var active = document.activeElement;
+                      if (!active || !targetScroll.contains(active)) {
+                        targetScroll.style.paddingBottom = '';
+                      }
+                    }, 120);
+                  });
+                }
 
-                               // 隐藏底包自带的旧「音乐」行
                 Array.from(parentList.children).forEach(function(child) {
                   if (child.id && child.id.indexOf('ext-custom-icon-') === 0) return;
                   var leaf = Array.from(child.querySelectorAll('div, span')).find(function(el) {
@@ -2932,7 +2878,7 @@ jobs:
                 createClonedIconRow('music', '音乐', MUSIC_ICON_SVG);
               }
 
-              // 聊天设置页注入
+              // 聊天設置頁注入
               function injectChatSettingsEnhancements() {
                 var root = document.getElementById('chat-settings-screen') || document.getElementById('chat-settings-form');
                 if (!root) return;
@@ -3081,7 +3027,7 @@ jobs:
                 }
               }
 
-              // 钱包 & 偷看手机记录删除 & 商店清空
+              // 錢包 & 偷看手機記錄刪除 & 商店清空
               function getCharWalletTarget(chat) {
                 if (!chat) return null;
                 if (chat.peekData && chat.peekData.wallet && typeof chat.peekData.wallet === 'object') return { holder: chat.peekData, key: 'wallet', obj: chat.peekData.wallet };
@@ -3301,9 +3247,7 @@ jobs:
                 if (spacer) spacer.replaceWith(btn); else topBar.appendChild(btn);
               }
 
-              // =========================================================================
-              // 消息区域卡片点击交互（含音乐卡片播放 & 耳机线一起听邀请弹窗）
-              // =========================================================================
+              // 訊息區域卡片點擊交互
               function initCardInteractions() {
                 var area = document.getElementById('message-area');
                 if (!area || area.dataset.trueCardBound) return;
@@ -3387,7 +3331,7 @@ jobs:
                 });
               }
 
-              // 展开面板补齐
+              // 展開面板補齊
               function initExtraPanelBtns() {
                 initCardInteractions();
                 initSmartStickerSuggestBar();
@@ -3428,12 +3372,48 @@ jobs:
                 grid.appendChild(fileBtn); grid.appendChild(locBtn); grid.appendChild(cardBtn); grid.appendChild(voteBtn); grid.appendChild(qnBtn);
               }
 
-              
+              // 動態頁面（朋友圈）整合歌曲分享條渲染 & 發動態選擇歌曲
+              var __pendingMomentSong = null;
+              window.__openMomentsComposeWithSong = function(songMeta) {
+                __pendingMomentSong = songMeta || null;
+                if (typeof switchScreen === 'function') switchScreen('moments-screen');
+                setTimeout(function() {
+                  var compModal = document.getElementById('moment-compose-modal');
+                  if (compModal) {
+                    compModal.classList.add('visible');
+                    enhanceMomentsMusicShare();
+                  } else if (__pendingMomentSong && typeof db !== 'undefined') {
+                    db.moments ||= [];
+                    db.moments.unshift({
+                      id: 'mom_' + Date.now(),
+                      authorId: 'user',
+                      authorName: (db.musicProfile && db.musicProfile.userNickname) || '我',
+                      authorAvatar: (db.musicProfile && db.musicProfile.userAvatar) || DEFAULT_AVATAR,
+                      text: '分享单曲',
+                      images: [],
+                      musicShare: Object.assign({}, __pendingMomentSong),
+                      timestamp: Date.now(),
+                      likes: [],
+                      comments: []
+                    });
+                    __pendingMomentSong = null;
+                    if (typeof saveData === 'function') saveData();
+                    if (typeof renderMoments === 'function') renderMoments();
+                  }
+                }, 60);
+              };
 
-              // =========================================================================
-              // 动态页面（朋友圈）集成歌曲分享条渲染 & 发动态选择歌曲
-              // =========================================================================
               function enhanceMomentsMusicShare() {
+                if (typeof window.renderMoments === 'function' && !window.renderMoments.__musicHooked) {
+                  var origRenderMom = window.renderMoments;
+                  window.renderMoments = function() {
+                    var r = origRenderMom.apply(this, arguments);
+                    setTimeout(enhanceMomentsMusicShare, 10);
+                    return r;
+                  };
+                  window.renderMoments.__musicHooked = true;
+                }
+
                 var momScr = document.getElementById('moments-screen');
                 if (momScr) {
                   momScr.querySelectorAll('.moment-item').forEach(function(item) {
@@ -3447,7 +3427,7 @@ jobs:
                     var wrap = document.createElement('div');
                     wrap.innerHTML =
                       '<div class="moment-music-strip">' +
-                        '<div class="moment-music-cover-wrap"><img src="' + escHtml(ms.cover || MUSIC_ICON_SVG) + '"><span class="moment-music-play-tri"><svg viewBox="0 0 24 24" width="20" height="20" fill="#fff"><path d="M8 5.5v13l10-6.5z"/></svg></span></div>' +
+                        '<div class="moment-music-cover-wrap"><img src="' + escHtml(ms.cover || MUSIC_ICON_SVG) + '" referrerpolicy="no-referrer"><span class="moment-music-play-tri"><svg viewBox="0 0 24 24" width="20" height="20" fill="#fff"><path d="M8 5.5v13l10-6.5z"/></svg></span></div>' +
                         '<div class="moment-music-title">' + escHtml((ms.name || '') + (ms.artist ? (' - ' + ms.artist) : '')) + '</div>' +
                       '</div>' +
                       '<div class="moment-music-source">' + NCM_MINI_BADGE_SVG + '<span>網易雲音樂</span></div>';
@@ -3461,36 +3441,68 @@ jobs:
                 }
 
                 var compModal = document.getElementById('moment-compose-modal');
-                if (compModal && compModal.classList.contains('visible') && !compModal.querySelector('#ext-mom-pick-music')) {
-                  var bodyArea = compModal.querySelector('.modal-body, textarea') ? compModal.querySelector('textarea').parentElement : compModal;
-                  var bar = document.createElement('div');
-                  bar.id = 'ext-mom-pick-music';
-                  bar.style.cssText = 'margin-top:10px;padding:10px 12px;border-radius:10px;background:#f5f5f7;display:flex;align-items:center;justify-content:space-between;cursor:pointer;font-size:13px;color:#333;';
-                  bar.innerHTML = '<span style="display:inline-flex;align-items:center;gap:6px;">' + NCM_MINI_BADGE_SVG + '<span>添加网易云音乐分享卡片</span></span><span style="color:#888;">选择 ›</span>';
-                  bar.addEventListener('click', function() {
-                    var ta = compModal.querySelector('textarea');
-                    var noteText = ta ? ta.value.trim() : '';
-                    var st = window.__extMusicState;
-                    var curT = (st && st.playlist && st.playlist[st.currentIndex]) || (st && st.favorites && st.favorites[0]);
-                    if (curT) {
-                      compModal.classList.remove('visible');
-                      if (window.__shareSongToMomentsDirect) window.__shareSongToMomentsDirect(curT, noteText);
-                    } else {
-                      var kw = prompt('搜索要分享到动态的歌曲名：', '');
-                      if (!kw || !window.__searchOnlineMusicFn) return;
-                      window.__searchOnlineMusicFn(kw).then(function(list) {
-                        if (list && list[0]) {
-                          compModal.classList.remove('visible');
-                          if (window.__shareSongToMomentsDirect) window.__shareSongToMomentsDirect(list[0], noteText);
-                        }
-                      });
-                    }
-                  });
-                  bodyArea.appendChild(bar);
+                if (compModal && compModal.classList.contains('visible')) {
+                  var ta = compModal.querySelector('textarea');
+                  var bodyArea = ta ? ta.parentElement : compModal;
+                  var bar = compModal.querySelector('#ext-mom-pick-music');
+                  if (!bar) {
+                    bar = document.createElement('div');
+                    bar.id = 'ext-mom-pick-music';
+                    bodyArea.appendChild(bar);
+                  }
+                  if (__pendingMomentSong) {
+                    bar.style.cssText = 'margin-top:12px;padding:8px 12px 8px 8px;border-radius:8px;background:#f4f4f5;display:flex;align-items:center;gap:10px;cursor:pointer;';
+                    bar.innerHTML =
+                      '<div style="position:relative;width:44px;height:44px;border-radius:6px;overflow:hidden;flex:none;background:#222;">' +
+                        '<img src="' + escHtml(__pendingMomentSong.cover || MUSIC_ICON_SVG) + '" style="width:100%;height:100%;object-fit:cover;">' +
+                        '<span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.2);"><svg viewBox="0 0 24 24" width="18" height="18" fill="#fff"><path d="M8 5.5v13l10-6.5z"/></svg></span>' +
+                      '</div>' +
+                      '<div style="flex:1;min-width:0;font-size:14px;font-weight:500;color:#222;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + escHtml(__pendingMomentSong.name + (__pendingMomentSong.artist ? (' - ' + __pendingMomentSong.artist) : '')) + '</div>' +
+                      '<span id="ext-mom-clear-song" style="color:#999;font-size:16px;padding:4px;">×</span>';
+                    var clrBtn = bar.querySelector('#ext-mom-clear-song');
+                    if (clrBtn) clrBtn.onclick = function(ev) { ev.stopPropagation(); __pendingMomentSong = null; enhanceMomentsMusicShare(); };
+                  } else {
+                    bar.style.cssText = 'margin-top:12px;padding:10px 12px;border-radius:10px;background:#f5f5f7;display:flex;align-items:center;justify-content:space-between;cursor:pointer;font-size:13px;color:#333;';
+                    bar.innerHTML = '<span style="display:inline-flex;align-items:center;gap:6px;">' + NCM_MINI_BADGE_SVG + '<span>添加网易云音乐分享卡片</span></span><span style="color:#888;">选择 ›</span>';
+                    bar.onclick = function() {
+                      var curT = window.MusicPlayer && window.MusicPlayer.current && window.MusicPlayer.current();
+                      if (curT) {
+                        __pendingMomentSong = { name: curT.name, artist: curT.artist, cover: curT.cover || MUSIC_ICON_SVG, platform: curT.platform, trackId: curT.id };
+                        enhanceMomentsMusicShare();
+                      } else {
+                        var kw = prompt('搜索要分享到动态的歌曲名：', '');
+                        if (!kw || !window.__searchOnlineMusicFn) return;
+                        window.__searchOnlineMusicFn(kw).then(function(list) {
+                          if (list && list[0]) {
+                            __pendingMomentSong = { name: list[0].name, artist: list[0].artist, cover: list[0].cover || MUSIC_ICON_SVG, platform: list[0].platform, trackId: list[0].id };
+                            enhanceMomentsMusicShare();
+                          }
+                        });
+                      }
+                    };
+                  }
+
+                  var pubBtn = Array.from(compModal.querySelectorAll('button')).find(function(b) { return /发布|發佈/.test((b.textContent || '').trim()); });
+                  if (pubBtn && !pubBtn.dataset.musicSongBound) {
+                    pubBtn.dataset.musicSongBound = '1';
+                    pubBtn.addEventListener('click', function() {
+                      var attached = __pendingMomentSong;
+                      __pendingMomentSong = null;
+                      if (attached) {
+                        setTimeout(function() {
+                          if (typeof db !== 'undefined' && Array.isArray(db.moments) && db.moments[0]) {
+                            db.moments[0].musicShare = attached;
+                            if (typeof saveData === 'function') saveData();
+                            if (typeof renderMoments === 'function') renderMoments();
+                          }
+                        }, 60);
+                      }
+                    }, true);
+                  }
                 }
               }
 
-              // 底栏防串台同步
+              // 底欄防串台同步
               function syncBottomNavState(targetId) {
                 var chatScr = document.getElementById('chat-room-screen') || document.getElementById('chat-screen');
                 var inChat = (targetId === 'chat-room-screen' || targetId === 'chat-screen') || (chatScr && chatScr.classList.contains('active'));
@@ -3519,39 +3531,39 @@ jobs:
                 safeRun(initSmartStickerSuggestBar);
                 safeRun(setupDualModeMessageDelete);
                 safeRun(function() {
-                function ensureMusicIcon() {
-                var existing = document.getElementById('app-music-item') || document.querySelector('[data-id="app-music"]');
-                if (!existing) {
-                var targetGrid = document.getElementById('home-grid-layout-1') || document.querySelector('.home-grid-layout');
-             if (targetGrid) {
-            existing = document.createElement('div');
-            existing.id = 'app-music-item';
-            existing.className = 'grid-item-1x1';
-            existing.setAttribute('data-id', 'app-music');
-            existing.innerHTML = '<a href="#" class="app-icon"><img src="' + escHtml(getCustomAppIconUrl('music', MUSIC_ICON_SVG)) + '" alt="音乐" class="icon-img"><span class="app-name">音乐</span></a>';
-           targetGrid.appendChild(existing);
-           }
-          }
-           if (existing && !existing.dataset.musicBound) {
-           existing.dataset.musicBound = '1';
-          existing.addEventListener('click', function(e) {
-          e.preventDefault();
-          e.stopPropagation();
-          if (typeof window.openMusicStandaloneApp === 'function') window.openMusicStandaloneApp();
-          });
-          }
-          applyCustomIconsToHome();
-          }
-          ensureMusicIcon();
-          var homeScreen = document.getElementById('home-screen');
-          if (homeScreen && !homeScreen.dataset.musicObs) {
-          homeScreen.dataset.musicObs = '1';
-          new MutationObserver(function() {
-          if (!document.querySelector('[data-id="app-music"]')) setTimeout(ensureMusicIcon, 30);
-          else applyCustomIconsToHome();
-          }).observe(homeScreen, { childList: true, subtree: true });
-          }
-          });
+                  function ensureMusicIcon() {
+                    var existing = document.getElementById('app-music-item') || document.querySelector('[data-id="app-music"]');
+                    if (!existing) {
+                      var targetGrid = document.getElementById('home-grid-layout-1') || document.querySelector('.home-grid-layout');
+                      if (targetGrid) {
+                        existing = document.createElement('div');
+                        existing.id = 'app-music-item';
+                        existing.className = 'grid-item-1x1';
+                        existing.setAttribute('data-id', 'app-music');
+                        existing.innerHTML = '<a href="#" class="app-icon"><img src="' + escHtml(getCustomAppIconUrl('music', MUSIC_ICON_SVG)) + '" alt="音乐" class="icon-img"><span class="app-name">音乐</span></a>';
+                        targetGrid.appendChild(existing);
+                      }
+                    }
+                    if (existing && !existing.dataset.musicBound) {
+                      existing.dataset.musicBound = '1';
+                      existing.addEventListener('click', function(e) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        if (typeof window.openMusicStandaloneApp === 'function') window.openMusicStandaloneApp();
+                      });
+                    }
+                    applyCustomIconsToHome();
+                  }
+                  ensureMusicIcon();
+                  var homeScreen = document.getElementById('home-screen');
+                  if (homeScreen && !homeScreen.dataset.musicObs) {
+                    homeScreen.dataset.musicObs = '1';
+                    new MutationObserver(function() {
+                      if (!document.querySelector('[data-id="app-music"]')) setTimeout(ensureMusicIcon, 30);
+                      else applyCustomIconsToHome();
+                    }).observe(homeScreen, { childList: true, subtree: true });
+                  }
+                });
 
                 safeRun(function() {
                   ['chat-room-screen', 'chat-screen'].forEach(function(id) {
@@ -3633,7 +3645,7 @@ jobs:
                   if (homeScreen && !homeScreen.dataset.ohniObs) { homeScreen.dataset.ohniObs = '1'; new MutationObserver(function() { if (!document.querySelector('[data-id="app-ohni"]')) setTimeout(ensureOhniIcon, 30); }).observe(homeScreen, { childList: true, subtree: true }); }
                 });
 
-                // B. 钱包与亲属卡同步 + 消费记录删除 + 商店清空 + 自定义图标与动态监听
+                // B. 錢包與親屬卡同步 + 消費記錄刪除 + 商店清空 + 自定義圖標與動態監聽
                 safeRun(function() {
                   if (!window.__extWlDocSyncBound) {
                     window.__extWlDocSyncBound = true;
@@ -3692,7 +3704,7 @@ jobs:
                   }).observe(document.body, { childList: true, subtree: true });
                 });
 
-                // C. 展开面板 + 设置增强 + 偷看手机顶栏
+                // C. 展開面板 + 設置增強 + 偷看手機頂欄
                 safeRun(initExtraPanelBtns);
                 var expPanel = document.getElementById('chat-expansion-panel');
                 if (expPanel && !expPanel.dataset.extObs) { expPanel.dataset.extObs = '1'; new MutationObserver(function() { setTimeout(initExtraPanelBtns, 20); }).observe(expPanel, { childList: true, subtree: true }); }
@@ -3711,7 +3723,7 @@ jobs:
                   });
                 }
 
-                // D. 聊天顶栏固定，输入栏与表情包联想条随 iOS 键盘同步联动
+                // D. 聊天頂欄固定，輸入欄與表情包聯想條隨 iOS 鍵盤同步聯動
                 safeRun(function() {
                   var currentKbH = 0;
                   function setKeyboardOffset(nextH) {
@@ -3741,7 +3753,7 @@ jobs:
                   var kbPlugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Keyboard;
                   if (kbPlugin && typeof kbPlugin.addListener === 'function') {
                     kbPlugin.addListener('keyboardWillShow', function(info) { window.scrollTo(0, 0); var h = (info && info.keyboardHeight) ? info.keyboardHeight : 0; if (h > 0) setKeyboardOffset(h); });
-                    kbPlugin.addListener('keyboardWillHide', function() { window.scrollTo(0, 0); setKeyboardOffset(0); });
+                    kbPlugin.addEventListener('keyboardWillHide', function() { window.scrollTo(0, 0); setKeyboardOffset(0); });
                   }
                 });
               }
