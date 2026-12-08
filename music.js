@@ -298,7 +298,7 @@
     window.OVOMusicCore = OVOMusicCore;
 
     // ═══════════════════════════════════════════════════════════════════
-    // 2. MusicProviders — 全链路并发竞速解析
+    // 2. MusicProviders — 全链路并发竞速解析（歌词全线路秒出）
     // ═══════════════════════════════════════════════════════════════════
     const presets = [
         { id: 'gd', name: 'GD Studio (海外/梯子高速)', protocol: 'gd', url: 'https://music-api.gdstudio.xyz/api.php', sources: ['netease', 'tencent', 'kuwo', 'kugou', 'joox', 'bilibili'] },
@@ -401,7 +401,7 @@
         if (!choices.length) {
             choices = allProviders().filter(p => !(operation === 'search' && p.search === false) && !(p.protocol === 'gd' && ['playlist', 'song'].includes(operation)));
         }
-        return choices.slice(0, 5);
+        return operation === 'lrc' ? choices : choices.slice(0, 5);
     }
 
     async function fallbackItunesSearch(keyword) {
@@ -433,7 +433,8 @@
         if (cached && cached.until > Date.now() && type !== 'url') return cached.value;
 
         if (type === 'url' && p.protocol === 'meting') return { url, provider: p.id, quality: '', direct: true };
-        const data = await request(url, options.signal, type !== 'lrc' || ['netease', 'gd'].includes(p.protocol), 2500);
+        const timeoutMs = type === 'lrc' ? 1800 : 2500;
+        const data = await request(url, options.signal, type !== 'lrc' || ['netease', 'gd'].includes(p.protocol), timeoutMs);
         let value;
         if (type === 'url') {
             const v = (Array.isArray(data?.data) ? data.data[0] : data?.data) || (Array.isArray(data) ? data[0] : data);
@@ -441,8 +442,10 @@
             if (!audio) throw new Error('未获取到播放地址');
             value = { url: audio, provider: p.id, quality: String(v.quality || v.br || v.bitrate || ''), trial: !!v.freeTrialInfo };
         } else if (type === 'lrc') {
+            const rawLrc = typeof data === 'string' ? data : data?.lrc?.lyric || data?.lyric || data?.data?.lyric || '';
+            if (!String(rawLrc || '').trim()) throw new Error('暂无歌词');
             value = {
-                lyric: typeof data === 'string' ? data : data?.lrc?.lyric || data?.lyric || data?.data?.lyric || '',
+                lyric: rawLrc,
                 translation: data?.tlyric?.lyric || data?.tlyric || ''
             };
         } else {
@@ -468,7 +471,7 @@
         const failures = [];
 
         if (!options.only && choices.length > 1) {
-            const fastBatch = choices.slice(0, 4);
+            const fastBatch = type === 'lrc' ? choices : choices.slice(0, 4);
             try {
                 const tasks = fastBatch.map(p => trySingleProvider(p, type, id, source, options));
                 if (type === 'search') {
@@ -707,7 +710,7 @@
     window.MusicLibrary = MusicLibrary;
 
     // ═══════════════════════════════════════════════════════════════════
-    // 4. MusicPlayer（单曲循环绝对锁定 + 梯子秒切换兜底 + 零闪烁）
+    // 4. MusicPlayer（单曲循环绝对锁定 + 全并发秒出歌词 + 零闪烁）
     // ═══════════════════════════════════════════════════════════════════
     const playerState = { status: 'idle', error: '', route: '', quality: '', trial: false, lyric: [], translation: [], lyricText: '', lyricOffset: 0, queueIndex: 0, timer: 0, endAfterSong: false };
     let audio, controller, generation = 0, objectUrl = '', loadedKey = '', playHistory = [], lyricController, checkpoint = 0;
@@ -837,21 +840,44 @@
         });
     }
 
-    async function fetchLyrics(t) {
+    const lyricMemoryCache = new Map();
+    async function fetchLyrics(t, fallbackTrack = null) {
         lyricController?.abort();
         const request = lyricController = new AbortController();
-        playerState.lyric = [];
-        playerState.translation = [];
-        playerState.lyricText = '';
-        notifyChanged(false);
+        const cacheKey = `${t.name}::${t.artist}`;
+        if (!fallbackTrack) {
+            playerState.lyric = [];
+            playerState.translation = [];
+            playerState.lyricText = '';
+            const hit = lyricMemoryCache.get(t.key) || lyricMemoryCache.get(cacheKey);
+            if (hit) {
+                playerState.lyricText = hit.lyricText;
+                playerState.lyric = hit.lyric;
+                playerState.translation = hit.translation;
+                notifyChanged(false);
+                if (ui.playerOpen && ui.playerMode === 'lyrics') renderApp();
+                return;
+            }
+            notifyChanged(false);
+        }
         try {
-            const res = t.platform === 'local'
-                ? { lyric: t.lyric || '' }
-                : await MusicProviders.run('lrc', t.lyricId || t.id, t.platform, { signal: request.signal });
+            const target = fallbackTrack || t;
+            const res = target.platform === 'local'
+                ? { lyric: target.lyric || '' }
+                : await MusicProviders.run('lrc', target.lyricId || target.id, target.platform, { signal: request.signal });
             if (request.signal.aborted || currentTrack()?.key !== t.key) return;
-            playerState.lyricText = OVOMusicCore.text(res.lyric, 150000);
-            playerState.lyric = OVOMusicCore.lrc(playerState.lyricText);
-            playerState.translation = OVOMusicCore.lrc(res.translation);
+            const lrcRaw = OVOMusicCore.text(res.lyric, 150000);
+            const parsed = OVOMusicCore.lrc(lrcRaw);
+            const trans = OVOMusicCore.lrc(res.translation);
+            if (lrcRaw.trim()) {
+                playerState.lyricText = lrcRaw;
+                playerState.lyric = parsed;
+                playerState.translation = trans;
+                const packed = { lyricText: lrcRaw, lyric: parsed, translation: trans };
+                lyricMemoryCache.set(t.key, packed);
+                lyricMemoryCache.set(cacheKey, packed);
+                if (ui.playerOpen && ui.playerMode === 'lyrics') renderApp();
+            }
         } catch (_) {}
         if (!request.signal.aborted) notifyChanged(false);
     }
@@ -924,6 +950,7 @@
                         await loadAudio(altUrl.url, 0, token, signal);
                         loadedKey = t.key;
                         played = true;
+                        if (!playerState.lyric.length) void fetchLyrics(t, altTrack);
                     }
                 }
                 if (!played) throw new Error('当前节点暂无可用音频流');
@@ -1401,7 +1428,8 @@
         }, 15000);
     }
 
-    // ── 邀请一起听（支持主动发出邀请 & 接受聊天里对方的邀请） ──
+    // ── 邀请一起听（带 by 网易云网名，且只有 AI 同意才进入一起听，拒绝则不进入） ──
+    let pendingTogetherCharId = '';
     async function startTogetherSession(charId, isIncomingAccept = false) {
         const c = (db.characters || []).find(x => x.id === charId);
         if (!c) return;
@@ -1436,27 +1464,27 @@
             return;
         }
 
-        const session = {
-            charId: c.id,
-            status: 'waiting',
-            activeRecordId: '',
-            subTab: 'music',
-            busy: false,
-            sessionMessages: [],
-            visibleBubbles: []
-        };
-        ui.together = session;
-        renderApp();
+        if (pendingTogetherCharId === c.id) return;
+        pendingTogetherCharId = c.id;
 
+        const myMusicNick = db.musicProfile.userNickname || c.myName || '我';
+        const myMusicAv = db.musicProfile.userAvatar || c.myAvatar || DEFAULT_COVER;
         const songDesc = cur ? `《${cur.name}》- ${cur.artist}` : '音乐';
-        const invText = `[${c.myName || '我'}邀请你一起听${songDesc}]`;
+        const invText = `[${myMusicNick}邀请你一起听${songDesc}]`;
         c.history ||= [];
         const invMsg = {
             id: 'msg_' + Date.now(),
             role: 'user',
             content: invText,
             parts: [{ type: 'text', text: invText }],
-            timestamp: Date.now()
+            timestamp: Date.now(),
+            musicTogether: {
+                inviterId: 'user',
+                inviterName: myMusicNick,
+                inviterAvatar: myMusicAv,
+                songName: cur ? cur.name : '',
+                artist: cur ? cur.artist : ''
+            }
         };
         c.history.push(invMsg);
         if (typeof window.addMessageBubble === 'function' && window.currentChatId === c.id) {
@@ -1468,7 +1496,7 @@
             let replyText = '';
             if (typeof window.getApiConfigForFeature === 'function' && typeof window.fetchAiResponse === 'function') {
                 const cfg = window.getApiConfigForFeature('chat', db.apiSettings, { character: c });
-                const sysPrompt = `你是${c.realName || c.name}。角色设定：${OVOMusicCore.text(c.persona, 3500)}\n对方刚在聊天里邀请你一起听${songDesc}。请贴合人设决定是否同意加入（除非人设极端抗拒否则欣然同意），若不同意请在开头加上[拒绝]，同意则直接用一句简短口语的话回复对方。`;
+                const sysPrompt = `你是${c.realName || c.name}。角色设定：${OVOMusicCore.text(c.persona, 3500)}\n对方（网易云网名「${myMusicNick}」）刚在聊天里邀请你一起听${songDesc}。请严格贴合人设与当前情绪决定是否同意加入：如果人设高冷/在忙/抗拒/不想听，请在回复最开头加上[拒绝]并说明理由；如果同意一起听，请直接用一句简短口语的话回复对方。`;
                 const body = {
                     model: cfg.model,
                     messages: [
@@ -1480,13 +1508,11 @@
                 const rawReply = await window.fetchAiResponse(cfg, body, window.getApiConfigHeaders(cfg), window.getApiConfigEndpoint(cfg), false);
                 replyText = String(rawReply || '').replace(/<think(?:ing)?>[\s\S]*?<\/think(?:ing)?>/gi, '').trim();
             } else {
-                await new Promise(r => setTimeout(r, 1400));
+                await new Promise(r => setTimeout(r, 1200));
                 replyText = `好呀，我进来陪你一起听这首${cur ? `《${cur.name}》` : '歌'}了。`;
             }
 
-            if (ui.together !== session) return;
-
-            const rejected = /^\[拒绝\]/.test(replyText) || (/拒绝|不想听|没空|不去|算了|不要一起/.test(replyText) && !/怎么会拒绝|不会拒绝/.test(replyText));
+            const rejected = /^\[拒绝\]/.test(replyText) || (/拒绝|不想听|没空|不去|算了|不要一起|没时间|不方便/.test(replyText) && !/怎么会拒绝|不会拒绝|不拒绝/.test(replyText));
             const cleanReply = replyText.replace(/^\[拒绝\]\s*/, '');
 
             if (cleanReply) {
@@ -1505,9 +1531,7 @@
             }
 
             if (rejected) {
-                showToastMsg(`${c.remarkName || c.realName || '对方'}暂时没有加入：${cleanReply.slice(0, 24)}`);
-                stopTogetherSession();
-                renderApp();
+                showToastMsg(`${c.remarkName || c.realName || '对方'}拒绝了一起听邀请`);
                 return;
             }
 
@@ -1523,8 +1547,15 @@
                 songKeys: cur ? [cur.key] : []
             });
 
-            session.status = 'active';
-            session.activeRecordId = recId;
+            ui.together = {
+                charId: c.id,
+                status: 'active',
+                activeRecordId: recId,
+                subTab: 'music',
+                busy: false,
+                sessionMessages: [],
+                visibleBubbles: []
+            };
             if (cleanReply) {
                 const msgObj = {
                     id: uid(),
@@ -1532,18 +1563,20 @@
                     content: cleanReply,
                     time: Date.now()
                 };
-                session.sessionMessages.push(msgObj);
+                ui.together.sessionMessages.push(msgObj);
                 db.musicProfile.togetherChats[c.id].push(msgObj);
                 pushFloatingBubble(msgObj);
             }
+            screenEl?.classList.add('active');
+            ui.playerOpen = true;
+            ui.playerMode = 'vinyl';
             await saveLibrary();
             renderApp();
             startTogetherDurationTicker();
         } catch (err) {
-            if (ui.together !== session) return;
-            showToastMsg('邀请超时或网络波动，未成功建立连接');
-            stopTogetherSession();
-            renderApp();
+            showToastMsg('邀请超时或网络波动，未建立一起听连接');
+        } finally {
+            pendingTogetherCharId = '';
         }
     }
 
@@ -2178,7 +2211,7 @@
                         ${innerHtml}
                     </div>
                 `;
-            }).join('') : '<div style="text-align:center;padding:36px 0;color:rgba(255,255,255,0.45);font-size:12.5px;">可连续发送多条消息，点击右侧「发送」让对方回复</div>';
+            }).join('') : '<div style="text-align:center;padding:36px 0;color:rgba(255,255,255,0.45);font-size:12.5px;">点「发送」可连续发消息，点击「回复」调用对方回应</div>';
 
             const stickers = ui.stickerOpen ? getAvailableChatStickers() : [];
             const stickerDrawerHtml = ui.stickerOpen ? `
@@ -2216,7 +2249,8 @@
                                 <input id="ovo-tog-chat-inp" type="text" placeholder="请输入消息内容" autocomplete="off" ${ui.together.busy ? 'disabled' : ''}>
                                 <button type="button" class="mp-tog-emoji-btn" data-act="toggle-tog-sticker" aria-label="表情包">${SVG.smiley}</button>
                             </div>
-                            <button type="button" class="mp-tog-send-btn" data-act="send-tog-api" ${ui.together.busy ? 'disabled' : ''}>${ui.together.busy ? '…' : '发送'}</button>
+                            <button type="button" class="mp-tog-send-btn" data-act="send-tog-msg" ${ui.together.busy ? 'disabled' : ''}>发送</button>
+                            <button type="button" class="mp-tog-reply-btn" data-act="reply-tog-api" ${ui.together.busy ? 'disabled' : ''}>${ui.together.busy ? '…' : '回复'}</button>
                         </div>
                         ${stickerDrawerHtml}
                     </div>
@@ -2250,7 +2284,8 @@
                             <input id="ovo-quick-chat-inp" type="text" placeholder="请输入消息内容" autocomplete="off" ${ui.together.busy ? 'disabled' : ''}>
                             <button type="button" class="mp-tog-emoji-btn" data-act="toggle-quick-sticker" aria-label="表情包">${SVG.smiley}</button>
                         </div>
-                        <button type="button" class="mp-tog-send-btn" data-act="send-quick-api" ${ui.together.busy ? 'disabled' : ''}>${ui.together.busy ? '…' : '发送'}</button>
+                        <button type="button" class="mp-tog-send-btn" data-act="send-quick-msg" ${ui.together.busy ? 'disabled' : ''}>发送</button>
+                        <button type="button" class="mp-tog-reply-btn" data-act="reply-quick-api" ${ui.together.busy ? 'disabled' : ''}>${ui.together.busy ? '…' : '回复'}</button>
                     </div>
                     ${ui.quickStickerOpen ? `
                         <div class="mp-quick-sticker-panel">
@@ -2263,7 +2298,6 @@
             </div>
         ` : '';
 
-        // 一起听模式下切到歌词页时隐藏歌名和歌手
         const hideMetaInLyrics = isActiveTogether && ui.playerMode === 'lyrics';
 
         return `
@@ -2642,10 +2676,13 @@
         if (!ui.playerOpen || ui.playerMode !== 'lyrics' || ui.lyricScrolling) return;
         if (!forceInstant && Date.now() < ui.lyricSeekLockUntil) return;
         const box = document.getElementById('ovo-lumen-lyrics');
-        if (!box) return;
+        if (!box || box.clientHeight <= 0) return;
         const active = box.querySelector('.mp-lyric-line[data-active]');
         if (!active) return;
-        const targetTop = Math.max(0, active.offsetTop - box.clientHeight / 2 + active.clientHeight / 2);
+        const boxRect = box.getBoundingClientRect();
+        const actRect = active.getBoundingClientRect();
+        const delta = (actRect.top + actRect.height / 2) - (boxRect.top + boxRect.height / 2);
+        const targetTop = Math.max(0, box.scrollTop + delta);
         if (forceInstant) {
             box.scrollTop = targetTop;
         } else {
@@ -2722,20 +2759,112 @@
         if (chatBox) chatBox.scrollTop = chatBox.scrollHeight;
     }
 
+    let floatDockSide = ''; // '' | 'left' | 'right'
     function renderFloatBall() {
         if (!floatEl) return;
         const cur = MusicPlayer.current();
         const isPlaying = ['playing', 'buffering'].includes(MusicPlayer.state.status);
         const visible = !!cur && !screenEl.classList.contains('active') && ['playing', 'paused', 'buffering'].includes(MusicPlayer.state.status);
         floatEl.hidden = !visible;
+        floatEl.classList.toggle('docked-right', floatDockSide === 'right');
+        floatEl.classList.toggle('docked-left', floatDockSide === 'left');
         if (visible) {
+            const arrowSvg = floatDockSide === 'left'
+                ? '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>'
+                : '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>';
             floatEl.innerHTML = `
+                <span class="music-float-edge-arrow">${arrowSvg}</span>
                 <div class="music-float-cover-wrap" ${isPlaying ? 'data-playing="1"' : ''}>
                     ${coverImgTag(cur.cover || DEFAULT_COVER, '', 'width:100%;height:100%;object-fit:cover;')}
                 </div>
-                <span style="max-width:96px;font-size:12px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${e(cur.name)}</span>
+                <span class="music-float-title" style="max-width:92px;font-size:12px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${e(cur.name)}</span>
+                <button type="button" class="music-float-dock-btn" data-float-dock="1" aria-label="收到侧边">
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+                </button>
             `;
         }
+    }
+
+    function bindFloatBallDrag(el) {
+        let startX = 0, startY = 0, origLeft = 0, origTop = 0, moved = false, active = false;
+        const onStart = (cx, cy) => {
+            const rect = el.getBoundingClientRect();
+            startX = cx;
+            startY = cy;
+            origLeft = rect.left;
+            origTop = rect.top;
+            moved = false;
+            active = true;
+        };
+        const onMove = (cx, cy, ev) => {
+            if (!active) return;
+            const dx = cx - startX, dy = cy - startY;
+            if (!moved && Math.hypot(dx, dy) < 6) return;
+            moved = true;
+            if (ev && ev.cancelable) ev.preventDefault();
+            if (floatDockSide) {
+                floatDockSide = '';
+                el.classList.remove('docked-left', 'docked-right');
+            }
+            const maxX = Math.max(0, window.innerWidth - el.offsetWidth);
+            const maxY = Math.max(0, window.innerHeight - el.offsetHeight);
+            const nx = Math.max(0, Math.min(maxX, origLeft + dx));
+            const ny = Math.max(24, Math.min(maxY - 24, origTop + dy));
+            el.style.left = `${nx}px`;
+            el.style.top = `${ny}px`;
+            el.style.right = 'auto';
+            el.style.bottom = 'auto';
+        };
+        const onEnd = () => {
+            if (!active) return;
+            active = false;
+            if (moved) {
+                const rect = el.getBoundingClientRect();
+                if (rect.left <= 10) {
+                    floatDockSide = 'left';
+                    renderFloatBall();
+                } else if (window.innerWidth - rect.right <= 10) {
+                    floatDockSide = 'right';
+                    renderFloatBall();
+                }
+                setTimeout(() => { moved = false; }, 60);
+            }
+        };
+
+        el.addEventListener('touchstart', ev => {
+            if (ev.touches.length === 1) onStart(ev.touches[0].clientX, ev.touches[0].clientY);
+        }, { passive: true });
+        el.addEventListener('touchmove', ev => {
+            if (ev.touches.length === 1) onMove(ev.touches[0].clientX, ev.touches[0].clientY, ev);
+        }, { passive: false });
+        el.addEventListener('touchend', onEnd);
+
+        el.addEventListener('click', ev => {
+            if (moved) return;
+            if (ev.target.closest('[data-float-dock]')) {
+                ev.stopPropagation();
+                const rect = el.getBoundingClientRect();
+                floatDockSide = (rect.left + rect.width / 2 < window.innerWidth / 2) ? 'left' : 'right';
+                renderFloatBall();
+                return;
+            }
+            if (floatDockSide) {
+                floatDockSide = '';
+                const topPx = el.style.top || `${el.getBoundingClientRect().top}px`;
+                el.style.top = topPx;
+                el.style.bottom = 'auto';
+                if (el.classList.contains('docked-left')) {
+                    el.style.left = '14px';
+                    el.style.right = 'auto';
+                } else {
+                    el.style.right = '14px';
+                    el.style.left = 'auto';
+                }
+                renderFloatBall();
+                return;
+            }
+            window.openMusicStandaloneApp();
+        });
     }
 
     function bindDynamicScrollHandlers() {
@@ -3207,25 +3336,16 @@
 
             if (el.dataset.shareToMom) {
                 const t = findTrack(el.dataset.shareToMom);
-                if (t && typeof db !== 'undefined') {
-                    db.moments ||= [];
-                    db.moments.unshift({
-                        id: 'mom_' + Date.now(),
-                        authorId: 'user',
-                        authorName: db.musicProfile.userNickname || '我',
-                        authorAvatar: db.musicProfile.userAvatar || DEFAULT_COVER,
-                        text: '分享单曲',
-                        images: [],
-                        musicShare: { name: t.name, artist: t.artist, cover: t.cover || DEFAULT_COVER, platform: t.platform, trackId: t.id },
-                        timestamp: Date.now(),
-                        likes: [],
-                        comments: []
-                    });
-                    if (typeof window.saveData === 'function') await window.saveData();
-                    if (typeof window.renderMoments === 'function') try { window.renderMoments(); } catch (_) {}
-                    showToastMsg('已发布到朋友圈动态');
-                }
                 closeSheet();
+                if (t) {
+                    ui.playerOpen = false;
+                    screenEl.classList.remove('active');
+                    renderFloatBall();
+                    const songMeta = { name: t.name, artist: t.artist, cover: t.cover || DEFAULT_COVER, platform: t.platform, trackId: t.id };
+                    if (typeof window.__openMomentsComposeWithSong === 'function') {
+                        window.__openMomentsComposeWithSong(songMeta);
+                    }
+                }
                 return;
             }
 
@@ -3390,7 +3510,15 @@
                 ui.quickStickerOpen = !ui.quickStickerOpen;
                 if (ui.quickStickerOpen) document.activeElement?.blur?.();
                 renderApp();
-            } else if (act === 'send-quick-api') {
+            } else if (act === 'send-quick-msg') {
+                const inp = document.getElementById('ovo-quick-chat-inp');
+                const pendingText = inp ? inp.value.trim() : '';
+                if (!pendingText) return;
+                inp.value = '';
+                await appendUserTogetherMessage(pendingText);
+                const nextInp = document.getElementById('ovo-quick-chat-inp');
+                if (nextInp) nextInp.focus();
+            } else if (act === 'reply-quick-api') {
                 const inp = document.getElementById('ovo-quick-chat-inp');
                 const pendingText = inp ? inp.value.trim() : '';
                 ui.quickInputOpen = false;
@@ -3404,7 +3532,15 @@
                 ui.stickerOpen = !ui.stickerOpen;
                 if (ui.stickerOpen) document.activeElement?.blur?.();
                 renderApp();
-            } else if (act === 'send-tog-api') {
+            } else if (act === 'send-tog-msg') {
+                const inp = document.getElementById('ovo-tog-chat-inp');
+                const pendingText = inp ? inp.value.trim() : '';
+                if (!pendingText) return;
+                inp.value = '';
+                await appendUserTogetherMessage(pendingText);
+                const nextInp = document.getElementById('ovo-tog-chat-inp');
+                if (nextInp) nextInp.focus();
+            } else if (act === 'reply-tog-api') {
                 const inp = document.getElementById('ovo-tog-chat-inp');
                 const pendingText = inp ? inp.value.trim() : '';
                 if (pendingText) {
@@ -3570,7 +3706,6 @@
             }
         });
 
-        // 监听 iOS 键盘弹起与收起，同步顶起一起听内的两个输入栏
         if (window.visualViewport) {
             window.visualViewport.addEventListener('resize', () => {
                 if (!screenEl?.classList.contains('active')) return;
@@ -3629,9 +3764,10 @@
 
             if (ui.playerMode === 'lyrics' && Date.now() >= ui.lyricSeekLockUntil) {
                 const lyrics = MusicPlayer.state.lyric;
+                const effectivePos = pos + MusicPlayer.state.lyricOffset + 0.25;
                 let activeIdx = -1;
                 for (let i = 0; i < lyrics.length; i++) {
-                    if (lyrics[i].time <= pos + MusicPlayer.state.lyricOffset) activeIdx = i;
+                    if (lyrics[i].time <= effectivePos) activeIdx = i;
                     else break;
                 }
                 const lines = document.querySelectorAll('#ovo-lumen-lyrics .mp-lyric-line');
@@ -3733,7 +3869,7 @@
             floatEl.id = 'music-floating-ball';
             floatEl.className = 'music-float';
             floatEl.hidden = true;
-            floatEl.addEventListener('click', () => window.openMusicStandaloneApp());
+            bindFloatBallDrag(floatEl);
             document.body.appendChild(floatEl);
         }
         bindEvents();
