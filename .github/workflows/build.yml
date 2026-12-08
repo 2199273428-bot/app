@@ -52,8 +52,7 @@ jobs:
               FOUND=$(find temp_qq -name "$f" | head -n 1)
               [ -n "$FOUND" ] && cp "$FOUND" "www/ext/$f"
             done
-            [ -f "music.js" ] && cp "music.js" "www/ext/music.js"
-            [ -f "music.css" ] && cp "music.css" "www/ext/music.css"
+
             # 完整覆盖目录：绘画工坊、偷看手机、动态、商店
             for DIR_NAME in image-workshop peek moments shop; do
               find "$QQ_ROOT" -type d -name "$DIR_NAME" | while read -r QQ_DIR; do
@@ -63,7 +62,10 @@ jobs:
                 cp -r "$QQ_DIR"/* "www/$REL_DIR"/
               done
             done
-
+            for f in ohni.js ohni.css wallet.js wallet.css calendar.js health.js; do
+              FOUND=$(find temp_qq -name "$f" | head -n 1)
+              [ -n "$FOUND" ] && cp "$FOUND" "www/ext/$f"
+            done
             # 完整覆盖单文件
             find "$QQ_ROOT" -type f \( \
               -name "*shop*.js" -o -name "*shop*.css" \
@@ -655,7 +657,7 @@ jobs:
             .ext-pk-txt { flex: 1; min-width: 0; font-size: 12px; color: #222; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
             .ext-pk-del { flex: none; border: 0; background: #f6eaea; color: #c95a5a; border-radius: 10px; padding: 4px 9px; font-size: 11px; cursor: pointer; }
 
-                       
+                        
           </style>
           EOF
 
@@ -3522,7 +3524,43 @@ jobs:
                 function ensureMusicIcon() {
                 var existing = document.getElementById('app-music-item') || document.querySelector('[data-id="app-music"]');
                 if (!existing) {
-                safeRun(function(){function ensureMusicIcon(){var ex=document.getElementById('app-music-item')||document.querySelector('[data-id="app-music"]');if(!ex){var g=document.getElementById('home-grid-layout-1')||document.querySelector('.home-grid-layout');if(g){ex=document.createElement('div');ex.id='app-music-item';ex.className='grid-item-1x1';ex.setAttribute('data-id','app-music');ex.innerHTML='<a href="#" class="app-icon"><img src="'+escHtml(getCustomAppIconUrl('music',MUSIC_ICON_SVG))+'" alt="音乐" class="icon-img"><span class="app-name">音乐</span></a>';g.appendChild(ex);}}if(ex&&!ex.dataset.musicBound){ex.dataset.musicBound='1';ex.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();if(typeof window.openMusicStandaloneApp==='function')window.openMusicStandaloneApp();});}applyCustomIconsToHome();}ensureMusicIcon();var hs=document.getElementById('home-screen');if(hs&&!hs.dataset.musicObs){hs.dataset.musicObs='1';new MutationObserver(function(){if(!document.querySelector('[data-id="app-music"]'))setTimeout(ensureMusicIcon,30);else applyCustomIconsToHome();}).observe(hs,{childList:true,subtree:true});}});
+                var targetGrid = document.getElementById('home-grid-layout-1') || document.querySelector('.home-grid-layout');
+             if (targetGrid) {
+            existing = document.createElement('div');
+            existing.id = 'app-music-item';
+            existing.className = 'grid-item-1x1';
+            existing.setAttribute('data-id', 'app-music');
+            existing.innerHTML = '<a href="#" class="app-icon"><img src="' + escHtml(getCustomAppIconUrl('music', MUSIC_ICON_SVG)) + '" alt="音乐" class="icon-img"><span class="app-name">音乐</span></a>';
+           targetGrid.appendChild(existing);
+           }
+          }
+           if (existing && !existing.dataset.musicBound) {
+           existing.dataset.musicBound = '1';
+          existing.addEventListener('click', function(e) {
+          e.preventDefault();
+          e.stopPropagation();
+          if (typeof window.openMusicStandaloneApp === 'function') window.openMusicStandaloneApp();
+          });
+          }
+          applyCustomIconsToHome();
+          }
+          ensureMusicIcon();
+          var homeScreen = document.getElementById('home-screen');
+          if (homeScreen && !homeScreen.dataset.musicObs) {
+          homeScreen.dataset.musicObs = '1';
+          new MutationObserver(function() {
+          if (!document.querySelector('[data-id="app-music"]')) setTimeout(ensureMusicIcon, 30);
+          else applyCustomIconsToHome();
+          }).observe(homeScreen, { childList: true, subtree: true });
+          }
+          });
+
+                safeRun(function() {
+                  ['chat-room-screen', 'chat-screen'].forEach(function(id) {
+                    var el = document.getElementById(id);
+                    if (el && !el.dataset.navObs) { el.dataset.navObs = '1'; new MutationObserver(function() { syncBottomNavState(); }).observe(el, { attributes: true, attributeFilter: ['class', 'style'] }); }
+                  });
+                });
 
                 // A. Oh!匿
                 safeRun(function() {
