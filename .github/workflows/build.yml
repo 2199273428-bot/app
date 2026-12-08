@@ -654,146 +654,166 @@ jobs:
             .ext-pk-txt { flex: 1; min-width: 0; font-size: 12px; color: #222; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
             .ext-pk-del { flex: none; border: 0; background: #f6eaea; color: #c95a5a; border-radius: 10px; padding: 4px 9px; font-size: 11px; cursor: pointer; }
 
-            /* 网易云风格独立音乐 App（纯线条 SVG） */
-            #music-standalone-screen { background: #141416 !important; color: #f5f6f8; font-family: -apple-system, BlinkMacSystemFont, sans-serif; }
-            #music-standalone-screen.light-theme { background: #f6f7f9 !important; color: #191919; }
+                        /* 网易云独立音乐 App（新版极简排版） */
+            #music-standalone-screen { background: #f7f8fa !important; color: #191919; font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; }
+            #music-standalone-screen.dark-view { background: #121214 !important; color: #f5f6f8; }
             @keyframes ncmSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+            @keyframes ncmMarquee { 0% { transform: translateX(0); } 100% { transform: translateX(-50%); } }
 
-            /* 黑胶播放器全屏页 */
+            /* 通用主框架 */
+            .ncm-shell { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; overflow: hidden; background: #f7f8fa; color: #191919; }
+            .ncm-scroll { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding-bottom: calc(136px + env(safe-area-inset-bottom)); }
+            .ncm-scroll::-webkit-scrollbar { display: none; }
+
+            /* 1. 首页顶栏与区块 */
+            .ncm-home-top { flex: none; padding: calc(env(safe-area-inset-top) + 10px) 16px 10px; display: flex; align-items: center; justify-content: space-between; background: #f7f8fa; }
+            .ncm-top-icon { width: 34px; height: 34px; border: 0; background: transparent; color: #191919; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
+            .ncm-home-tab-title { font-size: 17px; font-weight: 700; color: #191919; letter-spacing: 0.5px; }
+
+            .ncm-sec-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px 10px; }
+            .ncm-sec-title { font-size: 18px; font-weight: 700; color: #191919; display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+            .ncm-sec-sub { font-size: 12px; color: #9aa0a6; }
+
+            /* 推荐歌单横滑（图2样式） */
+            .ncm-rec-row { display: flex; gap: 11px; overflow-x: auto; -webkit-overflow-scrolling: touch; padding: 0 16px 6px; }
+            .ncm-rec-row::-webkit-scrollbar { display: none; }
+            .ncm-rec-card { flex: none; width: 126px; cursor: pointer; }
+            .ncm-rec-cover { position: relative; width: 126px; height: 126px; border-radius: 12px; overflow: hidden; background: #e8eaed; }
+            .ncm-rec-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+            .ncm-rec-tag { position: absolute; left: 7px; bottom: 7px; background: rgba(255,255,255,0.9); color: #333; font-size: 10px; font-weight: 600; padding: 2px 6px; border-radius: 5px; }
+            .ncm-rec-play { position: absolute; right: 7px; bottom: 7px; width: 22px; height: 22px; display: flex; align-items: center; justify-content: center; color: #fff; filter: drop-shadow(0 1px 3px rgba(0,0,0,0.4)); }
+            .ncm-rec-name { margin-top: 7px; font-size: 13px; line-height: 1.35; color: #191919; font-weight: 500; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+            /* 猜你喜欢 & 搜索结果歌曲行（无 Hi-Res 标签） */
+            .ncm-song-list { padding: 0 16px; }
+            .ncm-song-row { display: flex; align-items: center; gap: 12px; padding: 9px 0; cursor: pointer; }
+            .ncm-song-row img { width: 46px; height: 46px; border-radius: 8px; object-fit: cover; flex: none; background: #e8eaed; }
+            .ncm-song-meta { flex: 1; min-width: 0; }
+            .ncm-song-name { font-size: 15px; font-weight: 600; color: #191919; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+            .ncm-song-artist { font-size: 12px; color: #8c9398; margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+            .ncm-song-playbtn { width: 32px; height: 32px; border: 0; background: transparent; color: #333; display: flex; align-items: center; justify-content: center; flex: none; cursor: pointer; }
+
+            /* 2. 搜索页（图5样式） */
+            .ncm-search-top { flex: none; padding: calc(env(safe-area-inset-top) + 10px) 14px 10px; display: flex; align-items: center; gap: 8px; background: #f7f8fa; }
+            .ncm-search-box { flex: 1; height: 36px; border-radius: 18px; background: #ffffff; border: 1px solid #eceef2; display: flex; align-items: center; padding: 0 12px; gap: 7px; }
+            .ncm-search-box input { flex: 1; min-width: 0; border: 0; background: transparent; font-size: 13.5px; color: #191919; outline: none; }
+            .ncm-search-go { border: 0; background: transparent; color: #191919; font-size: 14px; font-weight: 600; padding: 4px 6px; cursor: pointer; flex: none; }
+            .ncm-cat-row { display: grid; grid-template-columns: repeat(4, 1fr); padding: 6px 16px 12px; text-align: center; }
+            .ncm-cat-btn { border: 0; background: transparent; font-size: 13px; color: #333; font-weight: 600; padding: 6px 0; cursor: pointer; border-right: 1px solid #eceef2; }
+            .ncm-cat-btn:last-child { border-right: 0; }
+            .ncm-hist-wrap { padding: 4px 16px 14px; }
+            .ncm-hist-tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+            .ncm-hist-chip { padding: 5px 12px; border-radius: 14px; background: #fff; font-size: 12px; color: #555; cursor: pointer; border: 1px solid #eceef2; }
+            .ncm-rank-row { display: flex; gap: 12px; overflow-x: auto; -webkit-overflow-scrolling: touch; padding: 0 16px 16px; }
+            .ncm-rank-row::-webkit-scrollbar { display: none; }
+            .ncm-rank-card { flex: none; width: 220px; background: #fff; border-radius: 14px; padding: 14px; box-shadow: 0 2px 10px rgba(0,0,0,0.03); }
+            .ncm-rank-head { display: flex; align-items: center; justify-content: space-between; font-size: 14px; font-weight: 700; color: #191919; padding-bottom: 10px; border-bottom: 1px solid #f2f3f5; margin-bottom: 6px; }
+            .ncm-rank-item { display: flex; align-items: center; gap: 10px; padding: 7px 0; font-size: 13px; color: #222; cursor: pointer; }
+            .ncm-rank-num { width: 18px; font-weight: 700; color: #9aa0a6; font-size: 13px; text-align: center; flex: none; }
+            .ncm-rank-item:nth-child(-n+3) .ncm-rank-num { color: #191919; }
+            .ncm-rank-kw { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+            .ncm-rank-hot { font-size: 10px; color: #b5bac0; flex: none; }
+
+            /* 3. 我的页面（图6样式：单头像 + 自定义模糊底图 + 专辑/歌单） */
+            .ncm-mine-shell { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; overflow: hidden; background: #f2f3f6; }
+            .ncm-mine-bg { position: absolute; inset: -24px; background-size: cover; background-position: center; z-index: 0; transform: scale(1.06); }
+            .ncm-mine-veil { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(255,255,255,0.52) 0%, rgba(255,255,255,0.78) 48%, rgba(248,249,251,0.94) 100%); z-index: 1; pointer-events: none; }
+            .ncm-mine-content { position: relative; z-index: 2; flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: calc(env(safe-area-inset-top) + 10px) 16px calc(138px + env(safe-area-inset-bottom)); }
+            .ncm-mine-content::-webkit-scrollbar { display: none; }
+            .ncm-mine-top { display: flex; align-items: center; justify-content: space-between; }
+            .ncm-glass-btn { width: 36px; height: 36px; border-radius: 50%; border: 0; background: rgba(255,255,255,0.58); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); color: #2a2c30; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
+            .ncm-mine-prof { text-align: center; margin-top: 10px; }
+            .ncm-mine-av { width: 78px; height: 78px; border-radius: 50%; object-fit: cover; border: 2.5px solid rgba(255,255,255,0.92); box-shadow: 0 6px 18px rgba(0,0,0,0.1); display: block; margin: 0 auto 10px; cursor: pointer; background: #e5e7eb; }
+            .ncm-mine-name { font-size: 19px; font-weight: 700; color: #222; }
+            .ncm-mine-bio { font-size: 12.5px; color: #666c72; margin-top: 4px; }
+            .ncm-mine-stats { display: grid; grid-template-columns: repeat(4, 1fr); margin: 18px 0 20px; text-align: center; }
+            .ncm-stat-val { font-size: 16px; font-weight: 700; color: #222; }
+            .ncm-stat-lbl { font-size: 11px; color: #8c9398; margin-top: 3px; }
+            .ncm-mine-sec-head { display: flex; align-items: center; justify-content: space-between; margin: 16px 0 10px; }
+            .ncm-mine-sec-title { font-size: 14px; font-weight: 700; color: #4a4e54; display: inline-flex; align-items: center; gap: 6px; }
+            .ncm-album-row { display: flex; gap: 14px; overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: 6px; }
+            .ncm-album-row::-webkit-scrollbar { display: none; }
+            .ncm-album-card { flex: none; width: 158px; cursor: pointer; }
+            .ncm-album-cover { width: 158px; height: 158px; border-radius: 16px; object-fit: cover; background: #e5e7eb; display: block; box-shadow: 0 6px 18px rgba(0,0,0,0.08); }
+            .ncm-album-title { font-size: 14px; font-weight: 700; color: #222; margin-top: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+            .ncm-album-sub { font-size: 11.5px; color: #8c9398; margin-top: 2px; }
+            .ncm-pl-grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 11px; }
+            .ncm-pl-mini { cursor: pointer; }
+            .ncm-pl-mini img { width: 100%; aspect-ratio: 1; border-radius: 14px; object-fit: cover; display: block; background: #e5e7eb; box-shadow: 0 4px 12px rgba(0,0,0,0.06); }
+            .ncm-pl-mini-name { font-size: 12px; font-weight: 600; color: #333; margin-top: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+            /* 4. 歌单 / 专辑详情页（图7样式） */
+            .ncm-detail-shell { flex: 1; min-height: 0; display: flex; flex-direction: column; background: #121214; color: #fff; position: relative; overflow: hidden; }
+            .ncm-detail-scroll { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding-bottom: calc(138px + env(safe-area-inset-bottom)); }
+            .ncm-detail-scroll::-webkit-scrollbar { display: none; }
+            .ncm-detail-hero { position: relative; width: 100%; min-height: 340px; display: flex; flex-direction: column; justify-content: space-between; padding: calc(env(safe-area-inset-top) + 12px) 18px 20px; box-sizing: border-box; background-size: cover; background-position: center; }
+            .ncm-detail-hero::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(18,18,20,0.18) 0%, rgba(18,18,20,0.35) 55%, rgba(18,18,20,0.96) 96%, #121214 100%); pointer-events: none; }
+            .ncm-detail-hero > * { position: relative; z-index: 2; }
+            .ncm-detail-topbar { display: flex; align-items: center; justify-content: space-between; }
+            .ncm-detail-iconbtn { width: 34px; height: 34px; border-radius: 50%; border: 0; background: rgba(0,0,0,0.28); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
+            .ncm-detail-kicker { font-size: 11px; letter-spacing: 1px; color: rgba(255,255,255,0.78); font-weight: 600; margin-bottom: 6px; }
+            .ncm-detail-title { font-size: 24px; font-weight: 800; color: #fff; line-height: 1.25; text-shadow: 0 2px 10px rgba(0,0,0,0.35); }
+            .ncm-detail-count { font-size: 12.5px; color: rgba(255,255,255,0.72); margin-top: 6px; }
+            .ncm-detail-actions { display: flex; align-items: center; gap: 12px; margin-top: 16px; }
+            .ncm-playall-btn { height: 42px; padding: 0 22px; border-radius: 21px; border: 0; background: #fff; color: #111; font-size: 14px; font-weight: 700; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+            .ncm-shuffle-btn { width: 42px; height: 42px; border-radius: 50%; border: 0; background: rgba(255,255,255,0.16); color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+            .ncm-detail-th { display: flex; align-items: center; padding: 10px 18px 8px; font-size: 11px; color: rgba(255,255,255,0.4); border-bottom: 1px solid rgba(255,255,255,0.06); letter-spacing: 0.6px; }
+            .ncm-detail-row { display: flex; align-items: center; gap: 12px; padding: 10px 18px; cursor: pointer; }
+            .ncm-detail-num { width: 22px; font-size: 13px; color: rgba(255,255,255,0.45); text-align: center; flex: none; }
+            .ncm-detail-row img { width: 44px; height: 44px; border-radius: 8px; object-fit: cover; flex: none; background: #26282e; }
+            .ncm-detail-song { flex: 1; min-width: 0; }
+            .ncm-detail-sname { font-size: 14.5px; font-weight: 600; color: #f5f6f8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+            .ncm-detail-sart { font-size: 12px; color: rgba(255,255,255,0.52); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+            .ncm-detail-heart { border: 0; background: transparent; color: rgba(255,255,255,0.85); width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; flex: none; cursor: pointer; }
+
+            /* 5. 底部悬浮音乐条（图3、图4样式：黑胶封面 + 自动滚动纯黑歌名/淡灰歌手 + 环形进度按钮） */
+            .ncm-float-bar { position: fixed; left: 14px; right: 14px; bottom: calc(env(safe-area-inset-bottom) + 60px); height: 48px; border-radius: 24px; background: rgba(255,255,255,0.96); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); box-shadow: 0 6px 22px rgba(0,0,0,0.09), 0 0 0 1px rgba(0,0,0,0.04); display: flex; align-items: center; gap: 11px; padding: 0 14px 0 3px; z-index: 9525; cursor: pointer; box-sizing: border-box; }
+            .ncm-float-disc { width: 44px; height: 44px; border-radius: 50%; background: radial-gradient(circle, #18191c 0%, #0d0e10 70%, #24262b 100%); display: flex; align-items: center; justify-content: center; flex: none; animation: ncmSpin 18s linear infinite; animation-play-state: paused; }
+            .ncm-float-disc.playing { animation-play-state: running; }
+            .ncm-float-disc img { width: 30px; height: 30px; border-radius: 50%; object-fit: cover; display: block; }
+            .ncm-float-title-box { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; position: relative; }
+            .ncm-float-title-track { display: inline-block; white-space: nowrap; font-size: 14.5px; line-height: 1.2; }
+            .ncm-float-title-track.is-marquee { animation: ncmMarquee 11s linear infinite; }
+            .ncm-ft-song { color: #111111; font-weight: 600; }
+            .ncm-ft-art { color: #8c9398; font-weight: 400; }
+            .ncm-ring-btn { position: relative; width: 30px; height: 30px; border: 0; background: transparent; padding: 0; display: flex; align-items: center; justify-content: center; flex: none; cursor: pointer; color: #191919; }
+            .ncm-ring-svg { position: absolute; inset: 0; width: 30px; height: 30px; transform: rotate(-90deg); pointer-events: none; }
+            .ncm-float-listbtn { width: 28px; height: 28px; border: 0; background: transparent; padding: 0; display: flex; align-items: center; justify-content: center; flex: none; cursor: pointer; color: #191919; }
+
+            /* 6. 底部三区域导航栏（首页 / 搜索 / 我的） */
+            .ncm-bot-nav { position: fixed; left: 0; right: 0; bottom: 0; height: calc(54px + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); background: rgba(255,255,255,0.97); border-top: 1px solid rgba(0,0,0,0.06); display: grid; grid-template-columns: repeat(3, 1fr); align-items: center; z-index: 9520; }
+            .ncm-bot-nav.dark-nav { background: rgba(18,18,20,0.96); border-top-color: rgba(255,255,255,0.08); }
+            .ncm-nav-item { border: 0; background: transparent; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: #9aa0a6; font-size: 10.5px; font-weight: 500; cursor: pointer; padding: 4px 0; }
+            .ncm-nav-item.active { color: #191919; font-weight: 700; }
+            .ncm-bot-nav.dark-nav .ncm-nav-item.active { color: #ffffff; }
+
+            /* 7. 全屏黑胶播放器（点底部悬浮条展开） */
             .ncm-player-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; background: radial-gradient(circle at 50% 34%, #282a30 0%, #141416 68%, #0c0c0e 100%); color: #fff; position: relative; }
-            .ncm-top-bar { flex: none; padding: calc(env(safe-area-inset-top) + 8px) 16px 4px; display: flex; align-items: center; justify-content: space-between; z-index: 6; }
+            .ncm-top-bar { flex: none; padding: calc(env(safe-area-inset-top) + 10px) 16px 6px; display: flex; align-items: center; justify-content: space-between; z-index: 6; }
             .ncm-top-btn { width: 36px; height: 36px; border: 0; background: transparent; color: rgba(255,255,255,0.88); display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
-            .ncm-tog-head { display: flex; flex-direction: column; align-items: center; gap: 5px; cursor: pointer; }
-            .ncm-tog-avatars { display: flex; align-items: center; gap: 10px; }
-            .ncm-tog-av { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; border: 1.5px solid rgba(255,255,255,0.32); background: #26282e; }
-            .ncm-tog-empty-av { width: 34px; height: 34px; border-radius: 50%; border: 1.5px dashed rgba(255,255,255,0.35); background: rgba(255,255,255,0.06); display: flex; align-items: center; justify-content: center; color: rgba(255,255,255,0.65); }
-            .ncm-tog-hint { font-size: 11px; color: rgba(255,255,255,0.58); }
-
-            /* 唱片上方悬浮 4~5 条动态渐隐气泡 */
-            .ncm-float-bubbles { width: 100%; max-width: 340px; min-height: 36px; max-height: 156px; margin: 2px auto 4px; display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; padding: 0 12px; box-sizing: border-box; z-index: 5; pointer-events: none; }
-            .ncm-fb-row { display: flex; align-items: flex-end; gap: 7px; transition: opacity 0.85s ease, transform 0.85s ease; opacity: 1; }
-            .ncm-fb-row.fading { opacity: 0; transform: translateY(-4px); }
-            .ncm-fb-row.user { align-self: flex-end; flex-direction: row-reverse; }
-            .ncm-fb-row.char { align-self: flex-start; }
-            .ncm-fb-av { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; flex: none; border: 1px solid rgba(255,255,255,0.2); }
-            .ncm-fb-pill { max-width: 230px; padding: 6px 11px; border-radius: 14px; font-size: 12px; line-height: 1.38; word-break: break-word; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
-            .ncm-fb-row.user .ncm-fb-pill { background: rgba(236,65,65,0.86); color: #fff; border-bottom-right-radius: 4px; }
-            .ncm-fb-row.char .ncm-fb-pill { background: rgba(255,255,255,0.14); color: #f2f3f5; border-bottom-left-radius: 4px; }
-
             .ncm-stage { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative; padding: 0 16px; }
             .ncm-needle { width: 70px; height: 96px; position: relative; z-index: 4; margin-bottom: -24px; transform-origin: 14px 14px; transform: rotate(-28deg); transition: transform 0.35s ease; pointer-events: none; }
             .ncm-needle.playing { transform: rotate(-4deg); }
-            .ncm-disc-outer { width: 214px; height: 214px; border-radius: 50%; background: radial-gradient(circle, #18191c 0%, #0f1012 52%, #24262b 54%, #101114 68%, #202227 70%, #101114 100%); box-shadow: 0 16px 42px rgba(0,0,0,0.68), 0 0 0 6px rgba(255,255,255,0.06); display: flex; align-items: center; justify-content: center; animation: ncmSpin 20s linear infinite; animation-play-state: paused; cursor: pointer; }
+            .ncm-disc-outer { width: 224px; height: 224px; border-radius: 50%; background: radial-gradient(circle, #18191c 0%, #0f1012 52%, #24262b 54%, #101114 68%, #202227 70%, #101114 100%); box-shadow: 0 16px 42px rgba(0,0,0,0.68), 0 0 0 6px rgba(255,255,255,0.06); display: flex; align-items: center; justify-content: center; animation: ncmSpin 20s linear infinite; animation-play-state: paused; cursor: pointer; }
             .ncm-disc-outer.playing { animation-play-state: running; }
-            .ncm-cover-img { width: 138px; height: 138px; border-radius: 50%; object-fit: cover; border: 4px solid #121316; background: #262930; }
-            .ncm-lrc-panel { width: 100%; height: 210px; overflow-y: auto; text-align: center; padding: 12px 10px; box-sizing: border-box; font-size: 14px; line-height: 2.1; color: rgba(255,255,255,0.48); }
+            .ncm-cover-img { width: 146px; height: 146px; border-radius: 50%; object-fit: cover; border: 4px solid #121316; background: #262930; }
+            .ncm-lrc-panel { width: 100%; height: 240px; overflow-y: auto; text-align: center; padding: 12px 10px; box-sizing: border-box; font-size: 14px; line-height: 2.1; color: rgba(255,255,255,0.48); }
             .ncm-lrc-line.cur { color: #fff; font-size: 16px; font-weight: 700; }
-
-            .ncm-info-bar { flex: none; padding: 4px 22px 6px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+            .ncm-info-bar { flex: none; padding: 6px 24px 8px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
             .ncm-song-left { flex: 1; min-width: 0; }
-            .ncm-song-title-row { display: flex; align-items: center; gap: 6px; }
-            .ncm-song-title { font-size: 18px; font-weight: 700; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-            .ncm-vip-badge { font-size: 9px; padding: 1px 5px; border-radius: 4px; background: rgba(255,255,255,0.14); color: rgba(255,255,255,0.82); font-weight: 600; flex: none; }
-            .ncm-song-artist { font-size: 13px; color: rgba(255,255,255,0.58); margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-            .ncm-actions-right { display: flex; align-items: center; gap: 12px; flex: none; }
-            .ncm-act-icon { border: 0; background: transparent; color: rgba(255,255,255,0.88); position: relative; cursor: pointer; padding: 4px; display: flex; align-items: center; justify-content: center; }
+            .ncm-song-title { font-size: 19px; font-weight: 700; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+            .ncm-song-artist-p { font-size: 13px; color: rgba(255,255,255,0.58); margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+            .ncm-actions-right { display: flex; align-items: center; gap: 14px; flex: none; }
+            .ncm-act-icon { border: 0; background: transparent; color: rgba(255,255,255,0.88); cursor: pointer; padding: 4px; display: flex; align-items: center; justify-content: center; }
             .ncm-act-icon.liked { color: #ff4d67; }
-            .ncm-act-badge { font-size: 9px; position: absolute; top: -1px; right: -10px; color: rgba(255,255,255,0.7); }
-
-            .ncm-prog-wrap { flex: none; padding: 4px 22px 2px; }
-            .ncm-prog-track { width: 100%; height: 3px; border-radius: 2px; background: rgba(255,255,255,0.18); position: relative; cursor: pointer; }
-            .ncm-prog-fill { height: 100%; width: 0%; background: rgba(255,255,255,0.88); border-radius: 2px; position: relative; }
-            .ncm-prog-dot { width: 9px; height: 9px; border-radius: 50%; background: #fff; position: absolute; right: -4px; top: -3px; }
-            .ncm-time-row { display: flex; justify-content: space-between; font-size: 10px; color: rgba(255,255,255,0.45); margin-top: 5px; }
-
-            .ncm-ctrl-row { flex: none; padding: 4px 26px 4px; display: flex; align-items: center; justify-content: space-between; }
+            .ncm-prog-wrap { flex: none; padding: 6px 24px 4px; }
+            .ncm-prog-track { width: 100%; height: 3px; border-radius: 2px; background: rgba(255,255,255,0.2); position: relative; cursor: pointer; }
+            .ncm-prog-fill { height: 100%; width: 0%; background: #fff; border-radius: 2px; position: relative; }
+            .ncm-prog-dot { width: 10px; height: 10px; border-radius: 50%; background: #fff; position: absolute; right: -5px; top: -3.5px; }
+            .ncm-time-row { display: flex; justify-content: space-between; font-size: 10.5px; color: rgba(255,255,255,0.48); margin-top: 6px; }
+            .ncm-ctrl-row { flex: none; padding: 10px 28px calc(env(safe-area-inset-bottom) + 22px); display: flex; align-items: center; justify-content: space-between; }
             .ncm-cbtn { border: 0; background: transparent; color: rgba(255,255,255,0.88); cursor: pointer; padding: 6px; display: flex; align-items: center; justify-content: center; }
-            .ncm-pbtn { width: 52px; height: 52px; border-radius: 50%; border: 0; background: rgba(255,255,255,0.14); color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; }
-
-            /* 黑胶底部的快速发送条（支持连发多句 + 点击SVG触发AI回复） */
-            .ncm-disc-quick-chat { flex: none; padding: 4px 18px 4px; display: flex; align-items: center; gap: 7px; }
-            .ncm-disc-qinp { flex: 1; min-width: 0; height: 34px; border: 0; border-radius: 17px; background: rgba(255,255,255,0.1); color: #fff; padding: 0 13px; font-size: 12.5px; outline: none; }
-            .ncm-disc-qbtn { height: 34px; padding: 0 11px; border: 0; border-radius: 17px; background: rgba(255,255,255,0.16); color: #fff; font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; gap: 4px; cursor: pointer; flex: none; }
-            .ncm-disc-qbtn.trigger { background: #ec4141; color: #fff; }
-
-            /* 底部 音乐 / 聊天 切换胶囊 */
-            .ncm-mode-dock { flex: none; padding: 4px 18px calc(env(safe-area-inset-bottom) + 8px); display: flex; align-items: center; justify-content: center; position: relative; }
-            .ncm-mode-pill { display: inline-flex; background: rgba(255,255,255,0.1); border-radius: 18px; padding: 3px; }
-            .ncm-mode-btn { border: 0; background: transparent; color: rgba(255,255,255,0.55); padding: 5px 18px; border-radius: 15px; display: flex; align-items: center; justify-content: center; cursor: pointer; }
-            .ncm-mode-btn.active { background: rgba(255,255,255,0.22); color: #fff; }
-            .ncm-dock-more { position: absolute; right: 20px; border: 0; background: transparent; color: rgba(255,255,255,0.75); cursor: pointer; display: flex; align-items: center; padding: 4px; }
-
-            /* 一起听完整聊天视图 */
-            .ncm-tog-chat-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-            .ncm-tog-mini-song { margin: 4px 16px 8px; padding: 10px 12px; border-radius: 12px; background: rgba(255,255,255,0.06); display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-            .ncm-tog-msgs { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 16px; display: flex; flex-direction: column; gap: 10px; }
-            .ncm-msg-row { display: flex; align-items: flex-end; gap: 8px; max-width: 84%; }
-            .ncm-msg-row.user { align-self: flex-end; flex-direction: row-reverse; }
-            .ncm-msg-row.char { align-self: flex-start; }
-            .ncm-msg-av { width: 30px; height: 30px; border-radius: 50%; object-fit: cover; flex: none; }
-            .ncm-msg-bbl { padding: 9px 13px; border-radius: 16px; font-size: 13px; line-height: 1.45; word-break: break-word; }
-            .ncm-msg-row.user .ncm-msg-bbl { background: #ec4141; color: #fff; border-bottom-right-radius: 4px; }
-            .ncm-msg-row.char .ncm-msg-bbl { background: rgba(255,255,255,0.12); color: #f3f4f6; border-bottom-left-radius: 4px; }
-            .ncm-msg-sys { align-self: center; font-size: 11px; color: rgba(255,255,255,0.45); padding: 2px 8px; }
-            .ncm-tog-input-row { flex: none; padding: 8px 16px 6px; display: flex; align-items: center; gap: 7px; }
-            .ncm-tog-inp { flex: 1; min-width: 0; height: 38px; border: 0; border-radius: 19px; background: rgba(255,255,255,0.1); color: #fff; padding: 0 14px; font-size: 13px; outline: none; }
-            .ncm-tog-send { height: 38px; padding: 0 13px; border: 0; border-radius: 19px; background: rgba(255,255,255,0.16); color: #fff; font-size: 12.5px; font-weight: 600; cursor: pointer; flex: none; }
-            .ncm-tog-reply-btn { height: 38px; padding: 0 12px; border: 0; border-radius: 19px; background: #ec4141; color: #fff; font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; gap: 4px; cursor: pointer; flex: none; }
-
-            /* 发现 / 搜索 / 我的 主页框架 */
-            .ncm-main-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; background: #f6f7f9; color: #191919; position: relative; }
-            .ncm-main-head { flex: none; padding: calc(env(safe-area-inset-top) + 8px) 14px 10px; display: flex; align-items: center; gap: 10px; background: #fff; }
-            .ncm-search-pill { flex: 1; height: 36px; border-radius: 18px; background: #f2f3f5; display: flex; align-items: center; padding: 0 12px; gap: 6px; }
-            .ncm-search-pill input { flex: 1; border: 0; background: transparent; font-size: 13px; color: #222; outline: none; }
-            .ncm-main-scroll { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 12px 14px 116px; }
-            .ncm-banner { border-radius: 14px; padding: 18px 16px; background: linear-gradient(135deg, #2b3245 0%, #1a1d26 100%); color: #fff; margin-bottom: 12px; position: relative; overflow: hidden; }
-            .ncm-grid-2x2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
-            .ncm-gcard { border-radius: 12px; padding: 14px 14px; color: #fff; font-size: 15px; font-weight: 700; display: flex; align-items: center; justify-content: space-between; cursor: pointer; }
-            .ncm-song-item { display: flex; align-items: center; gap: 10px; background: #fff; padding: 10px 12px; border-radius: 12px; margin-bottom: 8px; cursor: pointer; }
-            .ncm-song-item img { width: 44px; height: 44px; border-radius: 8px; object-fit: cover; flex: none; background: #eee; }
-
-            /* 网易云“我的”完整主页（匹配参考图） */
-            .ncm-me-hero { position: relative; padding: calc(env(safe-area-inset-top) + 10px) 16px 20px; background-size: cover; background-position: center; background-color: #2c2f36; color: #fff; text-align: center; }
-            .ncm-me-hero::before { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(18,20,24,0.45) 0%, rgba(18,20,24,0.72) 100%); pointer-events: none; }
-            .ncm-me-hero > * { position: relative; z-index: 2; }
-            .ncm-me-topbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
-            .ncm-me-iconbtn { width: 34px; height: 34px; border: 0; background: rgba(255,255,255,0.12); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); border-radius: 50%; color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
-            .ncm-me-avatar { width: 74px; height: 74px; border-radius: 50%; object-fit: cover; border: 2px solid rgba(255,255,255,0.85); margin: 0 auto 8px; display: block; cursor: pointer; background: #333; }
-            .ncm-me-name-row { display: inline-flex; align-items: center; gap: 6px; font-size: 19px; font-weight: 700; cursor: pointer; }
-            .ncm-me-vip-pill { font-size: 10px; padding: 2px 7px; border-radius: 10px; background: rgba(255,255,255,0.22); color: #fff; font-weight: 600; }
-            .ncm-me-village { font-size: 12px; color: rgba(255,255,255,0.78); margin-top: 4px; cursor: pointer; }
-            .ncm-me-stats { display: flex; align-items: center; justify-content: center; gap: 18px; margin-top: 12px; font-size: 13px; color: rgba(255,255,255,0.9); cursor: pointer; }
-            .ncm-me-stats b { font-size: 15px; font-weight: 700; color: #fff; margin-right: 3px; }
-            .ncm-me-pills { display: flex; align-items: center; gap: 8px; margin-top: 16px; }
-            .ncm-me-pill { flex: 1; height: 34px; border: 0; border-radius: 10px; background: rgba(255,255,255,0.16); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); color: #fff; font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 5px; cursor: pointer; padding: 0 6px; }
-            .ncm-me-pill.sq { flex: none; width: 34px; padding: 0; }
-            .ncm-me-vip-strip { margin: 14px 0 0; padding: 9px 14px; border-radius: 12px; background: rgba(255,255,255,0.14); display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: rgba(255,255,255,0.92); cursor: pointer; }
-
-            .ncm-me-sheet { background: #fff; border-radius: 18px 18px 0 0; margin-top: -10px; position: relative; z-index: 3; padding: 14px 16px 116px; min-height: 360px; }
-            .ncm-me-tabs { display: flex; align-items: center; justify-content: space-around; border-bottom: 1px solid #f0f1f3; padding-bottom: 10px; margin-bottom: 12px; }
-            .ncm-me-tab { border: 0; background: transparent; font-size: 15px; color: #8c9398; font-weight: 500; position: relative; padding: 4px 8px; cursor: pointer; }
-            .ncm-me-tab.active { color: #191919; font-weight: 700; }
-            .ncm-me-tab.active::after { content: ''; position: absolute; left: 25%; right: 25%; bottom: -10px; height: 3px; border-radius: 2px; background: #ec4141; }
-            .ncm-pl-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-            .ncm-pl-card { cursor: pointer; }
-            .ncm-pl-cover { width: 100%; aspect-ratio: 1; border-radius: 12px; background: #e9ecef; position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; }
-            .ncm-pl-cover img { width: 100%; height: 100%; object-fit: cover; }
-            .ncm-pl-lock-badge { position: absolute; right: 8px; top: 8px; width: 24px; height: 24px; border-radius: 50%; background: rgba(0,0,0,0.48); color: #fff; display: flex; align-items: center; justify-content: center; }
-            .ncm-pl-name { font-size: 14px; font-weight: 600; color: #191919; margin-top: 7px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-            .ncm-pl-meta { font-size: 11px; color: #8c9398; margin-top: 2px; display: flex; align-items: center; gap: 4px; }
-
-            /* 侧边抽屉（参考图16） */
-            .ncm-drawer-ov { position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 9600; display: flex; }
-            .ncm-drawer-panel { width: 80%; max-width: 310px; height: 100%; background: #f6f7f9; color: #191919; padding: calc(env(safe-area-inset-top) + 14px) 16px 24px; box-sizing: border-box; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
-            .ncm-drawer-card { background: #fff; border-radius: 14px; overflow: hidden; }
-            .ncm-drawer-row { display: flex; align-items: center; justify-content: space-between; padding: 13px 14px; border-bottom: 1px solid #f4f5f7; font-size: 14px; cursor: pointer; }
-            .ncm-drawer-row:last-child { border-bottom: 0; }
-
-            .ncm-mini-bar { position: fixed; left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom) + 56px); height: 46px; border-radius: 23px; background: #fff; box-shadow: 0 4px 16px rgba(0,0,0,0.1); padding: 0 12px 0 6px; display: flex; align-items: center; gap: 10px; z-index: 9520; cursor: pointer; }
-            .ncm-mini-bar img { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; }
-            .ncm-bot-tabs { position: fixed; left: 0; right: 0; bottom: 0; height: calc(50px + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); background: #fff; border-top: 1px solid #eceef0; display: flex; align-items: center; justify-content: space-around; z-index: 9510; }
-            .ncm-btab { border: 0; background: transparent; color: #8c9398; font-size: 13px; font-weight: 500; cursor: pointer; padding: 6px 14px; }
-            .ncm-btab.active { color: #ec4141; font-weight: 700; }
+            .ncm-pbtn { width: 56px; height: 56px; border-radius: 50%; border: 0; background: rgba(255,255,255,0.16); color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; }
           </style>
           EOF
 
