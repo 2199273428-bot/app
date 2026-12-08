@@ -62,10 +62,8 @@ jobs:
                 cp -r "$QQ_DIR"/* "www/$REL_DIR"/
               done
             done
-            for f in ohni.js ohni.css wallet.js wallet.css calendar.js health.js; do
-              FOUND=$(find temp_qq -name "$f" | head -n 1)
-              [ -n "$FOUND" ] && cp "$FOUND" "www/ext/$f"
-            done
+            [ -f "music.js" ] && cp "music.js" "www/ext/music.js"
+            [ -f "music.css" ] && cp "music.css" "www/ext/music.css"
             # 完整覆盖单文件
             find "$QQ_ROOT" -type f \( \
               -name "*shop*.js" -o -name "*shop*.css" \
