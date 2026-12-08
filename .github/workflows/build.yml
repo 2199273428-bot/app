@@ -2399,9 +2399,23 @@ jobs:
                 render();
               }
 
+                            // =========================================================================
+              // 个性化设置 -> 自定义图标：自动触发 + 克隆原生像素按钮样式 + 同步桌面图标
               // =========================================================================
-              // 个性化设置 -> 自定义图标：直接接管底包原「音乐」行（不重复生成）+ 立即注入「匿名信」
-              // =========================================================================
+              if (!window.__extCustomIconTriggerBound) {
+                window.__extCustomIconTriggerBound = true;
+                document.addEventListener('click', function(e) {
+                  var el = e.target && e.target.closest ? e.target.closest('button, .kkt-item, .menu-item, .setting-item, div, span') : null;
+                  if (!el) return;
+                  var txt = (el.textContent || '').trim();
+                  if (txt.indexOf('自定义图标') >= 0 || txt.indexOf('个性化') >= 0) {
+                    setTimeout(injectCustomAppIconsRows, 15);
+                    setTimeout(injectCustomAppIconsRows, 120);
+                    setTimeout(injectCustomAppIconsRows, 320);
+                  }
+                }, true);
+              }
+
               function injectCustomAppIconsRows() {
                 var container = Array.from(document.querySelectorAll('.modal, .screen, [id*="custom"], [id*="theme"], [class*="modal"]')).find(function(el) {
                   var visible = (el.offsetParent !== null) || el.classList.contains('active') || el.classList.contains('visible');
@@ -2411,106 +2425,109 @@ jobs:
                 });
                 if (!container) return;
 
-                var nightLeaf = Array.from(container.querySelectorAll('div, span')).find(function(el) { return el.children.length === 0 && (el.textContent || '').trim() === '夜间模式'; });
-                var templateRow = nightLeaf ? nightLeaf.parentElement : null;
-                while (templateRow && templateRow !== container && templateRow.offsetHeight < 44) templateRow = templateRow.parentElement;
-                if (!templateRow || !templateRow.parentElement) return;
-                var parentList = templateRow.parentElement;
+                // 优先找「<3」或「阅读器」作为样式模板行（确保 URL 按钮未展开，像素相机与重置图标完整）
+                var sampleLeaf = Array.from(container.querySelectorAll('div, span')).find(function(el) {
+                  var tx = (el.textContent || '').trim();
+                  return el.children.length === 0 && (tx === '<3' || tx === '阅读器' || tx === '夜间模式');
+                });
+                var sampleRow = sampleLeaf ? sampleLeaf.parentElement : null;
+                while (sampleRow && sampleRow !== container && sampleRow.offsetHeight < 44) sampleRow = sampleRow.parentElement;
+                if (!sampleRow || !sampleRow.parentElement) return;
+                var parentList = sampleRow.parentElement;
 
-                // 1) 接管原生的「音乐」行（带小熊耳机图标那行），改完直接同步到桌面新音乐图标
-                var musicLeaf = Array.from(parentList.querySelectorAll('div, span')).find(function(el) { return el.children.length === 0 && (el.textContent || '').trim() === '音乐'; });
-                var nativeMusicRow = musicLeaf ? musicLeaf.parentElement : null;
-                while (nativeMusicRow && nativeMusicRow !== parentList && nativeMusicRow.offsetHeight < 44) nativeMusicRow = nativeMusicRow.parentElement;
-                if (nativeMusicRow && !nativeMusicRow.dataset.extMusicHooked) {
-                  nativeMusicRow.dataset.extMusicHooked = '1';
-                  var mImg = nativeMusicRow.querySelector('img');
-                  var customM = getCustomAppIconUrl('music', '');
-                  if (mImg && customM) mImg.src = customM;
+                // 隐藏底包自带的旧「音乐」行，避免出现两个音乐
+                Array.from(parentList.children).forEach(function(child) {
+                  if (child.id && child.id.indexOf('ext-custom-icon-') === 0) return;
+                  var leaf = Array.from(child.querySelectorAll('div, span')).find(function(el) {
+                    return el.children.length === 0 && (el.textContent || '').trim() === '音乐';
+                  });
+                  if (leaf) child.style.display = 'none';
+                });
 
-                  nativeMusicRow.addEventListener('click', function(e) {
-                    var target = e.target;
-                    var btn = target && target.closest ? target.closest('button, span, div') : target;
-                    var bTxt = btn ? (btn.textContent || '').trim() : '';
-                    if (bTxt === 'URL') {
-                      e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
-                      var u = prompt('输入「音乐」图标链接 https://...', getCustomAppIconUrl('music', ''));
-                      if (u !== null && u.trim()) {
-                        setCustomAppIconUrl('music', u.trim());
-                        if (mImg) mImg.src = u.trim();
-                        if (typeof showToast === 'function') showToast('已更新音乐图标');
-                      }
-                    } else if (btn && btn.tagName === 'BUTTON' && !bTxt) {
-                      // 区分相册按钮与重置按钮（按在行内的顺序：第一个图标按钮为相册，第二个为重置）
-                      var iconBtns = Array.from(nativeMusicRow.querySelectorAll('button')).filter(function(b) { return !(b.textContent || '').trim(); });
-                      if (iconBtns[0] === btn) {
-                        e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
-                        var inp = document.createElement('input');
-                        inp.type = 'file'; inp.accept = 'image/*';
-                        inp.onchange = function() {
-                          var f = inp.files && inp.files[0]; if (!f) return;
-                          var rd = new FileReader();
-                          rd.onload = function() {
-                            if (typeof rd.result === 'string') {
-                              setCustomAppIconUrl('music', rd.result);
-                              if (mImg) mImg.src = rd.result;
-                              if (typeof showToast === 'function') showToast('已更新音乐图标');
-                            }
-                          };
-                          rd.readAsDataURL(f);
-                        };
-                        inp.click();
-                      } else if (iconBtns[1] === btn) {
-                        setCustomAppIconUrl('music', '');
-                        setTimeout(function() { if (mImg && getCustomAppIconUrl('music', '')) mImg.src = getCustomAppIconUrl('music', ''); }, 40);
-                      }
-                    }
-                  }, true);
-                }
+                function createClonedIconRow(appKey, appTitle, defaultSvg) {
+                  var rowId = 'ext-custom-icon-' + appKey;
+                  var exist = parentList.querySelector('#' + rowId);
+                  if (exist) {
+                    var exImg = exist.querySelector('img');
+                    if (exImg) exImg.src = getCustomAppIconUrl(appKey, defaultSvg);
+                    return;
+                  }
 
-                // 2) 仅追加「匿名信」一行（绝不重复添加第二个音乐）
-                if (!parentList.querySelector('#ext-custom-icon-ohni')) {
-                  var row = document.createElement('div');
-                  row.id = 'ext-custom-icon-ohni';
-                  row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px;border-top:1px solid rgba(0,0,0,0.05);';
-                  var curSrc = getCustomAppIconUrl('ohni', PIXEL_MAIL_SVG);
-                  row.innerHTML =
-                    '<div style="display:flex;align-items:center;gap:12px;min-width:0;">' +
-                      '<img src="' + escHtml(curSrc) + '" style="width:42px;height:42px;border-radius:10px;object-fit:cover;background:#f5f5f5;border:1px solid rgba(0,0,0,0.06);">' +
-                      '<span style="font-size:15px;font-weight:500;">匿名信</span>' +
-                    '</div>' +
-                    '<div style="display:flex;align-items:center;gap:8px;">' +
-                      '<button type="button" data-ci-url="1" style="border:0;background:transparent;color:#8c9398;font-size:13px;cursor:pointer;padding:4px 6px;">URL</button>' +
-                      '<button type="button" data-ci-up="1" style="border:0;background:#b0b4ba;color:#fff;border-radius:14px;width:34px;height:24px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;">' +
-                        '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="12" cy="12" r="3"/></svg>' +
-                      '</button>' +
-                      '<button type="button" data-ci-rst="1" style="border:0;background:#eff1f3;color:#666;border-radius:50%;width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;">' +
-                        '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>' +
-                      '</button>' +
-                    '</div>';
+                  var row = sampleRow.cloneNode(true);
+                  row.id = rowId;
+                  row.style.display = '';
+                  // 清除克隆节点上的原生 data-* 属性，防止触发原应用（如 <3）的事件
+                  [row].concat(Array.from(row.querySelectorAll('*'))).forEach(function(node) {
+                    Array.from(node.attributes || []).forEach(function(attr) {
+                      if (attr.name.indexOf('data-') === 0) node.removeAttribute(attr.name);
+                    });
+                  });
 
                   var imgEl = row.querySelector('img');
-                  row.querySelector('[data-ci-url]').addEventListener('click', function(e) {
-                    e.preventDefault(); e.stopPropagation();
-                    var u = prompt('输入「匿名信」图标链接 https://...', getCustomAppIconUrl('ohni', ''));
-                    if (u !== null && u.trim()) { setCustomAppIconUrl('ohni', u.trim()); imgEl.src = u.trim(); if (typeof showToast === 'function') showToast('已更新匿名信图标'); }
+                  if (imgEl) imgEl.src = getCustomAppIconUrl(appKey, defaultSvg);
+
+                  var nameLeaf = Array.from(row.querySelectorAll('div, span')).find(function(el) {
+                    var tx = (el.textContent || '').trim();
+                    return el.children.length === 0 && (tx === '<3' || tx === '阅读器' || tx === '夜间模式');
                   });
-                  row.querySelector('[data-ci-up]').addEventListener('click', function(e) {
-                    e.preventDefault(); e.stopPropagation();
-                    var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
-                    inp.onchange = function() {
-                      var f = inp.files && inp.files[0]; if (!f) return;
-                      var rd = new FileReader();
-                      rd.onload = function() { if (typeof rd.result === 'string') { setCustomAppIconUrl('ohni', rd.result); imgEl.src = rd.result; if (typeof showToast === 'function') showToast('已更新匿名信图标'); } };
-                      rd.readAsDataURL(f);
-                    };
-                    inp.click();
+                  if (nameLeaf) nameLeaf.textContent = appTitle;
+
+                  var urlBtn = Array.from(row.querySelectorAll('button, span, div')).find(function(el) {
+                    return el.children.length === 0 && (el.textContent || '').trim() === 'URL';
                   });
-                  row.querySelector('[data-ci-rst]').addEventListener('click', function(e) {
-                    e.preventDefault(); e.stopPropagation();
-                    setCustomAppIconUrl('ohni', ''); imgEl.src = PIXEL_MAIL_SVG; if (typeof showToast === 'function') showToast('已还原默认图标');
+                  var iconBtns = Array.from(row.querySelectorAll('button')).filter(function(b) {
+                    return !(b.textContent || '').trim();
                   });
+                  var camBtn = iconBtns[0];
+                  var rstBtn = iconBtns[1];
+
+                  if (urlBtn) {
+                    urlBtn.addEventListener('click', function(e) {
+                      e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+                      var u = prompt('输入「' + appTitle + '」图标链接 https://...', getCustomAppIconUrl(appKey, ''));
+                      if (u !== null && u.trim()) {
+                        setCustomAppIconUrl(appKey, u.trim());
+                        if (imgEl) imgEl.src = u.trim();
+                        if (typeof showToast === 'function') showToast('已更新' + appTitle + '图标');
+                      }
+                    }, true);
+                  }
+
+                  if (camBtn) {
+                    camBtn.addEventListener('click', function(e) {
+                      e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+                      var inp = document.createElement('input');
+                      inp.type = 'file'; inp.accept = 'image/*';
+                      inp.onchange = function() {
+                        var f = inp.files && inp.files[0]; if (!f) return;
+                        var rd = new FileReader();
+                        rd.onload = function() {
+                          if (typeof rd.result === 'string') {
+                            setCustomAppIconUrl(appKey, rd.result);
+                            if (imgEl) imgEl.src = rd.result;
+                            if (typeof showToast === 'function') showToast('已更新' + appTitle + '图标');
+                          }
+                        };
+                        rd.readAsDataURL(f);
+                      };
+                      inp.click();
+                    }, true);
+                  }
+
+                  if (rstBtn) {
+                    rstBtn.addEventListener('click', function(e) {
+                      e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+                      setCustomAppIconUrl(appKey, '');
+                      if (imgEl) imgEl.src = defaultSvg;
+                      if (typeof showToast === 'function') showToast('已还原默认图标');
+                    }, true);
+                  }
+
                   parentList.appendChild(row);
                 }
+
+                createClonedIconRow('ohni', '匿名信', PIXEL_MAIL_SVG);
+                createClonedIconRow('music', '音乐', MUSIC_ICON_SVG);
               }
 
               // 聊天设置页注入
