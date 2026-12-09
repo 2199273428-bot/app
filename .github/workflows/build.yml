@@ -4316,7 +4316,7 @@ jobs:
                 return result;
               }
 
-                                // ============================================================
+                            // ============================================================
               // 2. 歌曲封面持久化缓存 + 黑胶盘心 / 最近收听 / 播放队列 / 悬浮球精准同步
               // ============================================================
               function getPersistentCoverCache() {
@@ -4327,7 +4327,7 @@ jobs:
 
               function savePersistentCover(title, coverUrl) {
                 if (!title || !coverUrl) return;
-                var clean = String(title).split('-')[0].trim().toLowerCase();
+                var clean = String(title).split('-')[0].replace(/\(.*?\)|（.*?）/g, '').trim().toLowerCase();
                 if (!clean) return;
                 try {
                   var cache = getPersistentCoverCache();
@@ -4340,7 +4340,7 @@ jobs:
                 if (!title) return '';
                 var cache = getPersistentCoverCache();
                 var raw = String(title).trim().toLowerCase();
-                var clean = raw.split('-')[0].trim();
+                var clean = raw.split('-')[0].replace(/\(.*?\)|（.*?）/g, '').trim();
                 if (cache[clean]) return cache[clean];
                 if (cache[raw]) return cache[raw];
                 var keys = Object.keys(cache);
@@ -4352,34 +4352,77 @@ jobs:
                 return '';
               }
 
-              // 同步封面到：黑胶盘心 + 底部迷你播放条 + 悬浮球（绝不碰叉号按钮）+ 最近收听 + 播放队列
-              function syncAllMusicCovers() {
-                var curSong = window.currentSong || {};
-                var curTitle = (curSong.name || curSong.title || '').trim();
-                var activeCover = curSong.cover || curSong.pic || lookupPersistentCover(curTitle) || '';
-
-                if (curTitle && activeCover) {
-                  savePersistentCover(curTitle, activeCover);
+              // 直接从页面 DOM 读取当前正在播放的歌名（不依赖 window.currentSong）
+              function detectCurrentPlayingTitle() {
+                var musicScreen = document.getElementById('music-standalone-screen');
+                if (musicScreen) {
+                  // 优先读全屏播放页左下角大标题，其次读底部迷你播放条歌名
+                  var titleCandidates = musicScreen.querySelectorAll('[class*="song-name"], [class*="track-name"], [class*="player-title"], [class*="mini"] [class*="title"], [class*="bar"] [class*="title"], h2, h3');
+                  for (var i = 0; i < titleCandidates.length; i++) {
+                    var el = titleCandidates[i];
+                    if (el.closest('li, [class*="rank"], [class*="playlist"], [class*="recent"], [class*="queue"]')) continue;
+                    var t = (el.textContent || '').trim();
+                    if (t && t.length <= 40 && t !== '推荐' && t !== '我的' && t !== '排行榜' && t !== '为你推荐的歌单') {
+                      return t;
+                    }
+                  }
                 }
+                // 再从悬浮球读取当前歌名
+                var floatBall = document.querySelector('#music-floating-ball, .music-float, #floating-music-ball, [id*="music-float"], [class*="music-float"]');
+                if (floatBall) {
+                  var ft = (floatBall.textContent || '').replace(/[×✕xX]/g, '').trim();
+                  if (ft) return ft;
+                }
+                return '';
+              }
+
+              // 把封面安全覆盖到左侧小方块/小圆盘图标上（保留内部结构，不破坏点击事件）
+              function applyCoverToThumbBox(box, coverUrl) {
+                if (!box) return;
+                var overlay = box.querySelector('.ext-thumb-cover-img');
+                if (coverUrl) {
+                  if (window.getComputedStyle(box).position === 'static') {
+                    box.style.position = 'relative';
+                  }
+                  box.style.overflow = 'hidden';
+                  if (!overlay) {
+                    overlay = document.createElement('img');
+                    overlay.className = 'ext-thumb-cover-img';
+                    overlay.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit;pointer-events:none;z-index:2;';
+                    box.appendChild(overlay);
+                  }
+                  if (overlay.src !== coverUrl) overlay.src = coverUrl;
+                } else if (overlay) {
+                  overlay.remove();
+                }
+              }
+
+              function syncAllMusicCovers() {
+                var curTitle = detectCurrentPlayingTitle();
+                var activeCover = lookupPersistentCover(curTitle);
+                var cache = getPersistentCoverCache();
+                var cacheKeys = Object.keys(cache);
 
                 var musicScreen = document.getElementById('music-standalone-screen');
-                if (musicScreen && musicScreen.offsetParent !== null) {
-                  // 1) 全屏黑胶盘心封面（仅当黑胶盘面可见时渲染，切歌无封面则移除还原）
-                  var discs = Array.from(musicScreen.querySelectorAll('[class*="vinyl"], [class*="disc"], [class*="turntable"]')).filter(function(el) {
-                    if (el.closest('li, [class*="list"], [class*="playlist"], [class*="queue"], [class*="rank"], [class*="profile"], [class*="mine"]')) return false;
+                if (musicScreen) {
+                  // 1) 全屏黑胶唱片正中央封面（找到界面里最大的圆形黑胶盘）
+                  var allDivs = Array.from(musicScreen.querySelectorAll('div'));
+                  var mainDisc = allDivs.find(function(el) {
                     if (el.offsetParent === null) return false;
+                    if (el.closest('li, [class*="list"], [class*="rank"], [class*="recent"], [class*="queue"], [class*="profile"], [class*="mine"]')) return false;
                     var r = el.getBoundingClientRect();
-                    return r.width >= 140 && r.height >= 140;
+                    var br = window.getComputedStyle(el).borderRadius;
+                    return r.width >= 160 && Math.abs(r.width - r.height) <= 12 && (br.indexOf('50%') >= 0 || parseFloat(br) >= 80);
                   });
-                  var mainDisc = discs[0];
+
                   if (mainDisc) {
                     var centerImg = mainDisc.querySelector('#ext-vinyl-center-cover');
                     if (activeCover) {
+                      if (window.getComputedStyle(mainDisc).position === 'static') mainDisc.style.position = 'relative';
                       if (!centerImg) {
-                        if (window.getComputedStyle(mainDisc).position === 'static') mainDisc.style.position = 'relative';
                         centerImg = document.createElement('img');
                         centerImg.id = 'ext-vinyl-center-cover';
-                        centerImg.style.cssText = 'position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:46%;height:46%;border-radius:50%;object-fit:cover;pointer-events:none;z-index:5;box-shadow:0 0 0 2px rgba(0,0,0,0.35);';
+                        centerImg.style.cssText = 'position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:48%;height:48%;border-radius:50%;object-fit:cover;pointer-events:none;z-index:5;box-shadow:0 0 0 2px rgba(0,0,0,0.4);';
                         mainDisc.appendChild(centerImg);
                       }
                       if (centerImg.src !== activeCover) centerImg.src = activeCover;
@@ -4389,14 +4432,24 @@ jobs:
                     }
                   }
 
-                  // 2) 同步「最近收听」与「播放队列」所有歌曲封面
-                  var cache = getPersistentCoverCache();
-                  var cacheKeys = Object.keys(cache);
+                  // 2) 底部迷你播放条左侧小圆盘
+                  var miniDiscs = allDivs.filter(function(el) {
+                    if (el.offsetParent === null) return false;
+                    var r = el.getBoundingClientRect();
+                    return r.top > window.innerHeight * 0.75 && r.width >= 32 && r.width <= 52 && Math.abs(r.width - r.height) <= 4;
+                  });
+                  if (miniDiscs[0]) {
+                    applyCoverToThumbBox(miniDiscs[0], activeCover);
+                  }
+
+                  // 3) 「最近收听」与「播放队列」所有匹配歌曲封面（兼容 SVG 绿胶图标）
                   if (cacheKeys.length > 0) {
-                    musicScreen.querySelectorAll('li, [class*="song-item"], [class*="track-item"], [class*="queue-item"], [class*="recent-item"], [class*="list-item"]').forEach(function(row) {
-                      if (row.closest('[class*="rank"]')) return;
+                    musicScreen.querySelectorAll('li, [class*="item"], [class*="row"]').forEach(function(row) {
+                      if (row.closest('[class*="rank"], [class*="profile"], [class*="mine"]')) return;
+                      var r = row.getBoundingClientRect();
+                      if (r.height < 42 || r.height > 95 || r.width < 200) return;
+
                       var rowText = (row.textContent || '').toLowerCase();
-                      if (!rowText) return;
                       var matchedCover = '';
                       for (var i = 0; i < cacheKeys.length; i++) {
                         if (cacheKeys[i].length >= 2 && rowText.indexOf(cacheKeys[i]) >= 0) {
@@ -4406,69 +4459,57 @@ jobs:
                       }
                       if (!matchedCover) return;
 
-                      var rowImg = Array.from(row.querySelectorAll('img')).find(function(im) {
-                        return !im.closest('button, [class*="close"], [class*="more"], [class*="action"]');
+                      // 找该行最左侧的封面小方块（宽高 34~60px，距离行左边缘 35px 以内）
+                      var thumb = Array.from(row.querySelectorAll('div, img')).find(function(el) {
+                        var tr = el.getBoundingClientRect();
+                        return tr.width >= 34 && tr.width <= 60 && Math.abs(tr.width - tr.height) <= 6 && (tr.left - r.left) <= 35;
                       });
-                      if (rowImg) {
-                        if (rowImg.src !== matchedCover) {
-                          rowImg.src = matchedCover;
-                          rowImg.style.objectFit = 'cover';
-                        }
-                      } else {
-                        var thumb = row.querySelector('[class*="cover"], [class*="disc"], [class*="vinyl"], [class*="thumb"], [class*="pic"]') || row.firstElementChild;
-                        if (thumb && thumb.offsetWidth >= 28 && thumb.offsetWidth <= 72 && !thumb.querySelector('svg')) {
-                          thumb.style.backgroundImage = 'url("' + matchedCover + '")';
-                          thumb.style.backgroundSize = 'cover';
-                          thumb.style.backgroundPosition = 'center';
-                          thumb.innerHTML = '';
+                      if (thumb) {
+                        if (thumb.tagName === 'IMG') {
+                          if (thumb.src !== matchedCover) thumb.src = matchedCover;
+                          thumb.style.objectFit = 'cover';
+                        } else {
+                          applyCoverToThumbBox(thumb, matchedCover);
                         }
                       }
                     });
                   }
                 }
 
-                // 3) 悬浮球与底部迷你播放条（严格排除右侧关闭叉号按钮，切歌无封面时恢复默认图标）
+                // 4) 桌面悬浮球左侧黑胶圆盘（精准锁定最左侧圆形图标，绝不碰右侧关闭叉号）
                 var floatSelectors = [
                   '#music-floating-ball', '.music-float', '#floating-music-ball', '#music-mini-ball',
-                  '[id*="music-float"]', '[class*="music-float"]', '[class*="mini-player"]', '[class*="player-bar"]'
+                  '[id*="music-float"]', '[class*="music-float"]'
                 ];
                 document.querySelectorAll(floatSelectors.join(',')).forEach(function(box) {
-                  if (box.closest('[class*="profile"], [class*="mine"], [class*="user-info"]')) return;
-                  var boxText = (box.textContent || '').trim();
-                  var boxCover = activeCover || lookupPersistentCover(boxText);
+                  if (box.offsetParent === null) return;
+                  var br = box.getBoundingClientRect();
+                  var boxText = (box.textContent || '').replace(/[×✕xX]/g, '').trim();
+                  var boxCover = lookupPersistentCover(boxText) || activeCover;
 
-                  // 只选左侧圆形唱片/封面图片（宽度 >= 26px，且不在关闭按钮内部）
-                  var discImg = Array.from(box.querySelectorAll('img')).find(function(im) {
-                    if (im.closest('button, [class*="close"], [class*="del"], [class*="remove"], [class*="btn"]')) return false;
-                    var w = im.offsetWidth || parseInt(im.style.width, 10) || 0;
-                    return w >= 24 || im === box.querySelector('img');
+                  // 只找贴近悬浮球左边缘的圆形小盘（24~46px）
+                  var leftDisc = Array.from(box.querySelectorAll('div, img')).find(function(el) {
+                    if (el.closest('button, [class*="close"], [class*="del"]')) return false;
+                    var er = el.getBoundingClientRect();
+                    return er.width >= 24 && er.width <= 46 && Math.abs(er.width - er.height) <= 4 && (er.left - br.left) <= 16;
                   });
-
-                  if (discImg) {
-                    if (!discImg.dataset.extOrigSrc) discImg.dataset.extOrigSrc = discImg.src || '';
-                    if (boxCover) {
-                      if (discImg.src !== boxCover) discImg.src = boxCover;
-                      discImg.style.objectFit = 'cover';
-                      discImg.style.borderRadius = '50%';
-                    } else if (discImg.dataset.extOrigSrc && discImg.src !== discImg.dataset.extOrigSrc) {
-                      discImg.src = discImg.dataset.extOrigSrc;
-                    }
-                  } else {
-                    var discDiv = box.querySelector('[class*="vinyl"], [class*="disc"], [class*="cover"], [class*="circle"]');
-                    if (discDiv && !discDiv.closest('button, [class*="close"]')) {
+                  if (leftDisc) {
+                    if (leftDisc.tagName === 'IMG') {
                       if (boxCover) {
-                        discDiv.style.backgroundImage = 'url("' + boxCover + '")';
-                        discDiv.style.backgroundSize = 'cover';
-                        discDiv.style.backgroundPosition = 'center';
-                      } else {
-                        discDiv.style.backgroundImage = '';
+                        if (!leftDisc.dataset.extOrig) leftDisc.dataset.extOrig = leftDisc.src;
+                        if (leftDisc.src !== boxCover) leftDisc.src = boxCover;
+                        leftDisc.style.objectFit = 'cover';
+                        leftDisc.style.borderRadius = '50%';
+                      } else if (leftDisc.dataset.extOrig) {
+                        leftDisc.src = leftDisc.dataset.extOrig;
                       }
+                    } else {
+                      applyCoverToThumbBox(leftDisc, boxCover);
                     }
                   }
                 });
               }
 
-              // 精准识别聊天相册照片（修复之前把整个消息容器排除导致小图无法放大的问题）
               function tagGenuineChatPhotos() {
                 var chatEl = document.getElementById('chat-room-screen');
                 if (!chatEl) return;
@@ -4535,16 +4576,12 @@ jobs:
                         var guardCount = 0;
                         var guardTimer = setInterval(function() {
                           guardCount++;
-                          if (window.currentSong && cov && !window.currentSong.cover) {
-                            window.currentSong.cover = cov;
-                            window.currentSong.pic = cov;
-                          }
                           if (window.currentSong && lrc && !window.currentSong.lyrics) {
                             window.currentSong.lyrics = lrc;
                             if (typeof window.renderLyrics === 'function') window.renderLyrics(lrc);
                           }
                           syncAllMusicCovers();
-                          if (guardCount >= 8) clearInterval(guardTimer);
+                          if (guardCount >= 10) clearInterval(guardTimer);
                         }, 300);
                       });
                     }, true);
@@ -4573,6 +4610,43 @@ jobs:
                   }
                 });
               }
+
+              function initCharNetAvatarAndMusicEnrich() {
+                if (window.__extCharNetAvatarInited) return;
+                window.__extCharNetAvatarInited = true;
+                var timer = null;
+                function runTasks() {
+                  timer = null;
+                  if (typeof injectTutorialBannerSettings === 'function') {
+                    injectTutorialBannerSettings();
+                  }
+                  var active = document.activeElement;
+                  if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.isContentEditable)) return;
+                  if (document.getElementById('ext-wc-img-viewer')) return;
+
+                  var settingsEl = document.getElementById('chat-settings-screen');
+                  if (settingsEl && settingsEl.offsetParent !== null) {
+                    injectNetAvatarSettingRow();
+                  }
+                  var chatEl = document.getElementById('chat-room-screen');
+                  if (chatEl && chatEl.offsetParent !== null) {
+                    tagGenuineChatPhotos();
+                    syncCharNetAvatarToMusicUI();
+                    enrichSharedMusicCards();
+                  }
+                  var musicEl = document.getElementById('music-standalone-screen');
+                  if (musicEl && musicEl.offsetParent !== null) {
+                    syncCharNetAvatarToMusicUI();
+                  }
+                  syncAllMusicCovers();
+                }
+                new MutationObserver(function() {
+                  if (!timer) {
+                    timer = setTimeout(runTasks, 300);
+                  }
+                }).observe(document.body, { childList: true, subtree: true });
+              }
+              initCharNetAvatarAndMusicEnrich();
 
               function initCharNetAvatarAndMusicEnrich() {
                 if (window.__extCharNetAvatarInited) return;
@@ -4936,7 +5010,7 @@ jobs:
 
                             // ============================================================
               // 4. 教程页「系统锁屏通知」设置（位于「导入数据」下方、「定期备份提醒」上方）
-              //    直接推送到 iOS 锁屏与通知中心，点击通知直达对应 AI 聊天界面
+              //    调用 .ipa 原生 LocalNotifications 推送到 iOS 锁屏，点击直达对应 AI 聊天
               // ============================================================
               function getSysNotifyConfig() {
                 try {
@@ -4952,103 +5026,101 @@ jobs:
                 } catch (e) {}
               }
 
-              // 跳转到指定 AI 聊天界面
+              // 严格优先级：备注名 > 角色网名 > 角色真名
+              function getCharBannerDisplayName(c) {
+                if (!c) return 'AI';
+                var remark = (c.remarkName || c.remark || c.noteName || c.alias || '').trim();
+                if (remark) return remark;
+                var nick = (c.nickname || c.netName || c.charNickname || c.char_nickname || '').trim();
+                if (nick) return nick;
+                var real = (c.realName || c.real_name || c.name || c.charName || '').trim();
+                return real || 'AI';
+              }
+
               function jumpToAIChatById(charId) {
                 if (!charId) return;
                 var targetId = String(charId);
-                if (typeof openChat === 'function') {
-                  openChat(targetId);
-                  return;
-                }
-                if (typeof enterChat === 'function') {
-                  enterChat(targetId);
-                  return;
-                }
+                if (typeof openChat === 'function') { openChat(targetId); return; }
+                if (typeof enterChat === 'function') { enterChat(targetId); return; }
                 var chatItem = document.querySelector('[data-chat-id="' + targetId + '"], [data-id="' + targetId + '"]');
                 if (chatItem) chatItem.click();
               }
 
-              // 绑定 .ipa 原生通知点击事件
-              if (!window.__extLocalNotifyClickBound && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications) {
+              // 获取 Capacitor 原生本地通知插件实例
+              function getNativeLocalNotifyPlugin() {
+                return (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications) || null;
+              }
+
+              // 绑定锁屏/通知中心点击事件：点通知解锁后直接跳转对应 AI 聊天页
+              function bindNativeNotifyClickListener() {
+                if (window.__extLocalNotifyClickBound) return;
+                var plugin = getNativeLocalNotifyPlugin();
+                if (!plugin) return;
                 window.__extLocalNotifyClickBound = true;
                 try {
-                  window.Capacitor.Plugins.LocalNotifications.addListener('localNotificationActionPerformed', function(action) {
+                  plugin.addListener('localNotificationActionPerformed', function(action) {
                     var cid = action && action.notification && action.notification.extra && action.notification.extra.charId;
-                    if (cid) setTimeout(function() { jumpToAIChatById(cid); }, 150);
+                    if (cid) {
+                      setTimeout(function() { jumpToAIChatById(cid); }, 200);
+                    }
                   });
                 } catch (e) {}
               }
 
               async function requestSystemNotifyPermission() {
-                var granted = false;
-                try {
-                  if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications) {
-                    var res = await window.Capacitor.Plugins.LocalNotifications.requestPermissions();
-                    if (res && res.display === 'granted') granted = true;
-                  }
-                } catch (e) {}
-
-                if (!granted && typeof Notification !== 'undefined') {
-                  if (Notification.permission === 'granted') {
-                    granted = true;
-                  } else if (Notification.permission !== 'denied') {
+                bindNativeNotifyClickListener();
+                var plugin = getNativeLocalNotifyPlugin();
+                if (plugin) {
+                  try {
+                    var status = await plugin.checkPermissions();
+                    if (status && status.display === 'granted') return true;
+                    var res = await plugin.requestPermissions();
+                    return !!(res && res.display === 'granted');
+                  } catch (e) {}
+                }
+                if (typeof Notification !== 'undefined') {
+                  if (Notification.permission === 'granted') return true;
+                  if (Notification.permission !== 'denied') {
                     var perm = await Notification.requestPermission();
-                    if (perm === 'granted') granted = true;
+                    return perm === 'granted';
                   }
                 }
-                return granted;
+                return false;
               }
 
-              async function sendIOSSystemNotification(title, body, rightImgUrl, uniqueId, charId) {
+              // 发送单条 iOS 系统锁屏通知（每条独立随机 ID，保证一条消息占一条不合并）
+              async function sendIOSSystemNotification(title, body, charId) {
                 var cfg = getSysNotifyConfig();
                 if (!cfg.enabled) return;
 
-                var tagId = 'msg_' + (uniqueId || (Date.now() + '_' + Math.random().toString(36).slice(2, 6)));
-
-                try {
-                  if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications) {
-                    var capOpts = {
+                bindNativeNotifyClickListener();
+                var plugin = getNativeLocalNotifyPlugin();
+                if (plugin) {
+                  try {
+                    await plugin.schedule({
                       notifications: [{
-                        id: Math.floor(Math.random() * 2000000000),
+                        id: Math.floor(100000 + Math.random() * 1900000000),
                         title: title,
                         body: body,
                         extra: { charId: charId ? String(charId) : '' },
-                        schedule: { at: new Date(Date.now() + 100) }
+                        schedule: { at: new Date(Date.now() + 150) }
                       }]
-                    };
-                    if (rightImgUrl && rightImgUrl.indexOf('http') === 0) {
-                      capOpts.notifications[0].attachments = [{ id: tagId, url: rightImgUrl }];
-                    }
-                    await window.Capacitor.Plugins.LocalNotifications.schedule(capOpts);
+                    });
                     return;
-                  }
-                } catch (e) {}
+                  } catch (e) {}
+                }
 
                 if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-                  var opts = {
+                  var n = new Notification(title, {
                     body: body,
-                    tag: tagId,
-                    renotify: true,
-                    data: { charId: charId ? String(charId) : '' }
+                    tag: 'msg_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+                    renotify: true
+                  });
+                  n.onclick = function() {
+                    window.focus();
+                    n.close();
+                    if (charId) jumpToAIChatById(charId);
                   };
-                  if (rightImgUrl) {
-                    opts.icon = rightImgUrl;
-                    opts.image = rightImgUrl;
-                  }
-                  try {
-                    var n = new Notification(title, opts);
-                    n.onclick = function() {
-                      window.focus();
-                      n.close();
-                      if (charId) jumpToAIChatById(charId);
-                    };
-                  } catch (err) {
-                    if (navigator.serviceWorker && navigator.serviceWorker.ready) {
-                      navigator.serviceWorker.ready.then(function(reg) {
-                        reg.showNotification(title, opts);
-                      });
-                    }
-                  }
                 }
               }
 
@@ -5070,14 +5142,14 @@ jobs:
                   '<div style="background:#ffffff;border-radius:12px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,0.04);">' +
                     '<div style="display:flex;align-items:center;justify-content:space-between;padding:13px 16px;border-bottom:1px solid rgba(0,0,0,0.06);">' +
                       '<span style="font-size:15px;color:#111111;">启用系统通知</span>' +
-                      '<input id="ext-banner-enable-chk" type="checkbox" ' + (cfg.enabled ? 'checked' : '') + ' style="width:42px;height:24px;accent-color:#111111;cursor:pointer;" />' +
+                      '<input id="ext-banner-enable-chk" type="checkbox" ' + (cfg.enabled ? 'checked' : '') + ' style="width:20px;height:20px;accent-color:#111111;cursor:pointer;" />' +
                     '</div>' +
                     '<div style="display:flex;align-items:center;justify-content:space-between;padding:13px 16px;border-bottom:1px solid rgba(0,0,0,0.06);">' +
                       '<div>' +
                         '<div style="font-size:15px;color:#111111;">显示消息预览</div>' +
-                        '<div style="font-size:12px;color:#8e8e93;margin-top:2px;">关闭后隐藏头像与具体消息内容</div>' +
+                        '<div style="font-size:12px;color:#8e8e93;margin-top:2px;">关闭后隐藏发送人名字与具体消息内容</div>' +
                       '</div>' +
-                      '<input id="ext-banner-preview-chk" type="checkbox" ' + (cfg.showPreview ? 'checked' : '') + ' style="width:42px;height:24px;accent-color:#111111;cursor:pointer;" />' +
+                      '<input id="ext-banner-preview-chk" type="checkbox" ' + (cfg.showPreview ? 'checked' : '') + ' style="width:20px;height:20px;accent-color:#111111;cursor:pointer;" />' +
                     '</div>' +
                     '<div style="display:flex;gap:10px;padding:12px 16px;">' +
                       '<button id="ext-req-notify-btn" type="button" style="flex:1;height:38px;border-radius:8px;border:1px solid #d1d1d6;background:#ffffff;font-size:14px;color:#111111;font-weight:500;cursor:pointer;">申请通知权限</button>' +
@@ -5103,22 +5175,25 @@ jobs:
                 card.querySelector('#ext-req-notify-btn').addEventListener('click', async function() {
                   var ok = await requestSystemNotifyPermission();
                   if (typeof showToast === 'function') {
-                    showToast(ok ? '系统通知权限已开启' : '请在手机系统设置中允许通知');
+                    showToast(ok ? '系统通知权限已开启' : '请在手机设置 → 小手机 → 通知中允许');
                   }
                 });
 
                 card.querySelector('#ext-test-notify-btn').addEventListener('click', async function() {
-                  await requestSystemNotifyPermission();
+                  var ok = await requestSystemNotifyPermission();
+                  if (!ok && typeof showToast === 'function') {
+                    showToast('请先在系统弹窗或手机设置中允许通知');
+                    return;
+                  }
                   var c = getSysNotifyConfig();
                   var sampleChar = (typeof db !== 'undefined' && Array.isArray(db.characters) && db.characters[0]) || null;
                   if (c.showPreview) {
-                    var name = sampleChar ? (sampleChar.remarkName || sampleChar.remark || sampleChar.nickname || sampleChar.netName || sampleChar.realName || sampleChar.name || '测试角色') : '测试角色';
-                    var av = (sampleChar && sampleChar.avatar) || 'https://i.postimg.cc/WbKN356r/IMG-9990.jpg';
-                    sendIOSSystemNotification(name, '这是一条显示预览的锁屏测试消息', av, 'test_' + Date.now(), sampleChar && sampleChar.id);
+                    var name = getCharBannerDisplayName(sampleChar);
+                    sendIOSSystemNotification(name, '这是一条显示预览的锁屏测试消息', sampleChar && sampleChar.id);
                   } else {
-                    sendIOSSystemNotification('Morri：', '你收到一条消息', 'https://i.postimg.cc/WbKN356r/IMG-9990.jpg', 'test_' + Date.now(), sampleChar && sampleChar.id);
+                    sendIOSSystemNotification('Morri：', '你收到一条消息', sampleChar && sampleChar.id);
                   }
-                  if (typeof showToast === 'function') showToast('已发送，锁屏或下拉通知中心查看');
+                  if (typeof showToast === 'function') showToast('已发送，请立即按电源键锁屏查看');
                 });
               }
 
@@ -5127,6 +5202,7 @@ jobs:
                 var lastMsgIdMap = {};
 
                 setInterval(function() {
+                  bindNativeNotifyClickListener();
                   injectTutorialBannerSettings();
 
                   if (typeof db === 'undefined' || !Array.isArray(db.characters)) return;
@@ -5161,13 +5237,10 @@ jobs:
 
                         if (!text) continue;
 
-                        var uniqueTag = cKey + '_' + i + '_' + Date.now();
                         if (cfg.showPreview) {
-                          var displayName = (c.remarkName || c.remark || c.nickname || c.netName || c.realName || c.name || 'AI').trim();
-                          var cleanAvatar = c.avatar || 'https://i.postimg.cc/WbKN356r/IMG-9990.jpg';
-                          sendIOSSystemNotification(displayName, text, cleanAvatar, uniqueTag, c.id);
+                          sendIOSSystemNotification(getCharBannerDisplayName(c), text, c.id);
                         } else {
-                          sendIOSSystemNotification('Morri：', '你收到一条消息', 'https://i.postimg.cc/WbKN356r/IMG-9990.jpg', uniqueTag, c.id);
+                          sendIOSSystemNotification('Morri：', '你收到一条消息', c.id);
                         }
                       }
                       lastMsgIdMap[cKey] = lastIdx;
@@ -7023,10 +7096,10 @@ jobs:
           fs.writeFileSync('www/index.html', html, 'utf8');
           NODE_INJECT
 
-      - name: Initialize Capacitor iOS Project
+            - name: Initialize Capacitor iOS Project
         run: |
           npm init -y
-          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/ios@6 @capacitor/keyboard@6 @capacitor/device@6
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/ios@6 @capacitor/keyboard@6 @capacitor/device@6 @capacitor/local-notifications@6
           cat << 'EOF' > capacitor.config.json
           {
             "appId": "com.custom.miniphone",
@@ -7048,6 +7121,9 @@ jobs:
               "SplashScreen": {
                 "launchShowDuration": 0,
                 "launchAutoHide": true
+              },
+              "LocalNotifications": {
+                "iconColor": "#111111"
               }
             }
           }
