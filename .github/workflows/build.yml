@@ -80,7 +80,7 @@ jobs:
               const sIdx = code.indexOf(startAnchor);
               const eIdx = code.indexOf(endAnchor);
               if (sIdx !== -1 && eIdx !== -1 && eIdx > sIdx) {
-                const upgradedFn = `async function triggerTogetherAiReply() {
+                                const upgradedFn = `async function triggerTogetherAiReply() {
                const session = ui.together;
            const c = (db.characters || []).find(x => x.id === session?.charId);
            if (!c || session.busy) return;
@@ -101,18 +101,18 @@ jobs:
                 : { count: 2 + Math.floor(Math.random() * 2) };
             const targetCount = Math.max(1, Number(rc?.count) || 2);
 
-            const sysPrompt = `你是${chN}，正在与${myN}开启“一起听”并实时聊天。
-            角色设定：${OVOMusicCore.text(c.persona, 4000)}
-            ${mem404 ? `【你们在微信(404)近期的聊天记忆参考】：\n${mem404}\n` : ''}当前播放歌曲：${cur ? `《${cur.name}》- ${cur.artist}` : '暂无'}。${MusicPlayer.state.lyricText ? `当前歌词参考：${OVOMusicCore.text(MusicPlayer.state.lyricText, 1200)}` : ''}
-            请完全贴合你的人设、语气和共同记忆自然聊天。
-          【重要分条回复规则】：本次请分成 ${targetCount} 条独立短消息回复，每条之间必须用 ||| 分隔（例如：第一句|||第二句），每条简短口语化，不要合并成一大段，不要输出系统前缀。`;
+            const sysPrompt = \`你是\${chN}，正在與\${myN}開啟“一起聽”並實時聊天。
+            角色設定：\${OVOMusicCore.text(c.persona, 4000)}
+            \${mem404 ? \`【你們在微信(404)近期的聊天記憶參考】：\\n\${mem404}\\n\` : ''}當前播放歌曲：\${cur ? \`《\${cur.name}》- \${cur.artist}\` : '暫無'}。\${MusicPlayer.state.lyricText ? \`當前歌詞參考：\${OVOMusicCore.text(MusicPlayer.state.lyricText, 1200)}\` : ''}
+            請完全貼合你的人設、語氣和共同記憶自然聊天。
+          【重要分條回復規則】：本次請分成 \${targetCount} 條獨立短消息回復，每條之間必須用 ||| 分隔（例如：第一句|||第二句），每條簡短口語化，不要合併成一大段，不要輸出系統前綴。\`;
 
           const historyPayload = allTogHistory.slice(-16).map(m => ({
           role: m.role === 'assistant' ? 'assistant' : 'user',
           content: m.content
           }));
           if (!historyPayload.length) {
-          historyPayload.push({ role: 'user', content: `（我们正在一起听${cur ? `《${cur.name}》` : '歌'}）` });
+          historyPayload.push({ role: 'user', content: \`（我們正在一起聽\${cur ? \`《\${cur.name}》\` : '歌'}）\` });
           }
 
             const rawReply = await requestCharacterApiReply(c, [
