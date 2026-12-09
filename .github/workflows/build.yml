@@ -4230,14 +4230,14 @@ jobs:
                   return;
                 }
 
-                // 缩小头像至 24px，与「我的头像」比例一致
+                // 缩小头像至 29px，与「我的头像」比例一致
                 var row = document.createElement('div');
                 row.id = 'ext-char-net-avatar-row';
                 row.style.cssText = 'display:flex !important;flex-direction:row !important;align-items:center;justify-content:space-between;width:100% !important;min-height:52px;box-sizing:border-box;padding:10px 16px;border-bottom:1px solid rgba(0,0,0,0.06);cursor:pointer;background:transparent;';
                 row.innerHTML =
                   '<span style="font-size:15px;color:#111111;font-weight:400;line-height:1.4;white-space:nowrap;">角色的网络头像</span>' +
                   '<div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">' +
-                    '<img src="' + displaySrc + '" style="width:24px;height:24px;border-radius:50%;object-fit:cover;background:#e5e6eb;" />' +
+                    '<img src="' + displaySrc + '" style="width:29px;height:29px;border-radius:50%;object-fit:cover;background:#e5e6eb;" />' +
                     '<span style="font-size:14px;color:#c0c4cc;line-height:1;">›</span>' +
                   '</div>';
 
@@ -4324,29 +4324,54 @@ jobs:
                 return result;
               }
 
-                            // 安全写入黑胶盘面封面（绝不强行创建浮动大图遮挡音乐首页）
+              // 同步封面到黑胶盘面 + 底部迷你播放条 + 悬浮球（收起听歌页后依然保留）
               function applyVinylCoverToPlayer(coverUrl) {
                 if (!coverUrl) return;
                 if (window.currentSong) {
                   window.currentSong.cover = coverUrl;
                   window.currentSong.pic = coverUrl;
                 }
-                var musicScreen = document.getElementById('music-standalone-screen');
-                if (!musicScreen) return;
 
-                // 只修改底包原本就存在于黑胶盘面上的 img/背景元素，且确保它正处于可见的播放页中
-                var targets = musicScreen.querySelectorAll('#vinyl-cover, .vinyl-cover, .disc-cover, .record-cover, [class*="vinyl"] img, [class*="disc"] img');
-                targets.forEach(function(el) {
-                  if (el.closest('li, [class*="list"], [class*="playlist"], [class*="card"], [class*="rank"]')) return;
-                  var rect = el.getBoundingClientRect();
-                  if (rect.width === 0 || rect.height === 0) return;
-                  if (el.tagName === 'IMG') {
-                    if (el.src !== coverUrl) el.src = coverUrl;
-                    el.style.objectFit = 'cover';
+                // 1) 全屏黑胶盘面封面
+                var musicScreen = document.getElementById('music-standalone-screen');
+                if (musicScreen) {
+                  var targets = musicScreen.querySelectorAll('#vinyl-cover, .vinyl-cover, .disc-cover, .record-cover, [class*="vinyl"] img, [class*="disc"] img');
+                  targets.forEach(function(el) {
+                    if (el.closest('li, [class*="list"], [class*="playlist"], [class*="card"], [class*="rank"]')) return;
+                    var rect = el.getBoundingClientRect();
+                    if (rect.width === 0 || rect.height === 0) return;
+                    if (el.tagName === 'IMG') {
+                      if (el.src !== coverUrl) el.src = coverUrl;
+                      el.style.objectFit = 'cover';
+                    } else {
+                      el.style.backgroundImage = 'url("' + coverUrl + '")';
+                      el.style.backgroundSize = 'cover';
+                      el.style.backgroundPosition = 'center';
+                    }
+                  });
+                }
+
+                // 2) 收起听歌页后的底部迷你播放条 & 桌面悬浮球小黑胶圆盘
+                var floatSelectors = [
+                  '#music-floating-ball', '.music-float', '#floating-music-ball', '#music-mini-ball',
+                  '[id*="music-float"]', '[class*="music-float"]', '[class*="mini-player"]', '[class*="player-bar"]'
+                ];
+                document.querySelectorAll(floatSelectors.join(',')).forEach(function(box) {
+                  var imgs = box.querySelectorAll('img');
+                  if (imgs.length) {
+                    imgs.forEach(function(im) {
+                      if (im.src !== coverUrl) im.src = coverUrl;
+                      im.style.display = 'block';
+                      im.style.objectFit = 'cover';
+                      im.style.borderRadius = '50%';
+                    });
                   } else {
-                    el.style.backgroundImage = 'url("' + coverUrl + '")';
-                    el.style.backgroundSize = 'cover';
-                    el.style.backgroundPosition = 'center';
+                    var disc = box.querySelector('[class*="vinyl"], [class*="disc"], [class*="cover"], [class*="circle"]') || box.firstElementChild;
+                    if (disc) {
+                      disc.style.backgroundImage = 'url("' + coverUrl + '")';
+                      disc.style.backgroundSize = 'cover';
+                      disc.style.backgroundPosition = 'center';
+                    }
                   }
                 });
               }
@@ -4455,14 +4480,15 @@ jobs:
                   var musicEl = document.getElementById('music-standalone-screen');
                   if (musicEl && musicEl.offsetParent !== null) {
                     syncCharNetAvatarToMusicUI();
-                    var st = window.__extSharedTrackState;
-                    if (st && st.cover) {
-                      var curName = (window.currentSong && (window.currentSong.name || window.currentSong.title)) || '';
-                      if (!curName || (st.title && st.title.indexOf(curName) >= 0) || (curName.indexOf(st.title) >= 0)) {
-                        applyVinylCoverToPlayer(st.cover);
-                      } else {
-                        window.__extSharedTrackState = null;
-                      }
+                  }
+                  // 无论全屏播放还是收起到悬浮球/迷你条，只要当前仍是这首分享歌就持续同步封面
+                  var st = window.__extSharedTrackState;
+                  if (st && st.cover) {
+                    var curName = (window.currentSong && (window.currentSong.name || window.currentSong.title)) || '';
+                    if (!curName || (st.title && st.title.indexOf(curName) >= 0) || (curName.indexOf(st.title) >= 0)) {
+                      applyVinylCoverToPlayer(st.cover);
+                    } else {
+                      window.__extSharedTrackState = null;
                     }
                   }
                 }
@@ -4475,7 +4501,7 @@ jobs:
               initCharNetAvatarAndMusicEnrich();
 
               // ============================================================
-              // 3. 聊天图片全屏查看器（修复点击不触发的问题）
+              // 3. 聊天图片全屏查看器（深灰圆底按钮兼容白图 + 支持点击小图放大）
               // ============================================================
               function openWeChatImageViewer(imgSrc) {
                 if (!imgSrc) return;
@@ -4493,10 +4519,10 @@ jobs:
                 viewer.innerHTML =
                   '<img id="ext-wc-viewer-img" src="' + imgSrc + '" style="max-width:100vw;max-height:100vh;object-fit:contain;transform-origin:center center;will-change:transform;pointer-events:none;" />' +
                   '<div id="ext-wc-viewer-actions" style="position:fixed;right:20px;bottom:calc(24px + env(safe-area-inset-bottom, 0px));display:flex;align-items:center;gap:14px;z-index:100001;">' +
-                    '<button id="ext-wc-img-forward" type="button" title="转发" style="width:38px;height:38px;border-radius:50%;border:none;background:rgba(255,255,255,0.18);display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;">' +
+                    '<button id="ext-wc-img-forward" type="button" title="转发" style="width:40px;height:40px;border-radius:50%;border:1px solid rgba(0,0,0,0.18);background:rgba(52,52,56,0.92);box-shadow:0 2px 10px rgba(0,0,0,0.35);display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;">' +
                       '<svg width="19" height="19" viewBox="0 0 24 24" fill="none"><path d="M14 5L21 12L14 19V14.5C8.5 14.5 5 16.2 3 20C4 14 7.5 10 14 9.5V5Z" fill="#FFFFFF"/></svg>' +
                     '</button>' +
-                    '<button id="ext-wc-img-download" type="button" title="保存图片" style="width:38px;height:38px;border-radius:50%;border:none;background:rgba(255,255,255,0.18);display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;">' +
+                    '<button id="ext-wc-img-download" type="button" title="保存图片" style="width:40px;height:40px;border-radius:50%;border:1px solid rgba(0,0,0,0.18);background:rgba(52,52,56,0.92);box-shadow:0 2px 10px rgba(0,0,0,0.35);display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;">' +
                       '<svg width="19" height="19" viewBox="0 0 24 24" fill="none"><path d="M12 3V15M12 15L7.5 10.5M12 15L16.5 10.5" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 15V18C4 19.1046 4.89543 20 6 20H18C19.1046 20 20 19.1046 20 18V15" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
                     '</button>' +
                   '</div>';
@@ -4600,18 +4626,31 @@ jobs:
                 });
               }
 
-              function showForwardImageToAISheet(imgSrc, onSent) {
+                            function showForwardImageToAISheet(imgSrc, onSent) {
                 var old = document.getElementById('ext-wc-forward-sheet');
                 if (old) old.remove();
                 var chars = (typeof db !== 'undefined' && Array.isArray(db.characters)) ? db.characters : [];
+
+                // 优先级：备注名 > 角色网名 > 角色真名
+                function getCharDisplayName(c) {
+                  if (!c) return '未命名角色';
+                  var remark = (c.remarkName || c.remark || c.noteName || c.alias || '').trim();
+                  if (remark) return remark;
+                  var nick = (c.nickname || c.netName || c.charNickname || c.char_nickname || '').trim();
+                  if (nick) return nick;
+                  var real = (c.realName || c.real_name || c.name || c.charName || '').trim();
+                  if (real) return real;
+                  return '未命名角色';
+                }
+
                 var sheet = document.createElement('div');
                 sheet.id = 'ext-wc-forward-sheet';
                 sheet.style.cssText = 'position:fixed;inset:0;z-index:100005;background:rgba(0,0,0,0.5);display:flex;align-items:flex-end;justify-content:center;';
                 var listHtml = chars.map(function(c) {
-                  var name = c.remark || c.name || '未命名角色';
+                  var displayName = getCharDisplayName(c);
                   return '<div class="ext-fwd-char-item" data-id="' + c.id + '" style="display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid rgba(0,0,0,0.06);cursor:pointer;">' +
                     '<img src="' + (c.avatar || '') + '" style="width:40px;height:40px;border-radius:50%;object-fit:cover;background:#e5e6eb;" />' +
-                    '<span style="font-size:15px;color:#111;font-weight:500;">' + name + '</span>' +
+                    '<span style="font-size:15px;color:#111;font-weight:500;">' + displayName + '</span>' +
                   '</div>';
                 }).join('') || '<div style="padding:24px;text-align:center;color:#999;font-size:14px;">暂无可转发的角色</div>';
 
@@ -4653,13 +4692,13 @@ jobs:
                       renderMessages();
                     }
                     sheet.remove();
-                    if (typeof showToast === 'function') showToast('已发送给 ' + (targetChar.remark || targetChar.name));
+                    if (typeof showToast === 'function') showToast('已发送给 ' + getCharDisplayName(targetChar));
                     if (typeof onSent === 'function') onSent();
                   };
                 });
               }
 
-              // 使用指针坐标命中检测，解决图片外层有遮罩/包裹导致点不开的问题
+              // 放宽尺寸门槛至 24px，确保聊天里的小图片也能点击放大
               if (!window.__extChatImgViewerBound) {
                 window.__extChatImgViewerBound = true;
                 document.addEventListener('click', function(e) {
@@ -4673,7 +4712,7 @@ jobs:
                     for (var i = 0; i < imgs.length; i++) {
                       var im = imgs[i];
                       var r = im.getBoundingClientRect();
-                      if (r.width >= 55 && r.height >= 55 && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) {
+                      if (r.width >= 24 && r.height >= 24 && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) {
                         hitImg = im;
                         break;
                       }
@@ -4685,27 +4724,6 @@ jobs:
                   e.preventDefault();
                   e.stopPropagation();
                   openWeChatImageViewer(hitImg.currentSrc || hitImg.src);
-                }, true);
-              }
-
-              // 绑定聊天界面图片点击事件（排除头像与表情包）
-              if (!window.__extChatImgViewerBound) {
-                window.__extChatImgViewerBound = true;
-                document.addEventListener('click', function(e) {
-                  var chatScreen = document.getElementById('chat-room-screen');
-                  if (!chatScreen || !chatScreen.contains(e.target)) return;
-                  var img = e.target.closest('img');
-                  if (!img || !img.src) return;
-                  if (
-                    img.classList.contains('avatar') ||
-                    img.closest('[class*="avatar"], [class*="sticker"], [class*="emoji"], [class*="music-card"], [class*="song-card"], [class*="input"], [class*="header"]')
-                  ) return;
-                  var rect = img.getBoundingClientRect();
-                  if (rect.width < 60 || rect.height < 60) return;
-
-                  e.preventDefault();
-                  e.stopPropagation();
-                  openWeChatImageViewer(img.currentSrc || img.src);
                 }, true);
               }
               
@@ -4738,7 +4756,7 @@ jobs:
                   });
                 }
 
-                                function checkAndMuteTopBanners() {
+                  function checkAndMuteTopBanners() {
                   var mutedList = getMutedCharsList();
                   var candidates = document.querySelectorAll(
                     '.ext-banner-muted, [class*="notif"], [id*="notif"], [class*="banner"], [id*="banner"], [class*="push"], [id*="push"], [class*="toast"], [id*="toast"]'
