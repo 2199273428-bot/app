@@ -4060,8 +4060,270 @@ jobs:
 
                 setInterval(applySavedMomentsCover, 600);
               }
+              
+              // ============================================================
+              // 1. 角色「网络头像」（位于聊天设置 -> 设定 -> 角色真名上方）
+              //    同步用于网易云/音乐播放器 Char 头像及分享歌曲卡片头像
+              // ============================================================
+              function getCharNetAvatar(charObj) {
+                if (!charObj) return '';
+                return (charObj.netAvatar && String(charObj.netAvatar).trim()) || charObj.avatar || '';
+              }
 
-                            // 顶部消息横幅弹窗开关守卫（精准拦截关闭弹窗的角色横幅）
+              function openNetAvatarEditor(charObj, previewImgEl, subTextEl) {
+                var oldOv = document.getElementById('ext-net-avatar-ov');
+                if (oldOv) oldOv.remove();
+
+                var ov = document.createElement('div');
+                ov.id = 'ext-net-avatar-ov';
+                ov.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,0.45);display:flex;align-items:center;justify-content:center;padding:20px;';
+                var curVal = (charObj && charObj.netAvatar) ? String(charObj.netAvatar) : '';
+
+                ov.innerHTML =
+                  '<div style="width:100%;max-width:340px;background:#fff;border-radius:16px;padding:18px;box-sizing:border-box;box-shadow:0 12px 32px rgba(0,0,0,0.18);">' +
+                    '<div style="font-size:16px;font-weight:600;color:#111;margin-bottom:4px;">设置网络头像</div>' +
+                    '<div style="font-size:12px;color:#888;margin-bottom:14px;">用于网易云音乐及分享歌曲卡片上的头像</div>' +
+                    '<div style="display:flex;justify-content:center;margin-bottom:14px;">' +
+                      '<img id="ext-na-preview" src="' + (curVal || charObj.avatar || '') + '" style="width:68px;height:68px;border-radius:50%;object-fit:cover;background:#f2f3f5;border:1px solid rgba(0,0,0,0.08);" />' +
+                    '</div>' +
+                    '<input id="ext-na-url" type="text" placeholder="粘贴图片链接（https://...）" value="' + curVal.replace(/"/g, '&quot;') + '" style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #e5e6eb;border-radius:10px;font-size:13px;outline:none;margin-bottom:10px;" />' +
+                    '<div style="display:flex;gap:8px;margin-bottom:14px;">' +
+                      '<label style="flex:1;text-align:center;padding:8px 0;background:#f5f6f8;border-radius:8px;font-size:13px;color:#333;cursor:pointer;">' +
+                        '相册上传<input id="ext-na-file" type="file" accept="image/*" style="display:none;" />' +
+                      '</label>' +
+                      '<button id="ext-na-clear" type="button" style="padding:8px 14px;background:#f5f6f8;border:none;border-radius:8px;font-size:13px;color:#666;cursor:pointer;">清空</button>' +
+                    '</div>' +
+                    '<div style="display:flex;gap:10px;">' +
+                      '<button id="ext-na-cancel" type="button" style="flex:1;padding:10px 0;background:#f2f3f5;border:none;border-radius:10px;font-size:14px;color:#555;">取消</button>' +
+                      '<button id="ext-na-save" type="button" style="flex:1;padding:10px 0;background:#1f2329;border:none;border-radius:10px;font-size:14px;color:#fff;font-weight:500;">保存</button>' +
+                    '</div>' +
+                  '</div>';
+
+                document.body.appendChild(ov);
+                var urlInput = ov.querySelector('#ext-na-url');
+                var prevImg = ov.querySelector('#ext-na-preview');
+                var fileInput = ov.querySelector('#ext-na-file');
+
+                urlInput.addEventListener('input', function() {
+                  var v = urlInput.value.trim();
+                  prevImg.src = v || charObj.avatar || '';
+                });
+
+                fileInput.addEventListener('change', function(e) {
+                  var f = e.target.files && e.target.files[0];
+                  if (!f) return;
+                  var reader = new FileReader();
+                  reader.onload = function(ev) {
+                    urlInput.value = ev.target.result || '';
+                    prevImg.src = urlInput.value;
+                  };
+                  reader.readAsDataURL(f);
+                });
+
+                ov.querySelector('#ext-na-clear').onclick = function() {
+                  urlInput.value = '';
+                  prevImg.src = charObj.avatar || '';
+                };
+                ov.querySelector('#ext-na-cancel').onclick = function() { ov.remove(); };
+                ov.querySelector('#ext-na-save').onclick = function() {
+                  charObj.netAvatar = urlInput.value.trim();
+                  if (typeof saveData === 'function') saveData();
+                  if (previewImgEl) {
+                    if (charObj.netAvatar) {
+                      previewImgEl.src = charObj.netAvatar;
+                      previewImgEl.style.display = 'block';
+                    } else {
+                      previewImgEl.style.display = 'none';
+                    }
+                  }
+                  if (subTextEl) subTextEl.textContent = charObj.netAvatar ? '已设置' : '尚未设置';
+                  syncCharNetAvatarToMusicUI();
+                  ov.remove();
+                };
+              }
+
+              function injectNetAvatarSettingRow() {
+                var settingsScreen = document.getElementById('chat-settings-screen');
+                if (!settingsScreen) return;
+                var activeChar = null;
+                if (typeof db !== 'undefined' && Array.isArray(db.characters)) {
+                  var curId = (typeof currentChatId !== 'undefined' && currentChatId) || window.currentChatId;
+                  activeChar = db.characters.find(function(c) { return c && c.id === curId; });
+                }
+                if (!activeChar) return;
+
+                // 找到「角色真名」所在行，在其上方插入「网络头像」
+                var realNameLabel = Array.from(settingsScreen.querySelectorAll('div, span, label')).find(function(el) {
+                  return el.children.length === 0 && (el.textContent || '').trim() === '角色真名';
+                });
+                if (!realNameLabel) return;
+                var realNameRow = realNameLabel.closest('.setting-item, .settings-item, .form-group, [class*="item"], [class*="row"]') || realNameLabel.parentElement;
+                if (!realNameRow || !realNameRow.parentElement) return;
+
+                var existingRow = document.getElementById('ext-char-net-avatar-row');
+                if (existingRow) {
+                  var img = existingRow.querySelector('img');
+                  var st = existingRow.querySelector('.ext-na-status');
+                  if (img) {
+                    img.src = activeChar.netAvatar || '';
+                    img.style.display = activeChar.netAvatar ? 'block' : 'none';
+                  }
+                  if (st) st.textContent = activeChar.netAvatar ? '已设置' : '尚未设置';
+                  return;
+                }
+
+                var row = document.createElement('div');
+                row.id = 'ext-char-net-avatar-row';
+                row.className = realNameRow.className;
+                row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid rgba(0,0,0,0.05);cursor:pointer;';
+                row.innerHTML =
+                  '<div>' +
+                    '<div style="font-size:15px;color:#111;font-weight:500;">网络头像</div>' +
+                    '<div style="font-size:12px;color:#999;margin-top:2px;">用于网易云及分享歌曲卡片头像</div>' +
+                  '</div>' +
+                  '<div style="display:flex;align-items:center;gap:8px;">' +
+                    '<img src="' + (activeChar.netAvatar || '') + '" style="width:32px;height:32px;border-radius:50%;object-fit:cover;display:' + (activeChar.netAvatar ? 'block' : 'none') + ';" />' +
+                    '<span class="ext-na-status" style="font-size:13px;color:#999;">' + (activeChar.netAvatar ? '已设置' : '尚未设置') + '</span>' +
+                    '<span style="font-size:14px;color:#ccc;">›</span>' +
+                  '</div>';
+
+                row.addEventListener('click', function() {
+                  openNetAvatarEditor(activeChar, row.querySelector('img'), row.querySelector('.ext-na-status'));
+                });
+                realNameRow.parentElement.insertBefore(row, realNameRow);
+              }
+
+              // 同步网络头像到网易云/音乐界面 & 聊天里 Char 分享的歌曲卡片
+              function syncCharNetAvatarToMusicUI() {
+                if (typeof db === 'undefined' || !Array.isArray(db.characters)) return;
+                var curId = (typeof currentChatId !== 'undefined' && currentChatId) || window.currentChatId;
+                var activeChar = db.characters.find(function(c) { return c && c.id === curId; });
+                if (!activeChar) return;
+                var netAv = getCharNetAvatar(activeChar);
+                if (!netAv) return;
+
+                // 1) 替换音乐/一起听界面中的 Char 头像
+                document.querySelectorAll('#music-standalone-screen img, #listen-together-modal img, [class*="listen-together"] img, [class*="music-user"] img').forEach(function(img) {
+                  if (img.alt && (img.alt.indexOf('char') >= 0 || img.alt.indexOf('角色') >= 0 || (activeChar.name && img.alt.indexOf(activeChar.name) >= 0))) {
+                    if (img.src !== netAv) img.src = netAv;
+                  } else if (activeChar.avatar && img.src === activeChar.avatar) {
+                    img.src = netAv;
+                  }
+                });
+
+                // 2) 替换聊天中 Char 分享的音乐卡片上的分享者头像
+                document.querySelectorAll('[class*="music-card"], [class*="song-card"], [class*="share-music"]').forEach(function(card) {
+                  var msgWrap = card.closest('.message-item, .chat-msg, [data-role]');
+                  if (msgWrap && (msgWrap.classList.contains('user') || msgWrap.dataset.role === 'user')) return;
+                  var senderAv = card.querySelector('.share-avatar, .card-avatar, .sender-avatar, [class*="avatar"] img');
+                  if (senderAv && senderAv.src !== netAv) {
+                    senderAv.src = netAv;
+                  }
+                });
+              }
+
+              // ============================================================
+              // 2. 自动为 Char 分享的音乐卡片补全封面与歌词
+              // ============================================================
+              var __songMetaCache = window.__songMetaCache || (window.__songMetaCache = {});
+
+              async function fetchSongCoverAndLyrics(title, artist) {
+                var key = (title + '::' + (artist || '')).toLowerCase();
+                if (__songMetaCache[key]) return __songMetaCache[key];
+
+                var result = { cover: '', lyrics: '', url: '' };
+                try {
+                  // 优先复用页面已有的音乐/VPS 搜索函数
+                  var searchFn = window.searchMusicApi || window.searchSongFromVps || window.fetchMusicDetail;
+                  if (typeof searchFn === 'function') {
+                    var res = await searchFn(title + (artist ? ' ' + artist : ''));
+                    var item = Array.isArray(res) ? res[0] : (res && res.songs ? res.songs[0] : res);
+                    if (item) {
+                      result.cover = item.cover || item.pic || item.al?.picUrl || item.albumPic || '';
+                      result.lyrics = item.lyrics || item.lrc || '';
+                      result.url = item.url || item.src || '';
+                    }
+                  }
+                } catch (e) {}
+
+                // 若仍缺封面，使用公开音乐元数据接口兜底补全高清封面
+                if (!result.cover) {
+                  try {
+                    var q = encodeURIComponent(title + (artist ? ' ' + artist : ''));
+                    var resp = await fetch('https://itunes.apple.com/search?term=' + q + '&entity=song&limit=1');
+                    var data = await resp.json();
+                    if (data && data.results && data.results[0] && data.results[0].artworkUrl100) {
+                      result.cover = data.results[0].artworkUrl100.replace('100x100bb', '400x400bb');
+                    }
+                  } catch (e) {}
+                }
+
+                // 若仍缺歌词，尝试公开 LRC 歌词库兜底
+                if (!result.lyrics) {
+                  try {
+                    var lrcUrl = 'https://lrclib.net/api/get?track_name=' + encodeURIComponent(title) + (artist ? '&artist_name=' + encodeURIComponent(artist) : '');
+                    var lResp = await fetch(lrcUrl);
+                    if (lResp.ok) {
+                      var lData = await lResp.json();
+                      result.lyrics = (lData && (lData.syncedLyrics || lData.plainLyrics)) || '';
+                    }
+                  } catch (e) {}
+                }
+
+                if (result.cover || result.lyrics) {
+                  __songMetaCache[key] = result;
+                }
+                return result;
+              }
+
+              function enrichSharedMusicCards() {
+                var cards = document.querySelectorAll('[class*="music-card"], [class*="song-card"], [class*="share-music"]');
+                cards.forEach(async function(card) {
+                  if (card.dataset.extMusicEnriched === '1') return;
+                  var titleEl = card.querySelector('.song-title, .music-title, [class*="title"]');
+                  var artistEl = card.querySelector('.song-artist, .music-artist, [class*="artist"], [class*="singer"]');
+                  var coverEl = card.querySelector('img.music-cover, img.song-cover, [class*="cover"] img, img');
+                  var title = titleEl ? (titleEl.textContent || '').trim() : '';
+                  var artist = artistEl ? (artistEl.textContent || '').trim() : '';
+                  if (!title) return;
+
+                  card.dataset.extMusicEnriched = '1';
+                  var meta = await fetchSongCoverAndLyrics(title, artist);
+                  if (meta.cover && coverEl) {
+                    coverEl.src = meta.cover;
+                    coverEl.style.objectFit = 'cover';
+                  }
+                  if (meta.lyrics) {
+                    card.dataset.lyrics = meta.lyrics;
+                  }
+                  // 点击该分享卡片播放时，把补全的封面和歌词同步注入全局播放器
+                  if (!card.dataset.extPlayHooked) {
+                    card.dataset.extPlayHooked = '1';
+                    card.addEventListener('click', function() {
+                      setTimeout(function() {
+                        if (window.currentSong) {
+                          if (meta.cover && !window.currentSong.cover) window.currentSong.cover = meta.cover;
+                          if (meta.lyrics && !window.currentSong.lyrics) window.currentSong.lyrics = meta.lyrics;
+                          if (typeof window.renderLyrics === 'function' && meta.lyrics) window.renderLyrics(meta.lyrics);
+                        }
+                      }, 120);
+                    }, true);
+                  }
+                });
+              }
+
+              function initCharNetAvatarAndMusicEnrich() {
+                if (window.__extCharNetAvatarInited) return;
+                window.__extCharNetAvatarInited = true;
+                new MutationObserver(function() {
+                  injectNetAvatarSettingRow();
+                  syncCharNetAvatarToMusicUI();
+                  enrichSharedMusicCards();
+                }).observe(document.body, { childList: true, subtree: true });
+              }
+              initCharNetAvatarAndMusicEnrich();
+              
+              // 顶部消息横幅弹窗开关守卫（精准拦截关闭弹窗的角色横幅）
               function setupTopMsgBannerGuard() {
                 if (window.__topMsgBannerGuardBound) return;
                 window.__topMsgBannerGuardBound = true;
@@ -4090,32 +4352,35 @@ jobs:
                   });
                 }
 
-                function checkAndMuteTopBanners() {
-                  if (!getMutedCharsList().length) return;
+                                function checkAndMuteTopBanners() {
+                  var mutedList = getMutedCharsList();
                   var candidates = document.querySelectorAll(
-                    '[class*="notif"], [id*="notif"], [class*="banner"], [id*="banner"], [class*="push"], [id*="push"], [class*="toast"], [id*="toast"]'
+                    '.ext-banner-muted, [class*="notif"], [id*="notif"], [class*="banner"], [id*="banner"], [class*="push"], [id*="push"], [class*="toast"], [id*="toast"]'
                   );
                   candidates.forEach(function(el) {
-                    if (!el || el.classList.contains('ext-banner-muted')) return;
+                    if (!el) return;
                     if (el.closest('#chat-room-screen, #chat-list-screen, #chat-settings-screen, #moments-screen, #peek-screen, #music-standalone-screen, #ext-cmodal-ov')) return;
-                    if (isBannerForMutedChar(el)) {
+                    if (mutedList.length && isBannerForMutedChar(el)) {
                       el.classList.add('ext-banner-muted');
                       el.style.setProperty('display', 'none', 'important');
+                    } else if (el.classList.contains('ext-banner-muted')) {
+                      el.classList.remove('ext-banner-muted');
+                      el.style.removeProperty('display');
                     }
                   });
 
-                  // 兜底检查页面顶部悬浮通知卡片（position: fixed 且位于顶部区域）
                   Array.from(document.body.children).forEach(function(el) {
-                    if (!el || el.classList.contains('ext-banner-muted')) return;
-                    if (el.id === 'music-floating-ball' || el.id === 'ext-cmodal-ov' || el.id === 'ext-cm-sheet' || el.classList.contains('screen')) return;
-                    var st = window.getComputedStyle(el);
-                    if (st.position !== 'fixed' || st.display === 'none' || st.visibility === 'hidden') return;
-                    var rect = el.getBoundingClientRect();
-                    if (rect.top >= 0 && rect.top <= 130 && rect.height >= 36 && rect.height <= 180 && rect.width >= 200) {
-                      if (isBannerForMutedChar(el)) {
+                    if (!el || el.id === 'music-floating-ball' || el.id === 'ext-cmodal-ov' || el.id === 'ext-cm-sheet' || el.classList.contains('screen')) return;
+                    if (mutedList.length && isBannerForMutedChar(el)) {
+                      var st = window.getComputedStyle(el);
+                      var rect = el.getBoundingClientRect();
+                      if (st.position === 'fixed' && rect.top >= 0 && rect.top <= 130 && rect.height >= 36 && rect.height <= 180 && rect.width >= 200) {
                         el.classList.add('ext-banner-muted');
                         el.style.setProperty('display', 'none', 'important');
                       }
+                    } else if (el.classList.contains('ext-banner-muted')) {
+                      el.classList.remove('ext-banner-muted');
+                      el.style.removeProperty('display');
                     }
                   });
                 }
