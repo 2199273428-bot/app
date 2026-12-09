@@ -589,46 +589,52 @@ jobs:
               cursor: pointer !important;
             }
 
-                        /* 1. 修复键盘弹起时消息/表情包遮挡底部输入栏 */
-            #chat-room-screen .chat-messages,
-            #chat-room-screen [class*="message-list"],
-            #chat-room-screen [id*="chat-messages"] {
-              position: relative !important;
+            /* 1. 修复键盘弹起时消息/表情包遮挡底部输入栏 */
+            #chat-room-screen [class*="message"],
+            #chat-room-screen [class*="msg-list"],
+            #chat-room-screen [class*="chat-body"],
+            #chat-room-screen [id*="chat-messages"],
+            #chat-room-screen [class*="sticker"] {
               z-index: 1 !important;
             }
             #chat-room-screen .chat-input-area,
             #chat-room-screen .chat-input-bar,
             #chat-room-screen .chat-footer,
+            #chat-room-screen .input-container,
+            #chat-room-screen .input-wrapper,
             #chat-room-screen [class*="input-bar"],
             #chat-room-screen [class*="input-area"],
+            #chat-room-screen [class*="input-wrap"],
+            #chat-room-screen [class*="chat-bottom"],
             #chat-room-screen [id*="input-bar"],
-            #chat-room-screen [id*="input-area"] {
+            #chat-room-screen [id*="input-area"],
+            #chat-room-screen [id*="chat-input"] {
               position: relative !important;
-              z-index: 60 !important;
+              z-index: 999 !important;
               background-color: #f7f7f7 !important;
+              transform: translateZ(0);
             }
-            html[data-ui="dark"] #chat-room-screen .chat-input-area,
-            html[data-ui="dark"] #chat-room-screen .chat-input-bar,
-            html[data-ui="dark"] #chat-room-screen .chat-footer,
             html[data-ui="dark"] #chat-room-screen [class*="input-bar"],
             html[data-ui="dark"] #chat-room-screen [class*="input-area"],
-            body.dark-mode #chat-room-screen .chat-input-area,
-            body.dark-mode #chat-room-screen [class*="input-bar"] {
+            html[data-ui="dark"] #chat-room-screen [class*="input-wrap"],
+            html[data-ui="dark"] #chat-room-screen [class*="chat-bottom"],
+            body.dark-mode #chat-room-screen [class*="input-bar"],
+            body.dark-mode #chat-room-screen [class*="input-area"] {
               background-color: #1c1c1e !important;
             }
 
-            /* 2. 相册发送的图片调整为微信标准大图尺寸（排除头像与表情包） */
-            #chat-room-screen .message-item img:not(.avatar):not([class*="avatar"]):not([class*="sticker"]):not([class*="emoji"]),
-            #chat-room-screen .chat-msg img:not(.avatar):not([class*="avatar"]):not([class*="sticker"]):not([class*="emoji"]),
-            #chat-room-screen .msg-image,
-            #chat-room-screen .chat-image {
+            /* 2. 相册发送的图片放大为微信标准尺寸（自动排除头像与表情包） */
+            #chat-room-screen [class*="msg"] img:not(.avatar):not([class*="avatar"]):not([class*="sticker"]):not([class*="emoji"]):not([class*="icon"]),
+            #chat-room-screen [class*="message"] img:not(.avatar):not([class*="avatar"]):not([class*="sticker"]):not([class*="emoji"]):not([class*="icon"]),
+            #chat-room-screen [class*="bubble"] img:not(.avatar):not([class*="avatar"]):not([class*="sticker"]):not([class*="emoji"]):not([class*="icon"]) {
+              width: 190px !important;
               max-width: 220px !important;
-              max-height: 280px !important;
-              width: auto !important;
+              min-width: 150px !important;
               height: auto !important;
-              min-width: 120px !important;
+              max-height: 280px !important;
               border-radius: 10px !important;
               object-fit: cover !important;
+              display: block !important;
             }
 
             /* 严禁未点开音乐前或点叉关闭后出现任何黑条/悬浮球 */
@@ -4178,7 +4184,7 @@ jobs:
                 };
               }
 
-                            function injectNetAvatarSettingRow() {
+                function injectNetAvatarSettingRow() {
                 var settingsScreen = document.getElementById('chat-settings-screen');
                 if (!settingsScreen) return;
                 var activeChar = null;
@@ -4193,7 +4199,6 @@ jobs:
                 });
                 if (!realNameLabel) return;
 
-                // 逐级向上跳出任何横向 flex 容器，确保插入在整行「角色真名」的上方
                 var realNameRow = realNameLabel.closest('.setting-item, .settings-item, .form-group, [class*="item"], [class*="row"]') || realNameLabel.parentElement;
                 while (realNameRow && realNameRow.parentElement) {
                   var pStyle = window.getComputedStyle(realNameRow.parentElement);
@@ -4213,15 +4218,15 @@ jobs:
                   return;
                 }
 
-                // 复刻「我的头像」行高、字号与分割线样式
+                // 缩小头像至 34px，与「我的头像」比例一致
                 var row = document.createElement('div');
                 row.id = 'ext-char-net-avatar-row';
-                row.style.cssText = 'display:flex !important;flex-direction:row !important;align-items:center;justify-content:space-between;width:100% !important;min-height:56px;box-sizing:border-box;padding:12px 16px;border-bottom:1px solid rgba(0,0,0,0.06);cursor:pointer;background:transparent;';
+                row.style.cssText = 'display:flex !important;flex-direction:row !important;align-items:center;justify-content:space-between;width:100% !important;min-height:52px;box-sizing:border-box;padding:10px 16px;border-bottom:1px solid rgba(0,0,0,0.06);cursor:pointer;background:transparent;';
                 row.innerHTML =
-                  '<span style="font-size:16px;color:#111111;font-weight:400;line-height:1.4;white-space:nowrap;">角色的网络头像</span>' +
-                  '<div style="display:flex;align-items:center;gap:10px;flex-shrink:0;">' +
-                    '<img src="' + displaySrc + '" style="width:42px;height:42px;border-radius:50%;object-fit:cover;background:#e5e6eb;" />' +
-                    '<span style="font-size:15px;color:#c0c4cc;line-height:1;">›</span>' +
+                  '<span style="font-size:15px;color:#111111;font-weight:400;line-height:1.4;white-space:nowrap;">角色的网络头像</span>' +
+                  '<div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">' +
+                    '<img src="' + displaySrc + '" style="width:34px;height:34px;border-radius:50%;object-fit:cover;background:#e5e6eb;" />' +
+                    '<span style="font-size:14px;color:#c0c4cc;line-height:1;">›</span>' +
                   '</div>';
 
                 row.addEventListener('click', function() {
@@ -4257,7 +4262,7 @@ jobs:
               }
 
               // ============================================================
-              // 2. 分享音乐卡片：微信样式确认弹窗 + 补全黑胶唱片盘面封面与歌词
+              // 2. 分享音乐卡片：确认弹窗 + 精准固定黑胶中央封面（不污染歌单其他封面）
               // ============================================================
               var __songMetaCache = window.__songMetaCache || (window.__songMetaCache = {});
 
@@ -4307,47 +4312,48 @@ jobs:
                 return result;
               }
 
-              // 将封面同步到黑胶唱片中央区域
+              // 仅作用于黑胶中央圆盘，绝不碰歌单列表或其他歌曲封面
               function applyVinylCoverToPlayer(coverUrl) {
                 if (!coverUrl) return;
-                window.__extActiveSongCover = coverUrl;
-                if (window.currentSong) {
-                  window.currentSong.cover = coverUrl;
-                  window.currentSong.pic = coverUrl;
-                }
                 var musicScreen = document.getElementById('music-standalone-screen');
                 if (!musicScreen) return;
-                var vinylTargets = musicScreen.querySelectorAll('#vinyl-cover, .vinyl-cover, .vinyl-center, .disc-cover, [class*="vinyl"] img, [class*="disc"] img, [class*="record"] img');
-                if (vinylTargets.length) {
-                  vinylTargets.forEach(function(el) {
-                    if (el.tagName === 'IMG') {
-                      el.src = coverUrl;
-                      el.style.display = 'block';
-                      el.style.objectFit = 'cover';
-                    } else {
-                      el.style.backgroundImage = 'url("' + coverUrl + '")';
-                      el.style.backgroundSize = 'cover';
-                      el.style.backgroundPosition = 'center';
-                    }
-                  });
-                } else {
-                  // 若底包黑胶中心没有 img 标签，自动创建一个圆形封面贴在黑胶正中央
-                  var disc = musicScreen.querySelector('[class*="vinyl"], [class*="disc"], [class*="record"]');
-                  if (disc) {
-                    var customCover = disc.querySelector('#ext-vinyl-center-cover');
-                    if (!customCover) {
-                      if (window.getComputedStyle(disc).position === 'static') disc.style.position = 'relative';
-                      customCover = document.createElement('img');
-                      customCover.id = 'ext-vinyl-center-cover';
-                      customCover.style.cssText = 'position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:48%;height:48%;border-radius:50%;object-fit:cover;pointer-events:none;z-index:2;';
-                      disc.appendChild(customCover);
-                    }
-                    customCover.src = coverUrl;
+
+                // 1) 若播放器内置有 #vinyl-cover / .vinyl-cover / .disc-cover 且不在列表里
+                var directCover = musicScreen.querySelector('#vinyl-cover, .vinyl-cover, .disc-cover');
+                if (directCover && !directCover.closest('li, [class*="list"], [class*="playlist"], [class*="queue"]')) {
+                  if (directCover.tagName === 'IMG') {
+                    if (directCover.src !== coverUrl) directCover.src = coverUrl;
+                    directCover.style.display = 'block';
+                    directCover.style.objectFit = 'cover';
+                  } else {
+                    directCover.style.backgroundImage = 'url("' + coverUrl + '")';
+                    directCover.style.backgroundSize = 'cover';
+                    directCover.style.backgroundPosition = 'center';
                   }
+                  return;
+                }
+
+                // 2) 找到大黑胶圆盘容器（宽高大于 140px 的正圆元素），在正中央贴上封面
+                var discs = Array.from(musicScreen.querySelectorAll('[class*="vinyl"], [class*="disc"], [class*="turntable"]')).filter(function(el) {
+                  if (el.closest('li, [class*="list"], [class*="playlist"], [class*="queue"]')) return false;
+                  var r = el.getBoundingClientRect();
+                  return r.width >= 140 && r.height >= 140;
+                });
+                var disc = discs[0];
+                if (disc) {
+                  var customCover = disc.querySelector('#ext-vinyl-center-cover');
+                  if (!customCover) {
+                    if (window.getComputedStyle(disc).position === 'static') disc.style.position = 'relative';
+                    customCover = document.createElement('img');
+                    customCover.id = 'ext-vinyl-center-cover';
+                    customCover.style.cssText = 'position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:48%;height:48%;border-radius:50%;object-fit:cover;pointer-events:none;z-index:5;';
+                    disc.appendChild(customCover);
+                  }
+                  if (customCover.src !== coverUrl) customCover.src = coverUrl;
+                  customCover.style.display = 'block';
                 }
               }
 
-              // 微信同款「将离开聊天页面并打开音乐」确认弹窗
               function showOpenMusicConfirmModal(onConfirm) {
                 var old = document.getElementById('ext-open-music-confirm');
                 if (old) old.remove();
@@ -4390,17 +4396,26 @@ jobs:
                       e.stopPropagation();
                       e.stopImmediatePropagation();
                       showOpenMusicConfirmModal(function() {
+                        var titleEl = card.querySelector('.song-title, .music-title, [class*="title"]');
+                        var sharedTitle = titleEl ? (titleEl.textContent || '').trim() : '';
+                        var cov = card.dataset.extCover || '';
+                        var lrc = card.dataset.lyrics || '';
+                        window.__extSharedTrackState = { title: sharedTitle, cover: cov, lyrics: lrc };
+
                         card.dataset.extBypassConfirm = '1';
                         card.click();
-                        setTimeout(function() {
-                          var cov = card.dataset.extCover || window.__extActiveSongCover || '';
-                          var lrc = card.dataset.lyrics || '';
+
+                        // 播放器打开后前 2.5 秒持续守护黑胶封面，防止播放器初始化重绘将其抹掉
+                        var guardCount = 0;
+                        var guardTimer = setInterval(function() {
+                          guardCount++;
                           if (cov) applyVinylCoverToPlayer(cov);
                           if (window.currentSong && lrc && !window.currentSong.lyrics) {
                             window.currentSong.lyrics = lrc;
                             if (typeof window.renderLyrics === 'function') window.renderLyrics(lrc);
                           }
-                        }, 160);
+                          if (guardCount >= 10) clearInterval(guardTimer);
+                        }, 250);
                       });
                     }, true);
                   }
@@ -4446,8 +4461,17 @@ jobs:
                   var musicEl = document.getElementById('music-standalone-screen');
                   if (musicEl && musicEl.offsetParent !== null) {
                     syncCharNetAvatarToMusicUI();
-                    if (window.__extActiveSongCover) {
-                      applyVinylCoverToPlayer(window.__extActiveSongCover);
+                    var st = window.__extSharedTrackState;
+                    if (st && st.cover) {
+                      var curName = (window.currentSong && (window.currentSong.name || window.currentSong.title)) || '';
+                      // 仅当当前正在播放的就是那首分享歌曲时才保持黑胶封面，切到别的歌自动交还控制权
+                      if (!curName || (st.title && st.title.indexOf(curName) >= 0) || (curName.indexOf(st.title) >= 0)) {
+                        applyVinylCoverToPlayer(st.cover);
+                      } else {
+                        var customCover = musicEl.querySelector('#ext-vinyl-center-cover');
+                        if (customCover) customCover.remove();
+                        window.__extSharedTrackState = null;
+                      }
                     }
                   }
                 }
