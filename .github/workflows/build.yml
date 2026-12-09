@@ -4934,9 +4934,9 @@ jobs:
                 }, true);
               }
 
-              // ============================================================
+                            // ============================================================
               // 4. 教程页「系统锁屏通知」设置（位于「导入数据」下方、「定期备份提醒」上方）
-              //    直接推送到 iOS 锁屏与通知中心，每条消息独立成条
+              //    直接推送到 iOS 锁屏与通知中心，点击通知直达对应 AI 聊天界面
               // ============================================================
               function getSysNotifyConfig() {
                 try {
@@ -4952,7 +4952,33 @@ jobs:
                 } catch (e) {}
               }
 
-              // 申请系统通知权限（同时兼容 .ipa 原生插件与 Web Notification）
+              // 跳转到指定 AI 聊天界面
+              function jumpToAIChatById(charId) {
+                if (!charId) return;
+                var targetId = String(charId);
+                if (typeof openChat === 'function') {
+                  openChat(targetId);
+                  return;
+                }
+                if (typeof enterChat === 'function') {
+                  enterChat(targetId);
+                  return;
+                }
+                var chatItem = document.querySelector('[data-chat-id="' + targetId + '"], [data-id="' + targetId + '"]');
+                if (chatItem) chatItem.click();
+              }
+
+              // 绑定 .ipa 原生通知点击事件
+              if (!window.__extLocalNotifyClickBound && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications) {
+                window.__extLocalNotifyClickBound = true;
+                try {
+                  window.Capacitor.Plugins.LocalNotifications.addListener('localNotificationActionPerformed', function(action) {
+                    var cid = action && action.notification && action.notification.extra && action.notification.extra.charId;
+                    if (cid) setTimeout(function() { jumpToAIChatById(cid); }, 150);
+                  });
+                } catch (e) {}
+              }
+
               async function requestSystemNotifyPermission() {
                 var granted = false;
                 try {
@@ -4973,14 +4999,12 @@ jobs:
                 return granted;
               }
 
-              // 发送单条 iOS 系统通知到锁屏/通知中心（独立 tag 确保一条消息占一条，不合并）
-              async function sendIOSSystemNotification(title, body, rightImgUrl, uniqueId) {
+              async function sendIOSSystemNotification(title, body, rightImgUrl, uniqueId, charId) {
                 var cfg = getSysNotifyConfig();
                 if (!cfg.enabled) return;
 
                 var tagId = 'msg_' + (uniqueId || (Date.now() + '_' + Math.random().toString(36).slice(2, 6)));
 
-                // 优先走 .ipa 内置原生本地通知插件（支持锁屏弹窗）
                 try {
                   if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications) {
                     var capOpts = {
@@ -4988,6 +5012,7 @@ jobs:
                         id: Math.floor(Math.random() * 2000000000),
                         title: title,
                         body: body,
+                        extra: { charId: charId ? String(charId) : '' },
                         schedule: { at: new Date(Date.now() + 100) }
                       }]
                     };
@@ -4999,19 +5024,24 @@ jobs:
                   }
                 } catch (e) {}
 
-                // 回退走系统 Web Notification API（锁屏同样直接进通知中心）
                 if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
                   var opts = {
                     body: body,
                     tag: tagId,
-                    renotify: true
+                    renotify: true,
+                    data: { charId: charId ? String(charId) : '' }
                   };
                   if (rightImgUrl) {
                     opts.icon = rightImgUrl;
                     opts.image = rightImgUrl;
                   }
                   try {
-                    new Notification(title, opts);
+                    var n = new Notification(title, opts);
+                    n.onclick = function() {
+                      window.focus();
+                      n.close();
+                      if (charId) jumpToAIChatById(charId);
+                    };
                   } catch (err) {
                     if (navigator.serviceWorker && navigator.serviceWorker.ready) {
                       navigator.serviceWorker.ready.then(function(reg) {
@@ -5022,7 +5052,7 @@ jobs:
                 }
               }
 
-                            function injectTutorialBannerSettings() {
+              function injectTutorialBannerSettings() {
                 if (document.getElementById('ext-tutorial-banner-card')) return;
                 var importBtn = Array.from(document.querySelectorAll('button, .btn, [role="button"], div')).find(function(el) {
                   if (el.offsetParent === null) return false;
@@ -5080,16 +5110,70 @@ jobs:
                 card.querySelector('#ext-test-notify-btn').addEventListener('click', async function() {
                   await requestSystemNotifyPermission();
                   var c = getSysNotifyConfig();
+                  var sampleChar = (typeof db !== 'undefined' && Array.isArray(db.characters) && db.characters[0]) || null;
                   if (c.showPreview) {
-                    var sampleChar = (typeof db !== 'undefined' && Array.isArray(db.characters) && db.characters[0]) || null;
                     var name = sampleChar ? (sampleChar.remarkName || sampleChar.remark || sampleChar.nickname || sampleChar.netName || sampleChar.realName || sampleChar.name || '测试角色') : '测试角色';
                     var av = (sampleChar && sampleChar.avatar) || 'https://i.postimg.cc/WbKN356r/IMG-9990.jpg';
-                    sendIOSSystemNotification(name, '这是一条显示预览的锁屏测试消息', av, 'test_' + Date.now());
+                    sendIOSSystemNotification(name, '这是一条显示预览的锁屏测试消息', av, 'test_' + Date.now(), sampleChar && sampleChar.id);
                   } else {
-                    sendIOSSystemNotification('Morri：', '你收到一条消息', 'https://i.postimg.cc/WbKN356r/IMG-9990.jpg', 'test_' + Date.now());
+                    sendIOSSystemNotification('Morri：', '你收到一条消息', 'https://i.postimg.cc/WbKN356r/IMG-9990.jpg', 'test_' + Date.now(), sampleChar && sampleChar.id);
                   }
                   if (typeof showToast === 'function') showToast('已发送，锁屏或下拉通知中心查看');
                 });
+              }
+
+              if (!window.__extWeChatBannerWatcherInited) {
+                window.__extWeChatBannerWatcherInited = true;
+                var lastMsgIdMap = {};
+
+                setInterval(function() {
+                  injectTutorialBannerSettings();
+
+                  if (typeof db === 'undefined' || !Array.isArray(db.characters)) return;
+                  var chatScreen = document.getElementById('chat-room-screen');
+                  var inChatRoom = chatScreen && chatScreen.offsetParent !== null && document.visibilityState === 'visible';
+                  var curId = String((typeof currentChatId !== 'undefined' && currentChatId) || window.currentChatId || '');
+
+                  db.characters.forEach(function(c) {
+                    if (!c || !Array.isArray(c.history) || !c.history.length) return;
+                    var cKey = String(c.id);
+                    var lastIdx = c.history.length - 1;
+
+                    if (!(cKey in lastMsgIdMap)) {
+                      lastMsgIdMap[cKey] = lastIdx;
+                      return;
+                    }
+                    var prevIdx = lastMsgIdMap[cKey];
+                    if (lastIdx > prevIdx) {
+                      var cfg = getSysNotifyConfig();
+                      for (var i = prevIdx + 1; i <= lastIdx; i++) {
+                        var m = c.history[i];
+                        if (!m) continue;
+                        var isAi = (m.role === 'assistant' || m.role === 'char' || m.sender === 'char' || m.sender === 'ai' || (m.role && m.role !== 'user'));
+                        if (!isAi) continue;
+                        if (inChatRoom && curId === cKey) continue;
+
+                        var text = '';
+                        if (m.type === 'image' || m.image || m.imgUrl) text = '[图片]';
+                        else if (m.type === 'voice' || m.voiceUrl) text = '[语音]';
+                        else if (m.type === 'music' || m.song) text = '[音乐]';
+                        else text = String(m.content || m.text || '').replace(/<[^>]+>/g, '').trim();
+
+                        if (!text) continue;
+
+                        var uniqueTag = cKey + '_' + i + '_' + Date.now();
+                        if (cfg.showPreview) {
+                          var displayName = (c.remarkName || c.remark || c.nickname || c.netName || c.realName || c.name || 'AI').trim();
+                          var cleanAvatar = c.avatar || 'https://i.postimg.cc/WbKN356r/IMG-9990.jpg';
+                          sendIOSSystemNotification(displayName, text, cleanAvatar, uniqueTag, c.id);
+                        } else {
+                          sendIOSSystemNotification('Morri：', '你收到一条消息', 'https://i.postimg.cc/WbKN356r/IMG-9990.jpg', uniqueTag, c.id);
+                        }
+                      }
+                      lastMsgIdMap[cKey] = lastIdx;
+                    }
+                  });
+                }, 800);
               }
               
               // 顶部消息横幅弹窗开关守卫（精准拦截关闭弹窗的角色横幅）
