@@ -4317,8 +4317,19 @@ jobs:
               }
 
                             // ============================================================
-              // 2. 歌曲封面持久化缓存 + 黑胶盘心 / 最近收听 / 播放队列 / 悬浮球精准同步
+              // 2. 歌曲封面持久化缓存 + 底层数据注入 + 黑胶 / 悬浮球 / 最近收听 / 播放队列全同步
               // ============================================================
+              function normalizeSongKey(title) {
+                if (!title) return '';
+                return String(title)
+                  .split('-')[0]
+                  .split('·')[0]
+                  .replace(/\(.*?\)|（.*?）|\[.*?\]|【.*?】/g, '')
+                  .replace(/\s+/g, '')
+                  .trim()
+                  .toLowerCase();
+              }
+
               function getPersistentCoverCache() {
                 try {
                   return JSON.parse(localStorage.getItem('ext_song_cover_cache') || '{}');
@@ -4327,47 +4338,106 @@ jobs:
 
               function savePersistentCover(title, coverUrl) {
                 if (!title || !coverUrl) return;
-                var clean = String(title).split('-')[0].replace(/\(.*?\)|（.*?）/g, '').trim().toLowerCase();
-                if (!clean) return;
+                var clean = normalizeSongKey(title);
+                var raw = String(title).trim().toLowerCase();
                 try {
                   var cache = getPersistentCoverCache();
-                  cache[clean] = coverUrl;
+                  if (clean) cache[clean] = coverUrl;
+                  if (raw) cache[raw] = coverUrl;
                   localStorage.setItem('ext_song_cover_cache', JSON.stringify(cache));
                 } catch (e) {}
+                injectCoverIntoMusicStorage(title, coverUrl);
               }
 
               function lookupPersistentCover(title) {
                 if (!title) return '';
                 var cache = getPersistentCoverCache();
                 var raw = String(title).trim().toLowerCase();
-                var clean = raw.split('-')[0].replace(/\(.*?\)|（.*?）/g, '').trim();
-                if (cache[clean]) return cache[clean];
-                if (cache[raw]) return cache[raw];
+                var clean = normalizeSongKey(title);
+                if (clean && cache[clean]) return cache[clean];
+                if (raw && cache[raw]) return cache[raw];
                 var keys = Object.keys(cache);
                 for (var i = 0; i < keys.length; i++) {
-                  if (keys[i].length >= 2 && (clean.indexOf(keys[i]) >= 0 || keys[i].indexOf(clean) >= 0)) {
-                    return cache[keys[i]];
+                  var k = keys[i];
+                  if (k.length >= 2 && clean && (clean.indexOf(k) >= 0 || k.indexOf(clean) >= 0)) {
+                    return cache[k];
                   }
                 }
                 return '';
               }
 
-              // 直接从页面 DOM 读取当前正在播放的歌名（不依赖 window.currentSong）
+              // 直接把封面写进 localStorage 里底包保存的最近收听/播放列表数据中
+              function injectCoverIntoMusicStorage(title, coverUrl) {
+                if (!title || !coverUrl) return;
+                var targetKey = normalizeSongKey(title);
+                if (!targetKey) return;
+                try {
+                  for (var i = 0; i < localStorage.length; i++) {
+                    var k = localStorage.key(i);
+                    if (!k || k === 'ext_song_cover_cache') continue;
+                    if (!/music|song|recent|play|queue|track|audio|listen/i.test(k)) continue;
+                    var val = localStorage.getItem(k);
+                    if (!val || (val[0] !== '[' && val[0] !== '{')) continue;
+                    var parsed = JSON.parse(val);
+                    var changed = false;
+
+                    var patchItem = function(item) {
+                      if (!item || typeof item !== 'object') return;
+                      var itemName = item.name || item.title || item.songName || item.musicName || '';
+                      if (itemName && normalizeSongKey(itemName) === targetKey) {
+                        if (item.cover !== coverUrl || item.pic !== coverUrl) {
+                          item.cover = coverUrl;
+                          item.pic = coverUrl;
+                          item.img = coverUrl;
+                          item.albumPic = coverUrl;
+                          changed = true;
+                        }
+                      }
+                    };
+
+                    if (Array.isArray(parsed)) {
+                      parsed.forEach(patchItem);
+                    } else if (parsed && typeof parsed === 'object') {
+                      patchItem(parsed);
+                      ['recent', 'recentList', 'recentSongs', 'queue', 'playlist', 'playList', 'history', 'list', 'songs'].forEach(function(prop) {
+                        if (Array.isArray(parsed[prop])) parsed[prop].forEach(patchItem);
+                      });
+                    }
+                    if (changed) {
+                      localStorage.setItem(k, JSON.stringify(parsed));
+                    }
+                  }
+                } catch (e) {}
+              }
+
+              // 获取当前正在播放的歌名（结合页面标题 + 迷你条 + 悬浮球）
               function detectCurrentPlayingTitle() {
                 var musicScreen = document.getElementById('music-standalone-screen');
                 if (musicScreen) {
-                  // 优先读全屏播放页左下角大标题，其次读底部迷你播放条歌名
-                  var titleCandidates = musicScreen.querySelectorAll('[class*="song-name"], [class*="track-name"], [class*="player-title"], [class*="mini"] [class*="title"], [class*="bar"] [class*="title"], h2, h3');
-                  for (var i = 0; i < titleCandidates.length; i++) {
-                    var el = titleCandidates[i];
-                    if (el.closest('li, [class*="rank"], [class*="playlist"], [class*="recent"], [class*="queue"]')) continue;
+                  // 1) 全屏播放页左下角歌曲主标题
+                  var bigTitles = musicScreen.querySelectorAll('h1, h2, h3, [class*="song-title"], [class*="song-name"], [class*="track-title"], [class*="player-title"]');
+                  for (var i = 0; i < bigTitles.length; i++) {
+                    var el = bigTitles[i];
+                    if (el.offsetParent === null) continue;
+                    if (el.closest('li, [class*="rank"], [class*="playlist"], [class*="recent"], [class*="queue"], [class*="card"]')) continue;
                     var t = (el.textContent || '').trim();
-                    if (t && t.length <= 40 && t !== '推荐' && t !== '我的' && t !== '排行榜' && t !== '为你推荐的歌单') {
+                    if (t && t.length <= 45 && !/^(推荐|我的|排行榜|为你推荐的歌单|最近收听|播放队列|夜深了)$/.test(t)) {
                       return t;
                     }
                   }
+                  // 2) 底部迷你播放条歌名（通常格式为 "歌名 - 歌手"）
+                  var allSpans = musicScreen.querySelectorAll('div, span, p');
+                  for (var j = 0; j < allSpans.length; j++) {
+                    var s = allSpans[j];
+                    if (s.offsetParent === null || s.children.length > 0) continue;
+                    var r = s.getBoundingClientRect();
+                    if (r.top > window.innerHeight * 0.78 && r.top < window.innerHeight * 0.93) {
+                      var st = (s.textContent || '').trim();
+                      if (st && st.indexOf('-') > 0 && st.length <= 50) return st;
+                    }
+                  }
                 }
-                // 再从悬浮球读取当前歌名
+                // 3) 桌面悬浮球歌名
                 var floatBall = document.querySelector('#music-floating-ball, .music-float, #floating-music-ball, [id*="music-float"], [class*="music-float"]');
                 if (floatBall) {
                   var ft = (floatBall.textContent || '').replace(/[×✕xX]/g, '').trim();
@@ -4376,24 +4446,28 @@ jobs:
                 return '';
               }
 
-              // 把封面安全覆盖到左侧小方块/小圆盘图标上（保留内部结构，不破坏点击事件）
-              function applyCoverToThumbBox(box, coverUrl) {
+              // 在目标方块/圆盘内渲染覆盖封面（自动隐藏底下的默认 SVG 绿胶，无封面时恢复）
+              function applyCoverToThumbBox(box, coverUrl, isRound) {
                 if (!box) return;
                 var overlay = box.querySelector('.ext-thumb-cover-img');
+                var innerSvg = box.querySelector('svg');
                 if (coverUrl) {
                   if (window.getComputedStyle(box).position === 'static') {
                     box.style.position = 'relative';
                   }
                   box.style.overflow = 'hidden';
+                  if (isRound) box.style.borderRadius = '50%';
+                  if (innerSvg) innerSvg.style.opacity = '0';
                   if (!overlay) {
                     overlay = document.createElement('img');
                     overlay.className = 'ext-thumb-cover-img';
-                    overlay.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit;pointer-events:none;z-index:2;';
+                    overlay.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit;pointer-events:none;z-index:3;display:block;';
                     box.appendChild(overlay);
                   }
                   if (overlay.src !== coverUrl) overlay.src = coverUrl;
-                } else if (overlay) {
-                  overlay.remove();
+                } else {
+                  if (innerSvg) innerSvg.style.opacity = '';
+                  if (overlay) overlay.remove();
                 }
               }
 
@@ -4401,18 +4475,20 @@ jobs:
                 var curTitle = detectCurrentPlayingTitle();
                 var activeCover = lookupPersistentCover(curTitle);
                 var cache = getPersistentCoverCache();
-                var cacheKeys = Object.keys(cache);
+                var cacheKeys = Object.keys(cache).filter(function(k) { return k.length >= 2; });
 
                 var musicScreen = document.getElementById('music-standalone-screen');
                 if (musicScreen) {
-                  // 1) 全屏黑胶唱片正中央封面（找到界面里最大的圆形黑胶盘）
                   var allDivs = Array.from(musicScreen.querySelectorAll('div'));
+
+                  // 1) 全屏黑胶盘心封面（匹配画面中央最大的圆形黑胶容器）
                   var mainDisc = allDivs.find(function(el) {
                     if (el.offsetParent === null) return false;
                     if (el.closest('li, [class*="list"], [class*="rank"], [class*="recent"], [class*="queue"], [class*="profile"], [class*="mine"]')) return false;
                     var r = el.getBoundingClientRect();
+                    if (r.width < 160 || Math.abs(r.width - r.height) > 15) return false;
                     var br = window.getComputedStyle(el).borderRadius;
-                    return r.width >= 160 && Math.abs(r.width - r.height) <= 12 && (br.indexOf('50%') >= 0 || parseFloat(br) >= 80);
+                    return br.indexOf('50%') >= 0 || parseFloat(br) >= 75 || (el.className && /vinyl|disc|record|turntable/i.test(el.className));
                   });
 
                   if (mainDisc) {
@@ -4422,61 +4498,65 @@ jobs:
                       if (!centerImg) {
                         centerImg = document.createElement('img');
                         centerImg.id = 'ext-vinyl-center-cover';
-                        centerImg.style.cssText = 'position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:48%;height:48%;border-radius:50%;object-fit:cover;pointer-events:none;z-index:5;box-shadow:0 0 0 2px rgba(0,0,0,0.4);';
+                        centerImg.style.cssText = 'position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:48%;height:48%;border-radius:50%;object-fit:cover;pointer-events:none;z-index:6;box-shadow:0 0 0 2px rgba(0,0,0,0.45);display:block;';
                         mainDisc.appendChild(centerImg);
                       }
                       if (centerImg.src !== activeCover) centerImg.src = activeCover;
-                      centerImg.style.display = 'block';
                     } else if (centerImg) {
                       centerImg.remove();
                     }
                   }
 
                   // 2) 底部迷你播放条左侧小圆盘
-                  var miniDiscs = allDivs.filter(function(el) {
+                  var miniDisc = allDivs.find(function(el) {
                     if (el.offsetParent === null) return false;
                     var r = el.getBoundingClientRect();
-                    return r.top > window.innerHeight * 0.75 && r.width >= 32 && r.width <= 52 && Math.abs(r.width - r.height) <= 4;
+                    return r.top > window.innerHeight * 0.76 && r.left < 90 && r.width >= 32 && r.width <= 54 && Math.abs(r.width - r.height) <= 5;
                   });
-                  if (miniDiscs[0]) {
-                    applyCoverToThumbBox(miniDiscs[0], activeCover);
+                  if (miniDisc) {
+                    applyCoverToThumbBox(miniDisc, activeCover, true);
                   }
 
-                  // 3) 「最近收听」与「播放队列」所有匹配歌曲封面（兼容 SVG 绿胶图标）
+                  // 3) 「最近收听」与「播放队列」所有行（扫描 musicScreen 下所有符合行高的条目，兼容弹窗和内嵌列表）
                   if (cacheKeys.length > 0) {
-                    musicScreen.querySelectorAll('li, [class*="item"], [class*="row"]').forEach(function(row) {
+                    allDivs.concat(Array.from(musicScreen.querySelectorAll('li'))).forEach(function(row) {
+                      if (row.offsetParent === null) return;
                       if (row.closest('[class*="rank"], [class*="profile"], [class*="mine"]')) return;
                       var r = row.getBoundingClientRect();
-                      if (r.height < 42 || r.height > 95 || r.width < 200) return;
+                      if (r.height < 46 || r.height > 92 || r.width < 220) return;
 
-                      var rowText = (row.textContent || '').toLowerCase();
+                      // 找到行内歌名文本元素
+                      var rowNormText = normalizeSongKey(row.textContent || '');
+                      if (!rowNormText) return;
+
                       var matchedCover = '';
                       for (var i = 0; i < cacheKeys.length; i++) {
-                        if (cacheKeys[i].length >= 2 && rowText.indexOf(cacheKeys[i]) >= 0) {
+                        if (rowNormText.indexOf(cacheKeys[i]) >= 0) {
                           matchedCover = cache[cacheKeys[i]];
                           break;
                         }
                       }
                       if (!matchedCover) return;
 
-                      // 找该行最左侧的封面小方块（宽高 34~60px，距离行左边缘 35px 以内）
+                      // 精准锁定最左侧封面框（宽 36~58px，高 36~58px，距离行左边缘 36px 以内）
                       var thumb = Array.from(row.querySelectorAll('div, img')).find(function(el) {
+                        if (el === row) return false;
                         var tr = el.getBoundingClientRect();
-                        return tr.width >= 34 && tr.width <= 60 && Math.abs(tr.width - tr.height) <= 6 && (tr.left - r.left) <= 35;
+                        return tr.width >= 36 && tr.width <= 58 && Math.abs(tr.width - tr.height) <= 6 && (tr.left - r.left) >= 0 && (tr.left - r.left) <= 36;
                       });
                       if (thumb) {
                         if (thumb.tagName === 'IMG') {
                           if (thumb.src !== matchedCover) thumb.src = matchedCover;
                           thumb.style.objectFit = 'cover';
                         } else {
-                          applyCoverToThumbBox(thumb, matchedCover);
+                          applyCoverToThumbBox(thumb, matchedCover, false);
                         }
                       }
                     });
                   }
                 }
 
-                // 4) 桌面悬浮球左侧黑胶圆盘（精准锁定最左侧圆形图标，绝不碰右侧关闭叉号）
+                // 4) 桌面悬浮音乐器左侧黑胶圆盘（绝不触碰右侧关闭叉号）
                 var floatSelectors = [
                   '#music-floating-ball', '.music-float', '#floating-music-ball', '#music-mini-ball',
                   '[id*="music-float"]', '[class*="music-float"]'
@@ -4487,11 +4567,10 @@ jobs:
                   var boxText = (box.textContent || '').replace(/[×✕xX]/g, '').trim();
                   var boxCover = lookupPersistentCover(boxText) || activeCover;
 
-                  // 只找贴近悬浮球左边缘的圆形小盘（24~46px）
                   var leftDisc = Array.from(box.querySelectorAll('div, img')).find(function(el) {
-                    if (el.closest('button, [class*="close"], [class*="del"]')) return false;
+                    if (el === box || el.closest('button, [class*="close"], [class*="del"]')) return false;
                     var er = el.getBoundingClientRect();
-                    return er.width >= 24 && er.width <= 46 && Math.abs(er.width - er.height) <= 4 && (er.left - br.left) <= 16;
+                    return er.width >= 26 && er.width <= 48 && Math.abs(er.width - er.height) <= 5 && (er.left - br.left) <= 18;
                   });
                   if (leftDisc) {
                     if (leftDisc.tagName === 'IMG') {
@@ -4504,7 +4583,7 @@ jobs:
                         leftDisc.src = leftDisc.dataset.extOrig;
                       }
                     } else {
-                      applyCoverToThumbBox(leftDisc, boxCover);
+                      applyCoverToThumbBox(leftDisc, boxCover, true);
                     }
                   }
                 });
@@ -4566,7 +4645,8 @@ jobs:
                       showOpenMusicConfirmModal(function() {
                         var titleEl = card.querySelector('.song-title, .music-title, [class*="title"]');
                         var sharedTitle = titleEl ? (titleEl.textContent || '').trim() : '';
-                        var cov = card.dataset.extCover || '';
+                        var coverEl = card.querySelector('img.music-cover, img.song-cover, [class*="cover"] img, img');
+                        var cov = card.dataset.extCover || (coverEl && coverEl.src && coverEl.src.indexOf('http') === 0 ? coverEl.src : '');
                         var lrc = card.dataset.lyrics || '';
                         if (sharedTitle && cov) savePersistentCover(sharedTitle, cov);
 
@@ -4576,13 +4656,14 @@ jobs:
                         var guardCount = 0;
                         var guardTimer = setInterval(function() {
                           guardCount++;
+                          if (sharedTitle && cov) injectCoverIntoMusicStorage(sharedTitle, cov);
                           if (window.currentSong && lrc && !window.currentSong.lyrics) {
                             window.currentSong.lyrics = lrc;
                             if (typeof window.renderLyrics === 'function') window.renderLyrics(lrc);
                           }
                           syncAllMusicCovers();
-                          if (guardCount >= 10) clearInterval(guardTimer);
-                        }, 300);
+                          if (guardCount >= 12) clearInterval(guardTimer);
+                        }, 250);
                       });
                     }, true);
                   }
@@ -4610,6 +4691,48 @@ jobs:
                   }
                 });
               }
+
+              function initCharNetAvatarAndMusicEnrich() {
+                if (window.__extCharNetAvatarInited) return;
+                window.__extCharNetAvatarInited = true;
+                var timer = null;
+                function runTasks() {
+                  timer = null;
+                  if (typeof injectTutorialBannerSettings === 'function') {
+                    injectTutorialBannerSettings();
+                  }
+                  var active = document.activeElement;
+                  if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.isContentEditable)) return;
+                  if (document.getElementById('ext-wc-img-viewer')) return;
+
+                  var settingsEl = document.getElementById('chat-settings-screen');
+                  if (settingsEl && settingsEl.offsetParent !== null) {
+                    injectNetAvatarSettingRow();
+                  }
+                  var chatEl = document.getElementById('chat-room-screen');
+                  if (chatEl && chatEl.offsetParent !== null) {
+                    tagGenuineChatPhotos();
+                    syncCharNetAvatarToMusicUI();
+                    enrichSharedMusicCards();
+                  }
+                  var musicEl = document.getElementById('music-standalone-screen');
+                  if (musicEl && musicEl.offsetParent !== null) {
+                    syncCharNetAvatarToMusicUI();
+                  }
+                  syncAllMusicCovers();
+                }
+                                new MutationObserver(function() {
+                  if (!document.getElementById('ext-tutorial-banner-card') && typeof injectTutorialBannerSettings === 'function') {
+                    injectTutorialBannerSettings();
+                  }
+                  if (!timer) {
+                    timer = setTimeout(runTasks, 250);
+                  }
+                }).observe(document.body, { childList: true, subtree: true });
+                // 额外定时兜底，防止切歌或弹出播放队列弹窗未触发 DOM 增删时封面漏同步
+                setInterval(syncAllMusicCovers, 900);
+              }
+              initCharNetAvatarAndMusicEnrich();
 
               function initCharNetAvatarAndMusicEnrich() {
                 if (window.__extCharNetAvatarInited) return;
@@ -5124,13 +5247,16 @@ jobs:
                 }
               }
 
-              function injectTutorialBannerSettings() {
+                            function injectTutorialBannerSettings() {
                 if (document.getElementById('ext-tutorial-banner-card')) return;
-                var importBtn = Array.from(document.querySelectorAll('button, .btn, [role="button"], div')).find(function(el) {
-                  if (el.offsetParent === null) return false;
-                  var txt = (el.textContent || '').trim();
-                  return txt === '导入数据' && el.getBoundingClientRect().height <= 64;
+                var importBtn = Array.from(document.querySelectorAll('button, .btn, [role="button"]')).find(function(el) {
+                  return (el.textContent || '').trim() === '导入数据';
                 });
+                if (!importBtn) {
+                  importBtn = Array.from(document.querySelectorAll('div')).find(function(el) {
+                    return el.children.length <= 1 && (el.textContent || '').trim() === '导入数据';
+                  });
+                }
                 if (!importBtn || !importBtn.parentElement) return;
 
                 var cfg = getSysNotifyConfig();
@@ -5196,6 +5322,7 @@ jobs:
                   if (typeof showToast === 'function') showToast('已发送，请立即按电源键锁屏查看');
                 });
               }
+              injectTutorialBannerSettings();
 
               if (!window.__extWeChatBannerWatcherInited) {
                 window.__extWeChatBannerWatcherInited = true;
