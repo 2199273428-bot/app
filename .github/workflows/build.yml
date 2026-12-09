@@ -568,7 +568,7 @@ jobs:
 
             /* 防止点开角色聊天设置时底层黑底透出闪一下 */
             #chat-settings-screen {
-              background-color: var(--bg-color, #f5f6f8) !important;
+              background-color: #ffffff !important;
               transition: none !important;
               animation: none !important;
             }
@@ -4061,55 +4061,91 @@ jobs:
                 setInterval(applySavedMomentsCover, 600);
               }
 
-              // 顶部消息横幅弹窗开关守卫（控制红框顶部弹窗的显示或关闭）
+                            // 顶部消息横幅弹窗开关守卫（精准拦截关闭弹窗的角色横幅）
               function setupTopMsgBannerGuard() {
                 if (window.__topMsgBannerGuardBound) return;
                 window.__topMsgBannerGuardBound = true;
 
-                function isCharBannerMutedByIdOrName(cid, titleText) {
-                  if (typeof db === 'undefined' || !Array.isArray(db.characters)) return false;
-                  if (cid) {
-                    var byId = db.characters.find(function(c) { return c && c.id === cid; });
-                    if (byId) return byId.msgBannerNotify === false;
-                  }
-                  var cleanTitle = String(titleText || '').trim();
-                  if (cleanTitle) {
-                    var byName = db.characters.find(function(c) {
-                      return c && (c.remarkName === cleanTitle || c.realName === cleanTitle || c.name === cleanTitle || c.charNickname === cleanTitle);
-                    });
-                    if (byName) return byName.msgBannerNotify === false;
-                  }
-                  return false;
+                function getMutedCharsList() {
+                  if (typeof db === 'undefined' || !Array.isArray(db.characters)) return [];
+                  return db.characters.filter(function(c) { return c && c.msgBannerNotify === false; });
                 }
 
-                ['showNotification', 'showInAppNotification', 'showMessageNotification', 'showChatNotification'].forEach(function(fnName) {
-                  if (typeof window[fnName] === 'function' && !window[fnName].__bannerGuarded) {
+                function isBannerForMutedChar(el) {
+                  var muted = getMutedCharsList();
+                  if (!muted.length || !el) return false;
+                  var cid = el.dataset ? (el.dataset.chatId || el.dataset.charId || el.dataset.id || '') : '';
+                  if (cid && muted.some(function(c) { return c.id === cid; })) return true;
+
+                  var imgEl = el.querySelector('img');
+                  var imgSrc = imgEl ? (imgEl.getAttribute('src') || imgEl.src || '') : '';
+                  var rawText = (el.textContent || '').trim();
+
+                  return muted.some(function(c) {
+                    if (imgSrc && c.avatar && imgSrc === c.avatar) return true;
+                    var names = [c.remarkName, c.realName, c.name, c.charNickname].filter(Boolean);
+                    return names.some(function(nm) {
+                      return rawText.indexOf(String(nm).trim()) === 0 || rawText.indexOf(String(nm).trim()) >= 0;
+                    });
+                  });
+                }
+
+                function checkAndMuteTopBanners() {
+                  if (!getMutedCharsList().length) return;
+                  var candidates = document.querySelectorAll(
+                    '[class*="notif"], [id*="notif"], [class*="banner"], [id*="banner"], [class*="push"], [id*="push"], [class*="toast"], [id*="toast"]'
+                  );
+                  candidates.forEach(function(el) {
+                    if (!el || el.classList.contains('ext-banner-muted')) return;
+                    if (el.closest('#chat-room-screen, #chat-list-screen, #chat-settings-screen, #moments-screen, #peek-screen, #music-standalone-screen, #ext-cmodal-ov')) return;
+                    if (isBannerForMutedChar(el)) {
+                      el.classList.add('ext-banner-muted');
+                      el.style.setProperty('display', 'none', 'important');
+                    }
+                  });
+
+                  // 兜底检查页面顶部悬浮通知卡片（position: fixed 且位于顶部区域）
+                  Array.from(document.body.children).forEach(function(el) {
+                    if (!el || el.classList.contains('ext-banner-muted')) return;
+                    if (el.id === 'music-floating-ball' || el.id === 'ext-cmodal-ov' || el.id === 'ext-cm-sheet' || el.classList.contains('screen')) return;
+                    var st = window.getComputedStyle(el);
+                    if (st.position !== 'fixed' || st.display === 'none' || st.visibility === 'hidden') return;
+                    var rect = el.getBoundingClientRect();
+                    if (rect.top >= 0 && rect.top <= 130 && rect.height >= 36 && rect.height <= 180 && rect.width >= 200) {
+                      if (isBannerForMutedChar(el)) {
+                        el.classList.add('ext-banner-muted');
+                        el.style.setProperty('display', 'none', 'important');
+                      }
+                    }
+                  });
+                }
+
+                Object.keys(window).forEach(function(fnName) {
+                  if (/notif|banner|push/i.test(fnName) && typeof window[fnName] === 'function' && !window[fnName].__bannerGuarded) {
                     var origFn = window[fnName];
                     window[fnName] = function(arg1, arg2) {
-                      var cid = (arg1 && typeof arg1 === 'object') ? (arg1.chatId || arg1.charId || arg1.id) : (typeof arg2 === 'string' ? arg2 : '');
-                      var title = (arg1 && typeof arg1 === 'object') ? (arg1.title || arg1.name || arg1.sender) : (typeof arg1 === 'string' ? arg1 : '');
-                      if (isCharBannerMutedByIdOrName(cid, title)) return;
+                      var muted = getMutedCharsList();
+                      if (muted.length) {
+                        var blob = '';
+                        try { blob = typeof arg1 === 'string' ? arg1 : JSON.stringify(arg1 || '') + String(arg2 || ''); } catch (e) {}
+                        var hit = muted.some(function(c) {
+                          return (c.id && blob.indexOf(c.id) >= 0) ||
+                            [c.remarkName, c.realName, c.name, c.charNickname].filter(Boolean).some(function(n) { return blob.indexOf(n) >= 0; });
+                        });
+                        if (hit) return;
+                      }
                       return origFn.apply(this, arguments);
                     };
                     window[fnName].__bannerGuarded = true;
                   }
                 });
 
-                function checkAndMuteTopBanners() {
-                  var candidates = document.querySelectorAll(
-                    '.notification-banner, #notification-banner, .in-app-notification, .message-notification, .chat-notification, [class*="notif-banner"], [class*="msg-banner"]'
-                  );
-                  candidates.forEach(function(el) {
-                    if (!el || el.classList.contains('ext-banner-muted')) return;
-                    var cid = el.dataset ? (el.dataset.chatId || el.dataset.charId || el.dataset.id) : '';
-                    var titleEl = el.querySelector('[class*="title"], [class*="name"], strong, b');
-                    var titleTxt = titleEl ? titleEl.textContent : '';
-                    if (isCharBannerMutedByIdOrName(cid, titleTxt)) {
-                      el.classList.add('ext-banner-muted');
-                    }
-                  });
-                }
-                new MutationObserver(checkAndMuteTopBanners).observe(document.body, { childList: true, subtree: true, attributes: true });
+                new MutationObserver(checkAndMuteTopBanners).observe(document.body, {
+                  childList: true,
+                  subtree: true,
+                  attributes: true,
+                  attributeFilter: ['class', 'style']
+                });
               }
 
               // 聊天设置顶部角色头像直接点击上传修改
@@ -4850,22 +4886,23 @@ jobs:
                 });
               }
 
-             // 同步判断当前是否处于表情包面板（若是则隐藏功能分页轨道，避免把表情包压下去）
+                           // 同步判断当前是否处于表情包面板（仅在表情元素真实可见时隐藏功能页，点回 + 立即恢复）
               function syncPanelModeVisibility(forcedMode) {
                 var panel = document.getElementById('chat-expansion-panel');
                 if (!panel) return;
-                if (typeof forcedMode === 'string') {
-                  panel.classList.toggle('ext-hide-pages', forcedMode !== 'expansion' && forcedMode !== 'plus' && forcedMode !== 'more');
+                if (typeof forcedMode === 'string' && forcedMode) {
+                  var isStickerMode = /sticker|emoji|表情/i.test(forcedMode);
+                  panel.classList.toggle('ext-hide-pages', isStickerMode);
                   return;
                 }
-                var hasStickerTabs = Array.from(panel.querySelectorAll('button, div, span')).some(function(el) {
-                  if (el.closest('#ext-panel-pages-track')) return false;
+                var hasVisibleStickerTabs = Array.from(panel.querySelectorAll('button, div, span')).some(function(el) {
+                  if (el.closest('#ext-panel-pages-track') || el.offsetParent === null) return false;
                   var t = (el.textContent || '').trim();
                   return el.children.length === 0 && (t === '最近使用' || t === '未分类' || t === '添加表情');
                 });
                 var stickerBox = panel.querySelector('#sticker-panel, .sticker-panel, .sticker-tabs, .sticker-grid, [class*="sticker"]');
                 var isStickerBoxVisible = !!(stickerBox && !stickerBox.closest('#ext-panel-pages-track') && stickerBox.offsetParent !== null && stickerBox.style.display !== 'none');
-                panel.classList.toggle('ext-hide-pages', hasStickerTabs || isStickerBoxVisible);
+                panel.classList.toggle('ext-hide-pages', hasVisibleStickerTabs || isStickerBoxVisible);
               }
 
               if (!window.__extStickerModeHooked) {
