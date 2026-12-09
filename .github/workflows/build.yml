@@ -220,15 +220,15 @@ jobs:
             } else {
                 showToastMsg('API 返回为空，请重试');
             }
-        } catch (err) {
+            } catch (err) {
             showToastMsg(err.message || 'API 调用失败');
-        } finally {
+            } finally {
             if (session) session.busy = false;
             await saveLibrary();
             renderApp();
-        }
-    }
-    `;
+            }
+          }
+          `;
                 code = code.slice(0, sIdx) + upgradedFn + code.slice(eIdx);
               }
               fs.writeFileSync('www/ext/music.js', code, 'utf8');
