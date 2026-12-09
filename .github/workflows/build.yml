@@ -4297,13 +4297,28 @@ jobs:
                 });
               }
 
-              function initCharNetAvatarAndMusicEnrich() {
+                            function initCharNetAvatarAndMusicEnrich() {
                 if (window.__extCharNetAvatarInited) return;
                 window.__extCharNetAvatarInited = true;
+                var timer = null;
+                function runTasks() {
+                  timer = null;
+                  var settingsEl = document.getElementById('chat-settings-screen');
+                  if (settingsEl && settingsEl.offsetParent !== null) {
+                    injectNetAvatarSettingRow();
+                  }
+                  var chatEl = document.getElementById('chat-room-screen');
+                  if (chatEl && chatEl.offsetParent !== null) {
+                    syncCharNetAvatarToMusicUI();
+                    enrichSharedMusicCards();
+                  } else if (document.getElementById('music-standalone-screen')) {
+                    syncCharNetAvatarToMusicUI();
+                  }
+                }
                 new MutationObserver(function() {
-                  injectNetAvatarSettingRow();
-                  syncCharNetAvatarToMusicUI();
-                  enrichSharedMusicCards();
+                  if (!timer) {
+                    timer = setTimeout(runTasks, 250);
+                  }
                 }).observe(document.body, { childList: true, subtree: true });
               }
               initCharNetAvatarAndMusicEnrich();
