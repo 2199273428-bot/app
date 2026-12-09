@@ -7097,7 +7097,7 @@ jobs:
           NODE_INJECT
 
             - name: Initialize Capacitor iOS Project
-        run: |
+            run: |
           npm init -y
           npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/ios@6 @capacitor/keyboard@6 @capacitor/device@6 @capacitor/local-notifications@6
           cat << 'EOF' > capacitor.config.json
