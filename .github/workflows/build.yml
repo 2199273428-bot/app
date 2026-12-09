@@ -4125,18 +4125,12 @@ jobs:
                   prevImg.src = charObj.avatar || '';
                 };
                 ov.querySelector('#ext-na-cancel').onclick = function() { ov.remove(); };
-                ov.querySelector('#ext-na-save').onclick = function() {
+                                ov.querySelector('#ext-na-save').onclick = function() {
                   charObj.netAvatar = urlInput.value.trim();
                   if (typeof saveData === 'function') saveData();
                   if (previewImgEl) {
-                    if (charObj.netAvatar) {
-                      previewImgEl.src = charObj.netAvatar;
-                      previewImgEl.style.display = 'block';
-                    } else {
-                      previewImgEl.style.display = 'none';
-                    }
+                    previewImgEl.src = getCharNetAvatar(charObj);
                   }
-                  if (subTextEl) subTextEl.textContent = charObj.netAvatar ? '已设置' : '尚未设置';
                   syncCharNetAvatarToMusicUI();
                   ov.remove();
                 };
@@ -4152,7 +4146,6 @@ jobs:
                 }
                 if (!activeChar) return;
 
-                // 找到「角色真名」所在行，在其上方插入「网络头像」
                 var realNameLabel = Array.from(settingsScreen.querySelectorAll('div, span, label')).find(function(el) {
                   return el.children.length === 0 && (el.textContent || '').trim() === '角色真名';
                 });
@@ -4160,15 +4153,11 @@ jobs:
                 var realNameRow = realNameLabel.closest('.setting-item, .settings-item, .form-group, [class*="item"], [class*="row"]') || realNameLabel.parentElement;
                 if (!realNameRow || !realNameRow.parentElement) return;
 
+                var displaySrc = getCharNetAvatar(activeChar);
                 var existingRow = document.getElementById('ext-char-net-avatar-row');
                 if (existingRow) {
                   var img = existingRow.querySelector('img');
-                  var st = existingRow.querySelector('.ext-na-status');
-                  if (img) {
-                    img.src = activeChar.netAvatar || '';
-                    img.style.display = activeChar.netAvatar ? 'block' : 'none';
-                  }
-                  if (st) st.textContent = activeChar.netAvatar ? '已设置' : '尚未设置';
+                  if (img && displaySrc && img.src !== displaySrc) img.src = displaySrc;
                   return;
                 }
 
@@ -4177,18 +4166,14 @@ jobs:
                 row.className = realNameRow.className;
                 row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid rgba(0,0,0,0.05);cursor:pointer;';
                 row.innerHTML =
-                  '<div>' +
-                    '<div style="font-size:15px;color:#111;font-weight:500;">网络头像</div>' +
-                    '<div style="font-size:12px;color:#999;margin-top:2px;">用于网易云及分享歌曲卡片头像</div>' +
-                  '</div>' +
-                  '<div style="display:flex;align-items:center;gap:8px;">' +
-                    '<img src="' + (activeChar.netAvatar || '') + '" style="width:32px;height:32px;border-radius:50%;object-fit:cover;display:' + (activeChar.netAvatar ? 'block' : 'none') + ';" />' +
-                    '<span class="ext-na-status" style="font-size:13px;color:#999;">' + (activeChar.netAvatar ? '已设置' : '尚未设置') + '</span>' +
-                    '<span style="font-size:14px;color:#ccc;">›</span>' +
+                  '<div style="font-size:15px;color:#111;font-weight:400;">角色的网络头像</div>' +
+                  '<div style="display:flex;align-items:center;gap:10px;">' +
+                    '<img src="' + displaySrc + '" style="width:40px;height:40px;border-radius:50%;object-fit:cover;background:#e5e6eb;" />' +
+                    '<span style="font-size:15px;color:#c0c4cc;">›</span>' +
                   '</div>';
 
                 row.addEventListener('click', function() {
-                  openNetAvatarEditor(activeChar, row.querySelector('img'), row.querySelector('.ext-na-status'));
+                  openNetAvatarEditor(activeChar, row.querySelector('img'));
                 });
                 realNameRow.parentElement.insertBefore(row, realNameRow);
               }
