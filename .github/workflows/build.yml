@@ -589,7 +589,7 @@ jobs:
               cursor: pointer !important;
             }
 
-                        /* 1. 修复键盘弹起时消息/表情包遮挡底部输入栏 */
+            /* 1. 修复键盘弹起遮挡并消除弹起卡顿（禁用输入栏重绘与过渡抢帧） */
             #chat-room-screen [class*="message"],
             #chat-room-screen [class*="msg-list"],
             #chat-room-screen [class*="chat-body"],
@@ -612,6 +612,10 @@ jobs:
               position: relative !important;
               z-index: 999 !important;
               background-color: #f7f7f7 !important;
+              transition: none !important;
+              animation: none !important;
+              backdrop-filter: none !important;
+              -webkit-backdrop-filter: none !important;
             }
             html[data-ui="dark"] #chat-room-screen [class*="input-bar"],
             html[data-ui="dark"] #chat-room-screen [class*="input-area"],
@@ -622,31 +626,31 @@ jobs:
               background-color: #1c1c1e !important;
             }
 
-            /* 2. 保护输入栏图标不被误放大，同时让相册图片正常展示且不右移遮挡头像 */
+            /* 2. 保护输入栏/顶栏/音乐卡片图标，同时放大相册图片至微信标准尺寸 */
             #chat-room-screen [class*="input"] img,
             #chat-room-screen [class*="footer"] img,
             #chat-room-screen [class*="toolbar"] img,
+            #chat-room-screen [class*="header"] img,
+            #chat-room-screen [class*="music"] img,
+            #chat-room-screen [class*="song"] img,
             #chat-room-screen button img {
               width: auto !important;
               height: auto !important;
               min-width: 0 !important;
-              max-width: 28px !important;
-              max-height: 28px !important;
+              max-width: 44px !important;
+              max-height: 44px !important;
             }
 
-            #chat-room-screen .msg-image,
-            #chat-room-screen .chat-image,
-            #chat-room-screen [class*="image-msg"] img,
-            #chat-room-screen [class*="msg-img"] img {
+            #chat-room-screen img:not(.avatar):not([class*="avatar"]):not([class*="sticker"]):not([class*="emoji"]):not([class*="icon"]) {
               width: auto !important;
-              max-width: 170px !important;
-              min-width: 100px !important;
               height: auto !important;
-              max-height: 240px !important;
-              border-radius: 8px !important;
+              min-width: 140px !important;
+              max-width: 210px !important;
+              max-height: 300px !important;
+              border-radius: 10px !important;
               object-fit: cover !important;
               display: block !important;
-              margin: 0 !important;
+              cursor: pointer !important;
             }
 
             /* 严禁未点开音乐前或点叉关闭后出现任何黑条/悬浮球 */
@@ -4462,12 +4466,17 @@ jobs:
                 });
               }
 
-              function initCharNetAvatarAndMusicEnrich() {
+                            function initCharNetAvatarAndMusicEnrich() {
                 if (window.__extCharNetAvatarInited) return;
                 window.__extCharNetAvatarInited = true;
                 var timer = null;
                 function runTasks() {
                   timer = null;
+                  // 键盘聚焦输入框或查看器打开期间，跳过 DOM 扫描以确保动画满帧不卡顿
+                  var active = document.activeElement;
+                  if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.isContentEditable)) return;
+                  if (document.getElementById('ext-wc-img-viewer')) return;
+
                   var settingsEl = document.getElementById('chat-settings-screen');
                   if (settingsEl && settingsEl.offsetParent !== null) {
                     injectNetAvatarSettingRow();
@@ -4481,7 +4490,6 @@ jobs:
                   if (musicEl && musicEl.offsetParent !== null) {
                     syncCharNetAvatarToMusicUI();
                   }
-                  // 无论全屏播放还是收起到悬浮球/迷你条，只要当前仍是这首分享歌就持续同步封面
                   var st = window.__extSharedTrackState;
                   if (st && st.cover) {
                     var curName = (window.currentSong && (window.currentSong.name || window.currentSong.title)) || '';
@@ -4494,19 +4502,23 @@ jobs:
                 }
                 new MutationObserver(function() {
                   if (!timer) {
-                    timer = setTimeout(runTasks, 250);
+                    timer = setTimeout(runTasks, 350);
                   }
                 }).observe(document.body, { childList: true, subtree: true });
               }
               initCharNetAvatarAndMusicEnrich();
 
               // ============================================================
-              // 3. 聊天图片全屏查看器（深灰圆底按钮兼容白图 + 支持点击小图放大）
+              // 3. 聊天图片全屏查看器（彻底解决关闭时点击穿透重新放大问题）
               // ============================================================
+              function closeWeChatImageViewer(viewer) {
+                window.__extViewerClosedAt = Date.now();
+                if (viewer && viewer.parentNode) viewer.remove();
+              }
+
               function openWeChatImageViewer(imgSrc) {
                 if (!imgSrc) return;
-                var old = document.getElementById('ext-wc-img-viewer');
-                if (old) old.remove();
+                if (document.getElementById('ext-wc-img-viewer')) return;
 
                 var scale = 1, lastScale = 1;
                 var posX = 0, posY = 0;
@@ -4574,19 +4586,25 @@ jobs:
                   if (e.target.closest('#ext-wc-viewer-actions') || e.target.closest('#ext-wc-forward-sheet')) return;
                   if (e.touches.length === 0) {
                     if (scale <= 1.02) { scale = 1; posX = 0; posY = 0; updateTransform(true); }
-                    if (!moved && !isPinching && (Date.now() - touchStartTime) < 350) viewer.remove();
+                    if (!moved && !isPinching && (Date.now() - touchStartTime) < 350) {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      closeWeChatImageViewer(viewer);
+                    }
                     isPinching = false;
                   }
                 });
 
                 viewer.addEventListener('click', function(e) {
                   if (e.target.closest('#ext-wc-viewer-actions') || e.target.closest('#ext-wc-forward-sheet')) return;
-                  if (!moved) viewer.remove();
+                  e.preventDefault();
+                  e.stopPropagation();
+                  if (!moved) closeWeChatImageViewer(viewer);
                 });
 
                 viewer.querySelector('#ext-wc-img-forward').addEventListener('click', function(e) {
                   e.stopPropagation();
-                  showForwardImageToAISheet(imgSrc, function() { viewer.remove(); });
+                  showForwardImageToAISheet(imgSrc, function() { closeWeChatImageViewer(viewer); });
                 });
 
                 viewer.querySelector('#ext-wc-img-download').addEventListener('click', async function(e) {
@@ -4626,12 +4644,11 @@ jobs:
                 });
               }
 
-                            function showForwardImageToAISheet(imgSrc, onSent) {
+              function showForwardImageToAISheet(imgSrc, onSent) {
                 var old = document.getElementById('ext-wc-forward-sheet');
                 if (old) old.remove();
                 var chars = (typeof db !== 'undefined' && Array.isArray(db.characters)) ? db.characters : [];
 
-                // 优先级：备注名 > 角色网名 > 角色真名
                 function getCharDisplayName(c) {
                   if (!c) return '未命名角色';
                   var remark = (c.remarkName || c.remark || c.noteName || c.alias || '').trim();
@@ -4698,10 +4715,13 @@ jobs:
                 });
               }
 
-              // 放宽尺寸门槛至 24px，确保聊天里的小图片也能点击放大
+              // 绑定聊天图片点击（含 450ms 关闭冷却锁，彻底杜绝退出放大后点中原图位置重新弹出）
               if (!window.__extChatImgViewerBound) {
                 window.__extChatImgViewerBound = true;
                 document.addEventListener('click', function(e) {
+                  if (document.getElementById('ext-wc-img-viewer')) return;
+                  if (Date.now() - (window.__extViewerClosedAt || 0) < 450) return;
+
                   var chatScreen = document.getElementById('chat-room-screen');
                   if (!chatScreen || !chatScreen.contains(e.target)) return;
                   if (e.target.closest('[class*="input"], [class*="footer"], [class*="header"], [class*="music-card"], [class*="song-card"], button')) return;
