@@ -80,158 +80,157 @@ jobs:
               const sIdx = code.indexOf(startAnchor);
               const eIdx = code.indexOf(endAnchor);
               if (sIdx !== -1 && eIdx !== -1 && eIdx > sIdx) {
-                                const upgradedFn = `async function triggerTogetherAiReply() {
-               const session = ui.together;
-           const c = (db.characters || []).find(x => x.id === session?.charId);
-           if (!c || session.busy) return;
+                const upgradedFn = `async function triggerTogetherAiReply() {
+                  const session = ui.together;
+                  const c = (db.characters || []).find(x => x.id === session?.charId);
+                  if (!c || session.busy) return;
 
-          session.busy = true;
-          ui.stickerOpen = false;
-          ui.quickStickerOpen = false;
-           renderApp();
+                  session.busy = true;
+                  ui.stickerOpen = false;
+                  ui.quickStickerOpen = false;
+                  renderApp();
 
-            try {
-            const cur = MusicPlayer.current();
-            const chN = c.realName || c.name || 'TA';
-            const myN = c.myName || '我';
-            const mem404 = getChar404MemorySnippet(c);
-            const allTogHistory = (db.musicProfile.togetherChats && db.musicProfile.togetherChats[c.id]) || [];
-            const rc = (typeof window.__extGetTogetherReplyCount === 'function')
-                ? window.__extGetTogetherReplyCount(c)
-                : { count: 2 + Math.floor(Math.random() * 2) };
-            const targetCount = Math.max(1, Number(rc?.count) || 2);
+                  try {
+                    const cur = MusicPlayer.current();
+                    const chN = c.realName || c.name || 'TA';
+                    const myN = c.myName || '我';
+                    const mem404 = getChar404MemorySnippet(c);
+                    const allTogHistory = (db.musicProfile.togetherChats && db.musicProfile.togetherChats[c.id]) || [];
+                    const rc = (typeof window.__extGetTogetherReplyCount === 'function')
+                      ? window.__extGetTogetherReplyCount(c)
+                      : { count: 2 + Math.floor(Math.random() * 2) };
+                    const targetCount = Math.max(1, Number(rc?.count) || 2);
 
-            const sysPrompt = \`你是\${chN}，正在與\${myN}開啟“一起聽”並實時聊天。
-            角色設定：\${OVOMusicCore.text(c.persona, 4000)}
-            \${mem404 ? \`【你們在微信(404)近期的聊天記憶參考】：\\n\${mem404}\\n\` : ''}當前播放歌曲：\${cur ? \`《\${cur.name}》- \${cur.artist}\` : '暫無'}。\${MusicPlayer.state.lyricText ? \`當前歌詞參考：\${OVOMusicCore.text(MusicPlayer.state.lyricText, 1200)}\` : ''}
-            請完全貼合你的人設、語氣和共同記憶自然聊天。
-          【重要分條回復規則】：本次請分成 \${targetCount} 條獨立短消息回復，每條之間必須用 ||| 分隔（例如：第一句|||第二句），每條簡短口語化，不要合併成一大段，不要輸出系統前綴。\`;
+                    const sysPrompt = \`你是\${chN}，正在与\${myN}开启“一起听”并实时聊天。
+                    角色设定：\${OVOMusicCore.text(c.persona, 4000)}
+                    \${mem404 ? \`【你们在微信(404)近期的聊天记忆参考】：\\n\${mem404}\\n\` : ''}当前播放歌曲：\${cur ? \`《\${cur.name}》- \${cur.artist}\` : '暂无'}。\${MusicPlayer.state.lyricText ? \`当前歌词参考：\${OVOMusicCore.text(MusicPlayer.state.lyricText, 1200)}\` : ''}
+                    请完全贴合你的人设、语气和共同记忆自然聊天。
+                    【重要分条回复规则】：本次请分成 \${targetCount} 條独立短消息回复，每条之间必须用 ||| 分隔（例如：第一句|||第二句），每条简短口语化，不要合并成一大段，不要输出系统前綴。\`;
 
-          const historyPayload = allTogHistory.slice(-16).map(m => ({
-          role: m.role === 'assistant' ? 'assistant' : 'user',
-          content: m.content
-          }));
-          if (!historyPayload.length) {
-          historyPayload.push({ role: 'user', content: \`（我們正在一起聽\${cur ? \`《\${cur.name}》\` : '歌'}）\` });
-          }
-
-            const rawReply = await requestCharacterApiReply(c, [
-                { role: 'system', content: sysPrompt },
-                ...historyPayload
-            ]);
-            let clean = String(rawReply || '').replace(/<think(?:ing)?>[\\s\\S]*?<\\/think(?:ing)?>/gi, '').trim();
-            clean = clean.replace(/^\\[[^\\[\\]：:]+?的消息[：:]\\s*([\\s\\S]+?)\\]$/, '$1').trim();
-
-            if (clean) {
-                // 处理跨区卡片路由与控歌指令
-                if (typeof window.__extRouteTogetherCard === 'function') {
-                    clean = clean.replace(/\\[[^\\[\\]]+?(?:为[^\\[\\]]+?下单了|向[^\\[\\]]+?发起了代付请求|送给[^\\[\\]]+?礼物|赠送了礼物)[：:][^\\[\\]]+\\]/g, full => {
-                        window.__extRouteTogetherCard(c, full, /礼物/.test(full) ? '礼物' : '商店订单');
-                        return '';
-                    });
-                }
-                clean = clean.replace(/@@([A-Z_]+)(?:\\|([^@]*))?@@/gi, (full, cmd, param) => {
-                    const up = String(cmd || '').toUpperCase();
-                    if (['MUSIC_TOGETHER_END', 'MUSIC_NEXT', 'MUSIC_PREV', 'MUSIC_PAUSE', 'MUSIC_PLAY', 'MUSIC_RESUME', 'MUSIC_ADD', 'MUSIC_PLAY_SONG'].includes(up)) {
-                        if (typeof window.__extExecMusicCmd === 'function') window.__extExecMusicCmd(up, param, c);
-                    } else if (typeof window.__extRouteTogetherCard === 'function') {
-                        if (up === 'LOC' || up === 'LOCATION') window.__extRouteTogetherCard(c, full, '位置');
-                        else if (up === 'CARD' || up === 'CONTACT') window.__extRouteTogetherCard(c, full, '名片');
-                        else if (up === 'FILE') window.__extRouteTogetherCard(c, full, '文件');
-                        else if (up === 'MUSIC_SHARE') window.__extRouteTogetherCard(c, full, '音乐卡片');
-                        else if (up === 'GIFT') window.__extRouteTogetherCard(c, \`[\${chN}送给\${myN}礼物：\${String(param || '小礼物').trim()}]\`, '礼物');
+                    const historyPayload = allTogHistory.slice(-16).map(m => ({
+                      role: m.role === 'assistant' ? 'assistant' : 'user',
+                      content: m.content
+                    }));
+                    if (!historyPayload.length) {
+                      historyPayload.push({ role: 'user', content: \`（我们正在一起听\${cur ? \`《\${cur.name}》\` : '歌'}）\` });
                     }
-                    return '';
-                });
-                clean = clean.replace(/[\\[【［]\\s*FAMILY_[A-Z_]+[^\\]】］]*[\\]】］]/gi, '').trim();
 
-                let chunks = clean.split(/\\s*\\|\\|\\|\\s*|\\r?\\n+/).map(s => s.trim()).filter(Boolean);
-                if (chunks.length === 1 && targetCount > 1 && chunks[0].length > 22) {
-                    const sents = chunks[0].split(/(?<=[。！？!?~～])\\s*/).map(s => s.trim()).filter(Boolean);
-                    if (sents.length > 1) {
-                        chunks = [];
-                        const per = Math.ceil(sents.length / targetCount);
-                        for (let i = 0; i < sents.length; i += per) {
-                            chunks.push(sents.slice(i, i + per).join(''));
+                    const rawReply = await requestCharacterApiReply(c, [
+                      { role: 'system', content: sysPrompt },
+                      ...historyPayload
+                    ]);
+                    let clean = String(rawReply || '').replace(/<think(?:ing)?>[\\s\\S]*?<\\/think(?:ing)?>/gi, '').trim();
+                    clean = clean.replace(/^\\[[^\\[\\]：:]+?的消息[：:]\\s*([\\s\\S]+?)\\]$/, '$1').trim();
+
+                    if (clean) {
+                      if (typeof window.__extRouteTogetherCard === 'function') {
+                        clean = clean.replace(/\\[[^\\[\\]]+?(?:为[^\\[\\]]+?下单了|向[^\\[\\]]+?发起了代付请求|送给[^\\[\\]]+?礼物|赠送了礼物)[：:][^\\[\\]]+\\]/g, full => {
+                          window.__extRouteTogetherCard(c, full, /礼物/.test(full) ? '礼物' : '商店订单');
+                          return '';
+                        });
+                      }
+                      clean = clean.replace(/@@([A-Z_]+)(?:\\|([^@]*))?@@/gi, (full, cmd, param) => {
+                        const up = String(cmd || '').toUpperCase();
+                        if (['MUSIC_TOGETHER_END', 'MUSIC_NEXT', 'MUSIC_PREV', 'MUSIC_PAUSE', 'MUSIC_PLAY', 'MUSIC_RESUME', 'MUSIC_ADD', 'MUSIC_PLAY_SONG'].includes(up)) {
+                          if (typeof window.__extExecMusicCmd === 'function') window.__extExecMusicCmd(up, param, c);
+                        } else if (typeof window.__extRouteTogetherCard === 'function') {
+                          if (up === 'LOC' || up === 'LOCATION') window.__extRouteTogetherCard(c, full, '位置');
+                          else if (up === 'CARD' || up === 'CONTACT') window.__extRouteTogetherCard(c, full, '名片');
+                          else if (up === 'FILE') window.__extRouteTogetherCard(c, full, '文件');
+                          else if (up === 'MUSIC_SHARE') window.__extRouteTogetherCard(c, full, '音乐卡片');
+                          else if (up === 'GIFT') window.__extRouteTogetherCard(c, \`[\${chN}送给\${myN}礼物：\${String(param || '小礼物').trim()}]\`, '礼物');
                         }
-                    }
-                }
+                        return '';
+                      });
+                      clean = clean.replace(/[\\[【［]\\s*FAMILY_[A-Z_]+[^\\]】］]*[\\]】］]/gi, '').trim();
 
-                const allStks = (typeof window.__extGetStickersForChar === 'function') ? window.__extGetStickersForChar(c) : [];
-                const finalMsgs = [];
-                const baseNow = Date.now();
+                      let chunks = clean.split(/\\s*\\|\\|\\|\\s*|\\r?\\n+/).map(s => s.trim()).filter(Boolean);
+                      if (chunks.length === 1 && targetCount > 1 && chunks[0].length > 22) {
+                        const sents = chunks[0].split(/(?<=[。！？!?~～])\\s*/).map(s => s.trim()).filter(Boolean);
+                        if (sents.length > 1) {
+                          chunks = [];
+                          const per = Math.ceil(sents.length / targetCount);
+                          for (let i = 0; i < sents.length; i += per) {
+                            chunks.push(sents.slice(i, i + per).join(''));
+                          }
+                        }
+                      }
 
-                chunks.forEach((line, idx) => {
-                    let stkUrl = '';
-                    const txtPart = line.replace(/[\\[【［]\\s*(?:[^\\]】］:：]{0,24}?的)?表情包\\s*[:：]\\s*([^\\]】］]+?)\\s*[\\]】］]/g, (_, nm) => {
-                        const tName = String(nm || '').trim();
-                        if (tName && allStks.length) {
+                      const allStks = (typeof window.__extGetStickersForChar === 'function') ? window.__extGetStickersForChar(c) : [];
+                      const finalMsgs = [];
+                      const baseNow = Date.now();
+
+                      chunks.forEach((line, idx) => {
+                        let stkUrl = '';
+                        const txtPart = line.replace(/[\\[【［]\\s*(?:[^\\]】］:：]{0,24}?的)?表情包\\s*[:：]\\s*([^\\]】］]+?)\\s*[\\]】］]/g, (_, nm) => {
+                          const tName = String(nm || '').trim();
+                          if (tName && allStks.length) {
                             const hit = allStks.find(s => s.name === tName) || allStks.find(s => s.name.includes(tName) || tName.includes(s.name));
                             if (hit && hit.url) stkUrl = hit.url;
+                          }
+                          return '';
+                        }).trim();
+
+                        if (txtPart) {
+                          finalMsgs.push({ id: uid(), role: 'assistant', content: txtPart, time: baseNow + idx * 10 });
                         }
-                        return '';
-                    }).trim();
+                        if (stkUrl) {
+                          finalMsgs.push({ id: uid(), role: 'assistant', content: '[表情包]', stickerUrl: stkUrl, time: baseNow + idx * 10 + 5 });
+                        }
+                      });
 
-                    if (txtPart) {
-                        finalMsgs.push({ id: uid(), role: 'assistant', content: txtPart, time: baseNow + idx * 10 });
+                      if (!finalMsgs.length) {
+                        finalMsgs.push({ id: uid(), role: 'assistant', content: '（已操作）', time: baseNow });
+                      }
+
+                      session.sessionMessages ||= [];
+                      db.musicProfile.togetherChats ||= {};
+                      db.musicProfile.togetherChats[c.id] ||= [];
+                      c.history ||= [];
+
+                      const deliverOne = async (msgObj) => {
+                        if (!ui.together || ui.together.charId !== c.id) return;
+                        session.sessionMessages.push(msgObj);
+                        db.musicProfile.togetherChats[c.id].push(msgObj);
+                        const sysMem = \`[system: （Music一起听记忆）你在一起听时回复\${myN}：\${msgObj.content}]\`;
+                        c.history.push({
+                          id: 'msg_tog_mem_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+                          role: 'user',
+                          content: sysMem,
+                          parts: [{ type: 'text', text: sysMem }],
+                          timestamp: Date.now()
+                        });
+                        pushFloatingBubble(msgObj);
+                        await saveLibrary();
+                        if (screenEl?.classList.contains('active') && ui.playerOpen) {
+                          if (ui.together.subTab === 'music') updateTogetherBubblesInPlace();
+                          else renderApp();
+                        }
+                      };
+
+                      session.busy = false;
+                      renderApp();
+                      await deliverOne(finalMsgs[0]);
+                      for (let i = 1; i < finalMsgs.length; i++) {
+                        await new Promise(r => setTimeout(r, 1650));
+                        await deliverOne(finalMsgs[i]);
+                      }
+                      return;
+                    } else {
+                      showToastMsg('API 返回为空，请重试');
                     }
-                    if (stkUrl) {
-                        finalMsgs.push({ id: uid(), role: 'assistant', content: '[表情包]', stickerUrl: stkUrl, time: baseNow + idx * 10 + 5 });
-                    }
-                });
-
-                if (!finalMsgs.length) {
-                    finalMsgs.push({ id: uid(), role: 'assistant', content: '（已操作）', time: baseNow });
-                }
-
-                session.sessionMessages ||= [];
-                db.musicProfile.togetherChats ||= {};
-                db.musicProfile.togetherChats[c.id] ||= [];
-                c.history ||= [];
-
-                const deliverOne = async (msgObj) => {
-                    if (!ui.together || ui.together.charId !== c.id) return;
-                    session.sessionMessages.push(msgObj);
-                    db.musicProfile.togetherChats[c.id].push(msgObj);
-                    const sysMem = \`[system: （Music一起听记忆）你在一起听时回复\${myN}：\${msgObj.content}]\`;
-                    c.history.push({
-                        id: 'msg_tog_mem_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
-                        role: 'user',
-                        content: sysMem,
-                        parts: [{ type: 'text', text: sysMem }],
-                        timestamp: Date.now()
-                    });
-                    pushFloatingBubble(msgObj);
+                  } catch (err) {
+                    showToastMsg(err.message || 'API 调用失败');
+                  } finally {
+                    if (session) session.busy = false;
                     await saveLibrary();
-                    if (screenEl?.classList.contains('active') && ui.playerOpen) {
-                        if (ui.together.subTab === 'music') updateTogetherBubblesInPlace();
-                        else renderApp();
-                    }
-                };
-
-                session.busy = false;
-                renderApp();
-                await deliverOne(finalMsgs[0]);
-                for (let i = 1; i < finalMsgs.length; i++) {
-                    await new Promise(r => setTimeout(r, 1650));
-                    await deliverOne(finalMsgs[i]);
+                    renderApp();
+                  }
                 }
-                return;
-            } else {
-                showToastMsg('API 返回为空，请重试');
-            }
-            } catch (err) {
-            showToastMsg(err.message || 'API 调用失败');
-            } finally {
-            if (session) session.busy = false;
-            await saveLibrary();
-            renderApp();
-            }
-          }
-          `;
+                `;
                 code = code.slice(0, sIdx) + upgradedFn + code.slice(eIdx);
               }
-               fs.writeFileSync('www/ext/music.js', code, 'utf8');
+              fs.writeFileSync('www/ext/music.js', code, 'utf8');
           NODE_PATCH_MUSIC
             fi
 
@@ -446,7 +445,7 @@ jobs:
           (async () => { await processHtml(path.join(WWW_DIR, 'index.html')); await processCssFiles(WWW_DIR); })();
           EOF
 
-                    # 4. 注入样式与适配脚本
+          # 4. 注入样式与适配脚本
           cat << 'EOF' > /tmp/adapter_head.html
           <style id="ext-adapter-styles">
             :root {
@@ -472,6 +471,29 @@ jobs:
             #ohni-standalone-screen, #music-standalone-screen { position: fixed !important; inset: 0 !important; width: 100% !important; height: 100% !important; z-index: 9500 !important; background: var(--bg-color, #f8f9fa) !important; display: none !important; flex-direction: column !important; overflow: hidden !important; }
             #ohni-standalone-screen.active, #music-standalone-screen.active { display: flex !important; }
             html[data-ui="dark"] #ohni-standalone-screen { background: #141516 !important; }
+
+            /* 防止点开角色聊天设置时底层黑底透出闪一下 */
+            #chat-settings-screen {
+              background-color: var(--bg-color, #f5f6f8) !important;
+              transition: none !important;
+              animation: none !important;
+            }
+            html[data-ui="dark"] #chat-settings-screen,
+            html[data-theme="dark"] #chat-settings-screen,
+            body.dark-mode #chat-settings-screen,
+            body.dark #chat-settings-screen {
+              background-color: #141516 !important;
+            }
+
+            /* 聊天设置顶部角色头像与角色动态封面允许直接点击上传替换 */
+            #chat-settings-screen #setting-char-avatar-preview,
+            #chat-settings-screen .char-avatar-preview,
+            #chat-settings-screen .setting-avatar-box,
+            #moments-screen .moments-cover-area,
+            #moments-screen .moments-cover-img {
+              pointer-events: auto !important;
+              cursor: pointer !important;
+            }
 
             /* 严禁未点开音乐前或点叉关闭后出现任何黑条/悬浮球 */
             [data-id="music"], [data-id="old-music"], #app-music-old,
@@ -586,7 +608,7 @@ jobs:
               animation: ext-tog-meet-right 0.72s cubic-bezier(0.22, 1, 0.36, 1) forwards;
             }
 
-            /* 一起听悬浮气泡：去掉毛玻璃避免和尖尖产生色差割裂，统一半透明底色 + 整体 drop-shadow，圆角 14px 确保短气泡尖尖也严丝合缝 */
+            /* 一起听悬浮气泡：短消息自适应紧凑宽度，消除单字旁边多余空隙 */
             #ovo-tog-bubbles-mount {
               top: calc(max(12px, env(safe-area-inset-top, 12px)) + 148px) !important;
               z-index: 12 !important;
@@ -607,11 +629,14 @@ jobs:
             }
             .mp-tog-speech-bubble {
               position: relative !important;
-              min-width: 56px !important;
+              width: fit-content !important;
+              min-width: 38px !important;
+              max-width: 100% !important;
+              text-align: center !important;
               border-radius: 14px !important;
-              padding: 10px 14px !important;
+              padding: 8px 11px !important;
               font-size: 13.5px !important;
-              line-height: 1.45 !important;
+              line-height: 1.42 !important;
               background: rgba(255, 255, 255, 0.22) !important;
               backdrop-filter: none !important;
               -webkit-backdrop-filter: none !important;
@@ -627,7 +652,7 @@ jobs:
               content: "" !important;
               position: absolute !important;
               left: auto !important;
-              right: 20px !important;
+              right: 14px !important;
               top: -5px !important;
               width: 10px !important;
               height: 5px !important;
@@ -639,7 +664,7 @@ jobs:
               content: "" !important;
               position: absolute !important;
               right: auto !important;
-              left: 20px !important;
+              left: 14px !important;
               top: -5px !important;
               width: 10px !important;
               height: 5px !important;
@@ -1050,7 +1075,7 @@ jobs:
           </style>
           EOF
 
-          cat << 'EOF' > /tmp/adapter_body.html
+                    cat << 'EOF' > /tmp/adapter_body.html
           <script>
             document.addEventListener('contextmenu', function(e) {
               if (e.target.tagName !== 'INPUT' && e.target.tagName !== 'TEXTAREA') e.preventDefault();
@@ -1072,6 +1097,49 @@ jobs:
                 chevLeft: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>',
                 pin: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6-5.3-6-10a6 6 0 1 1 12 0c0 4.7-6 10-6 10z"/><circle cx="12" cy="11" r="2.2"/></svg>'
               };
+
+              // 通用本地图片选择与自动压缩工具（用于头像与动态封面）
+              function pickCompressedImage(maxSide, quality, onDone) {
+                var old = document.getElementById('ext-common-img-picker');
+                if (old) old.remove();
+                var inp = document.createElement('input');
+                inp.id = 'ext-common-img-picker';
+                inp.type = 'file';
+                inp.accept = 'image/*';
+                inp.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0;';
+                document.body.appendChild(inp);
+                inp.onchange = function() {
+                  var f = inp.files && inp.files[0];
+                  if (!f) { inp.remove(); return; }
+                  var rd = new FileReader();
+                  rd.onload = function() {
+                    var dataUrl = typeof rd.result === 'string' ? rd.result : '';
+                    inp.remove();
+                    if (!dataUrl) return;
+                    var img = new Image();
+                    img.onload = function() {
+                      try {
+                        var w = img.width || 1, h = img.height || 1;
+                        var scale = Math.min(1, (maxSide || 900) / Math.max(w, h));
+                        var cw = Math.max(1, Math.round(w * scale));
+                        var ch = Math.max(1, Math.round(h * scale));
+                        var canvas = document.createElement('canvas');
+                        canvas.width = cw;
+                        canvas.height = ch;
+                        var ctx = canvas.getContext('2d');
+                        ctx.drawImage(img, 0, 0, cw, ch);
+                        onDone(canvas.toDataURL('image/jpeg', quality || 0.86));
+                      } catch (e) {
+                        onDone(dataUrl);
+                      }
+                    };
+                    img.onerror = function() { onDone(dataUrl); };
+                    img.src = dataUrl;
+                  };
+                  rd.readAsDataURL(f);
+                };
+                inp.click();
+              }
 
               // 0) 桥接 Capacitor 原生电量
               function setupNativeBatteryPolyfill() {
@@ -1257,7 +1325,7 @@ jobs:
                 return db.characters.find(function(c) { return c && c.id === cid; }) || null;
               }
 
-                            // 自定义图标读取与写入
+              // 自定义图标读取与写入
               function getCustomAppIconUrl(appKey, fallbackUrl) {
                 try {
                   var map = JSON.parse(localStorage.getItem('uwu_ext_custom_icons') || '{}');
@@ -3351,8 +3419,18 @@ jobs:
               function updateChatAvatars(charUrl, userUrl) {
                 var chat = getCurrentPrivateChat();
                 if (!chat) return;
-                if (charUrl) { chat.avatar = charUrl; document.querySelectorAll('#setting-char-avatar-preview, .char-avatar-preview img, [id*="char-avatar"] img').forEach(function(im) { im.src = charUrl; }); }
-                if (userUrl) { chat.myAvatar = userUrl; document.querySelectorAll('#setting-my-avatar-preview, .my-avatar-preview img, [id*="my-avatar"] img').forEach(function(im) { im.src = userUrl; }); }
+                if (charUrl) {
+                  chat.avatar = charUrl;
+                  document.querySelectorAll('#setting-char-avatar-preview, .char-avatar-preview img, [id*="char-avatar"] img, #chat-settings-screen img').forEach(function(im, idx) {
+                    if (im.id === 'setting-char-avatar-preview' || im.closest('#setting-char-avatar-preview, .char-avatar-preview, [id*="char-avatar"]') || idx === 0) {
+                      im.src = charUrl;
+                    }
+                  });
+                }
+                if (userUrl) {
+                  chat.myAvatar = userUrl;
+                  document.querySelectorAll('#setting-my-avatar-preview, .my-avatar-preview img, [id*="my-avatar"] img').forEach(function(im) { im.src = userUrl; });
+                }
                 if (typeof saveData === 'function') saveData();
                 if (typeof renderMessages === 'function') try { renderMessages(false, true); } catch (e) {}
                 if (typeof renderChatList === 'function') try { renderChatList(); } catch (e) {}
@@ -3461,28 +3539,6 @@ jobs:
                   if (leaf) child.style.display = 'none';
                 });
 
-                function pickImageFromAlbum(onPicked) {
-                  var oldInp = document.getElementById('ext-icon-album-picker');
-                  if (oldInp) oldInp.remove();
-                  var inp = document.createElement('input');
-                  inp.id = 'ext-icon-album-picker';
-                  inp.type = 'file';
-                  inp.accept = 'image/*';
-                  inp.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0;';
-                  document.body.appendChild(inp);
-                  inp.onchange = function() {
-                    var f = inp.files && inp.files[0];
-                    if (!f) { inp.remove(); return; }
-                    var rd = new FileReader();
-                    rd.onload = function() {
-                      if (typeof rd.result === 'string') onPicked(rd.result);
-                      inp.remove();
-                    };
-                    rd.readAsDataURL(f);
-                  };
-                  inp.click();
-                }
-
                 function createClonedIconRow(appKey, appTitle, defaultSvg) {
                   var rowId = 'ext-custom-icon-' + appKey;
                   var savedUrl = getCustomAppIconUrl(appKey, '');
@@ -3563,7 +3619,7 @@ jobs:
                     if (camBtn.tagName === 'LABEL') camBtn.removeAttribute('for');
                     camBtn.addEventListener('click', function(e) {
                       e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
-                      pickImageFromAlbum(function(dataUrl) {
+                      pickCompressedImage(360, 0.9, function(dataUrl) {
                         setCustomAppIconUrl(appKey, dataUrl);
                         if (imgEl) imgEl.src = dataUrl;
                         if (urlInp) urlInp.value = dataUrl;
@@ -3591,16 +3647,143 @@ jobs:
                 createClonedIconRow('music', '音乐', MUSIC_ICON_SVG);
               }
 
-              // 聊天设置页注入（含捕获自定义回复条数区间）
+              // 角色动态封面更换（兼容个人动态与角色动态）
+              function setupMomentsCoverCustomizer() {
+                if (window.__momentsCoverBound) return;
+                window.__momentsCoverBound = true;
+
+                function resolveMomentsTargetChar() {
+                  var momScr = document.getElementById('moments-screen');
+                  if (!momScr) return null;
+                  var nameEl = momScr.querySelector('.moments-user-name');
+                  var dispName = nameEl ? (nameEl.textContent || '').trim() : '';
+                  var targetCid = momScr.dataset.charId || momScr.dataset.userId || window.currentMomentsCharId || '';
+                  if (typeof db !== 'undefined' && Array.isArray(db.characters)) {
+                    if (targetCid) {
+                      var hitById = db.characters.find(function(c) { return c && c.id === targetCid; });
+                      if (hitById) return hitById;
+                    }
+                    if (dispName) {
+                      var hitByName = db.characters.find(function(c) {
+                        return c && (c.remarkName === dispName || c.realName === dispName || c.name === dispName || c.charNickname === dispName);
+                      });
+                      if (hitByName) return hitByName;
+                    }
+                  }
+                  return null;
+                }
+
+                function applySavedMomentsCover() {
+                  var momScr = document.getElementById('moments-screen');
+                  if (!momScr || !momScr.classList.contains('active')) return;
+                  var coverImg = momScr.querySelector('.moments-cover-img');
+                  if (!coverImg) return;
+                  var targetChar = resolveMomentsTargetChar();
+                  if (targetChar && targetChar.momentsCover && coverImg.src !== targetChar.momentsCover) {
+                    coverImg.src = targetChar.momentsCover;
+                  }
+                }
+
+                document.addEventListener('click', function(e) {
+                  var momScr = document.getElementById('moments-screen');
+                  if (!momScr || !momScr.classList.contains('active')) return;
+                  var coverArea = e.target && e.target.closest ? e.target.closest('#moments-screen .moments-cover-area') : null;
+                  if (!coverArea) return;
+                  if (e.target.closest('.moments-user-info, .moments-user-avatar, .moments-user-signature, .moments-header, #moments-action-menu')) return;
+
+                  e.preventDefault();
+                  e.stopPropagation();
+                  e.stopImmediatePropagation();
+
+                  var targetChar = resolveMomentsTargetChar();
+                  var coverImg = momScr.querySelector('.moments-cover-img');
+
+                  async function saveNewMomentsCover(url) {
+                    if (!url) return;
+                    if (coverImg) coverImg.src = url;
+                    if (targetChar) {
+                      targetChar.momentsCover = url;
+                      targetChar.cover = url;
+                    } else if (typeof db !== 'undefined' && db) {
+                      db.momentsCover = url;
+                      if (db.userProfile && typeof db.userProfile === 'object') db.userProfile.momentsCover = url;
+                    }
+                    if (typeof saveData === 'function') await saveData();
+                    if (typeof showToast === 'function') showToast('朋友圈封面已更换');
+                  }
+
+                  showCenterModal(
+                    '<div class="ext-cmodal-head"><div><h3>更换动态封面</h3><div class="ext-cmodal-sub">' + (targetChar ? ('正在修改 ' + escHtml(targetChar.remarkName || targetChar.realName || targetChar.name) + ' 的动态背景') : '修改动态背景图') + '</div></div><button type="button" class="ext-cmodal-close" id="mc-close">' + SVG.close + '</button></div>' +
+                    '<div class="ext-cmodal-body">' +
+                    '<button type="button" id="mc-pick-album" class="ext-cdash" style="margin-bottom:10px;">从相册上传图片</button>' +
+                    '<span class="ext-clbl" style="margin-top:4px;">或输入图片链接 URL</span>' +
+                    '<input type="text" id="mc-url-inp" class="ext-cinp" placeholder="https://...">' +
+                    '</div>' +
+                    '<div class="ext-cmodal-foot"><button type="button" id="mc-save-url" class="ext-cbtn wxgreen">确认更换</button></div>',
+                    function(ov, close) {
+                      ov.querySelector('#mc-close').addEventListener('click', close);
+                      ov.querySelector('#mc-pick-album').addEventListener('click', function() {
+                        pickCompressedImage(1080, 0.86, async function(dataUrl) {
+                          await saveNewMomentsCover(dataUrl);
+                          close();
+                        });
+                      });
+                      ov.querySelector('#mc-save-url').addEventListener('click', async function() {
+                        var val = ov.querySelector('#mc-url-inp').value.trim();
+                        if (!val) return showToast && showToast('请先输入图片链接或从相册上传');
+                        await saveNewMomentsCover(val);
+                        close();
+                      });
+                    }
+                  );
+                }, true);
+
+                setInterval(applySavedMomentsCover, 600);
+              }
+
+              // 聊天设置顶部角色头像直接点击上传修改
+              function bindDirectCharAvatarUpload(root, chat) {
+                if (!root || !chat) return;
+                var targetEl = root.querySelector('#setting-char-avatar-preview, .char-avatar-preview, [id*="char-avatar"]');
+                if (!targetEl) {
+                  var topImgs = Array.from(root.querySelectorAll('img')).filter(function(im) {
+                    return !im.closest('.kkt-item, .kkt-group, #ext-cmodal-ov') && im.offsetWidth >= 48;
+                  });
+                  if (topImgs[0]) targetEl = topImgs[0].parentElement || topImgs[0];
+                }
+                if (!targetEl || targetEl.dataset.directCharAvBound === '1') return;
+                targetEl.dataset.directCharAvBound = '1';
+                targetEl.title = '点击上传或更换角色头像';
+                targetEl.addEventListener('click', function(e) {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  e.stopImmediatePropagation();
+                  var curChat = getCurrentPrivateChat() || chat;
+                  pickCompressedImage(512, 0.88, function(dataUrl) {
+                    updateChatAvatars(dataUrl, null);
+                    if (curChat) {
+                      curChat.avatar = dataUrl;
+                      if (typeof saveData === 'function') void saveData();
+                    }
+                    if (typeof showToast === 'function') showToast('已更新角色头像');
+                  });
+                }, true);
+              }
+
+              // 聊天设置页注入（原地更新避免销毁重建闪烁 + 绑定头像上传）
               function injectChatSettingsEnhancements() {
                 var root = document.getElementById('chat-settings-screen') || document.getElementById('chat-settings-form');
                 if (!root) return;
                 var chat = getCurrentPrivateChat();
                 if (!chat) return;
 
+                bindDirectCharAvatarUpload(root, chat);
+
                 if (!root.dataset.replyRangeHooked) {
                   root.dataset.replyRangeHooked = '1';
                   var syncReplyRange = function() {
+                    var curC = getCurrentPrivateChat();
+                    if (!curC) return;
                     var rcLeaf = Array.from(root.querySelectorAll('div, label, span')).find(function(el) {
                       var t = el.textContent ? el.textContent.trim() : '';
                       return el.children.length === 0 && (t === '自定义回复条数' || t === '单次回复条数');
@@ -3609,80 +3792,131 @@ jobs:
                     var row = rcLeaf.closest('.kkt-item') || rcLeaf.parentElement;
                     if (!row) return;
                     var sw = row.querySelector('input[type="checkbox"]');
-                    if (sw) chat.customReplyCountEnabled = !!sw.checked;
+                    if (sw) curC.customReplyCountEnabled = !!sw.checked;
                     var numInputs = Array.from((row.parentElement || root).querySelectorAll('input[type="number"]'));
                     if (numInputs.length >= 2) {
                       var v1 = parseInt(numInputs[0].value, 10), v2 = parseInt(numInputs[1].value, 10);
-                      if (Number.isFinite(v1) && v1 >= 1) chat.replyCountMin = v1;
-                      if (Number.isFinite(v2) && v2 >= 1) chat.replyCountMax = v2;
+                      if (Number.isFinite(v1) && v1 >= 1) curC.replyCountMin = v1;
+                      if (Number.isFinite(v2) && v2 >= 1) curC.replyCountMax = v2;
                     }
                   };
                   root.addEventListener('change', syncReplyRange, true);
                   root.addEventListener('input', syncReplyRange, true);
                 }
 
-                function makeTextRow(id, label, sub, val, placeholder, onSave) {
+                function makeTextRow(id, label, sub, getVal, placeholder, onSave) {
                   var row = document.createElement('div'); row.id = id; row.className = 'kkt-item';
                   row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 16px;border-top:1px solid rgba(0,0,0,0.05);cursor:pointer;';
                   row.innerHTML = '<div style="flex:1;min-width:0;"><div class="kkt-item-label" style="font-size:14px;">' + escHtml(label) + '</div>' + (sub ? '<div style="font-size:11px;color:#8c9398;margin-top:2px;">' + escHtml(sub) + '</div>' : '') + '</div>' +
-                    '<div class="kkt-item-control" style="font-size:13px;color:#8c9398;max-width:48%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + escHtml(val || '尚未设置') + '</div>';
+                    '<div class="kkt-item-control" style="font-size:13px;color:#8c9398;max-width:48%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + escHtml(getVal() || '尚未设置') + '</div>';
                   row.addEventListener('click', function(e) {
                     e.preventDefault(); e.stopPropagation();
-                    var inp = prompt('设置' + label + (placeholder ? '（' + placeholder + '）' : ''), val || '');
+                    var curVal = getVal() || '';
+                    var inp = prompt('设置' + label + (placeholder ? '（' + placeholder + '）' : ''), curVal);
                     if (inp === null) return;
-                    val = inp.trim(); row.querySelector('.kkt-item-control').textContent = val || '尚未设置'; onSave(val);
+                    var nextVal = inp.trim();
+                    row.querySelector('.kkt-item-control').textContent = nextVal || '尚未设置';
+                    onSave(nextVal);
                   });
                   return row;
                 }
 
-                function makeCalendarRow(id, label, sub, val, onSave) {
+                function makeCalendarRow(id, label, sub, getVal, onSave) {
                   var row = document.createElement('div'); row.id = id; row.className = 'kkt-item';
                   row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 16px;border-top:1px solid rgba(0,0,0,0.05);cursor:pointer;';
                   row.innerHTML = '<div style="flex:1;min-width:0;"><div class="kkt-item-label" style="font-size:14px;">' + escHtml(label) + '</div>' + (sub ? '<div style="font-size:11px;color:#8c9398;margin-top:2px;">' + escHtml(sub) + '</div>' : '') + '</div>' +
-                    '<div class="kkt-item-control" style="font-size:13px;color:#8c9398;">' + escHtml(val || '尚未设置') + '</div>';
+                    '<div class="kkt-item-control" style="font-size:13px;color:#8c9398;">' + escHtml(getVal() || '尚未设置') + '</div>';
                   row.addEventListener('click', function(e) {
                     e.preventDefault(); e.stopPropagation();
-                    openBirthdayCalendarModal(val, function(picked) { val = picked; row.querySelector('.kkt-item-control').textContent = val || '尚未设置'; onSave(val); });
+                    openBirthdayCalendarModal(getVal() || '', function(picked) {
+                      row.querySelector('.kkt-item-control').textContent = picked || '尚未设置';
+                      onSave(picked);
+                    });
                   });
                   return row;
                 }
 
-                function makeSwitchRow(id, label, sub, checked, yellowStyle, onToggle) {
+                function makeSwitchRow(id, label, sub, getChecked, yellowStyle, onToggle) {
                   var row = document.createElement('div'); row.id = id; row.className = 'kkt-item';
                   row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 16px;border-top:1px solid rgba(0,0,0,0.05);';
                   row.innerHTML = '<div style="flex:1;min-width:0;"><div class="kkt-item-label" style="font-size:14px;">' + escHtml(label) + '</div>' + (sub ? '<div style="font-size:11px;color:#8c9398;margin-top:2px;">' + escHtml(sub) + '</div>' : '') + '</div>' +
-                    '<button type="button" class="ext-toggle' + (yellowStyle ? ' yellow' : '') + (checked ? ' on' : '') + '"></button>';
+                    '<button type="button" class="ext-toggle' + (yellowStyle ? ' yellow' : '') + (getChecked() ? ' on' : '') + '"></button>';
                   var btn = row.querySelector('.ext-toggle');
-                  btn.addEventListener('click', function(e) { e.preventDefault(); e.stopPropagation(); checked = !checked; btn.classList.toggle('on', checked); onToggle(checked); });
+                  btn.addEventListener('click', function(e) {
+                    e.preventDefault(); e.stopPropagation();
+                    var next = !getChecked();
+                    btn.classList.toggle('on', next);
+                    onToggle(next);
+                  });
                   return row;
                 }
 
-                if (!document.getElementById('ext-char-profile-rows')) {
+                var existC = document.getElementById('ext-char-profile-rows');
+                if (existC) {
+                  var cNickCtrl = existC.querySelector('#ext-char-nick-row .kkt-item-control');
+                  if (cNickCtrl) cNickCtrl.textContent = chat.charNickname || '尚未设置';
+                  var cBdayCtrl = existC.querySelector('#ext-char-bday-row .kkt-item-control');
+                  if (cBdayCtrl) cBdayCtrl.textContent = chat.charBirthday || '尚未设置';
+                  var cAgeBtn = existC.querySelector('#ext-char-age-row .ext-toggle');
+                  if (cAgeBtn) cAgeBtn.classList.toggle('on', !!chat.charDynamicAgeEnabled);
+                } else {
                   var charNameLeaf = Array.from(root.querySelectorAll('div, label, span')).find(function(el) { return el.children.length === 0 && el.textContent && el.textContent.trim() === '角色真名'; });
                   var charNameItem = charNameLeaf ? (charNameLeaf.closest('.kkt-item') || charNameLeaf.parentElement) : null;
                   if (charNameItem && charNameItem.parentElement) {
                     var wrapC = document.createElement('div'); wrapC.id = 'ext-char-profile-rows';
-                    wrapC.appendChild(makeTextRow('ext-char-nick-row', '角色网名', '美化变量 {{char_nickname}}', chat.charNickname || '', '例如：阿知', async function(v) { chat.charNickname = v; if (typeof saveData === 'function') await saveData(); }));
-                    wrapC.appendChild(makeCalendarRow('ext-char-bday-row', '角色生日', '点击用日历选择日期', chat.charBirthday || '', async function(v) { chat.charBirthday = v; if (typeof saveData === 'function') await saveData(); }));
-                    wrapC.appendChild(makeSwitchRow('ext-char-age-row', '开启动态年龄', '根据当前系统时间自动计算岁数并注入提示词', !!chat.charDynamicAgeEnabled, false, async function(on) { chat.charDynamicAgeEnabled = on; if (typeof saveData === 'function') await saveData(); }));
+                    wrapC.appendChild(makeTextRow('ext-char-nick-row', '角色网名', '美化变量 {{char_nickname}}', function() { var c = getCurrentPrivateChat(); return c ? c.charNickname : ''; }, '例如：阿知', async function(v) { var c = getCurrentPrivateChat(); if (c) { c.charNickname = v; if (typeof saveData === 'function') await saveData(); } }));
+                    wrapC.appendChild(makeCalendarRow('ext-char-bday-row', '角色生日', '点击用日历选择日期', function() { var c = getCurrentPrivateChat(); return c ? c.charBirthday : ''; }, async function(v) { var c = getCurrentPrivateChat(); if (c) { c.charBirthday = v; if (typeof saveData === 'function') await saveData(); } }));
+                    wrapC.appendChild(makeSwitchRow('ext-char-age-row', '开启动态年龄', '根据当前系统时间自动计算岁数并注入提示词', function() { var c = getCurrentPrivateChat(); return !!(c && c.charDynamicAgeEnabled); }, false, async function(on) { var c = getCurrentPrivateChat(); if (c) { c.charDynamicAgeEnabled = on; if (typeof saveData === 'function') await saveData(); } }));
                     charNameItem.insertAdjacentElement('afterend', wrapC);
                   }
                 }
 
-                if (!document.getElementById('ext-user-profile-rows')) {
+                var existU = document.getElementById('ext-user-profile-rows');
+                if (existU) {
+                  var uNickCtrl = existU.querySelector('#ext-user-nick-row .kkt-item-control');
+                  if (uNickCtrl) uNickCtrl.textContent = chat.userNickname || '尚未设置';
+                  var uVisBtn = existU.querySelector('#ext-user-nick-vis-row .ext-toggle');
+                  if (uVisBtn) uVisBtn.classList.toggle('on', !!chat.userNicknameVisible);
+                  var uBdayCtrl = existU.querySelector('#ext-user-bday-row .kkt-item-control');
+                  if (uBdayCtrl) uBdayCtrl.textContent = chat.userBirthday || '尚未设置';
+                  var uAgeBtn = existU.querySelector('#ext-user-age-row .ext-toggle');
+                  if (uAgeBtn) uAgeBtn.classList.toggle('on', !!chat.userDynamicAgeEnabled);
+                } else {
                   var myNickLeaf = Array.from(root.querySelectorAll('div, label, span')).find(function(el) { var t = el.textContent ? el.textContent.trim() : ''; return el.children.length === 0 && (t === '我的昵称' || t === '我的名字'); });
                   var myNickItem = myNickLeaf ? (myNickLeaf.closest('.kkt-item') || myNickLeaf.parentElement) : null;
                   if (myNickItem && myNickItem.parentElement) {
                     var wrapU = document.createElement('div'); wrapU.id = 'ext-user-profile-rows';
-                    wrapU.appendChild(makeTextRow('ext-user-nick-row', '我的网名', '美化变量 {{user_nickname}}', chat.userNickname || '', '输入你的网名', async function(v) { chat.userNickname = v; if (typeof saveData === 'function') await saveData(); }));
-                    wrapU.appendChild(makeSwitchRow('ext-user-nick-vis-row', '角色可见网名', '开启后角色在回复时会获知你的网名', !!chat.userNicknameVisible, false, async function(on) { chat.userNicknameVisible = on; if (typeof saveData === 'function') await saveData(); }));
-                    wrapU.appendChild(makeCalendarRow('ext-user-bday-row', '我的生日', '点击用日历选择日期', chat.userBirthday || '', async function(v) { chat.userBirthday = v; if (typeof saveData === 'function') await saveData(); }));
-                    wrapU.appendChild(makeSwitchRow('ext-user-age-row', '开启动态年龄', '让角色知道你的当前年龄和生日', !!chat.userDynamicAgeEnabled, false, async function(on) { chat.userDynamicAgeEnabled = on; if (typeof saveData === 'function') await saveData(); }));
+                    wrapU.appendChild(makeTextRow('ext-user-nick-row', '我的网名', '美化变量 {{user_nickname}}', function() { var c = getCurrentPrivateChat(); return c ? c.userNickname : ''; }, '输入你的网名', async function(v) { var c = getCurrentPrivateChat(); if (c) { c.userNickname = v; if (typeof saveData === 'function') await saveData(); } }));
+                    wrapU.appendChild(makeSwitchRow('ext-user-nick-vis-row', '角色可见网名', '开启后角色在回复时会获知你的网名', function() { var c = getCurrentPrivateChat(); return !!(c && c.userNicknameVisible); }, false, async function(on) { var c = getCurrentPrivateChat(); if (c) { c.userNicknameVisible = on; if (typeof saveData === 'function') await saveData(); } }));
+                    wrapU.appendChild(makeCalendarRow('ext-user-bday-row', '我的生日', '点击用日历选择日期', function() { var c = getCurrentPrivateChat(); return c ? c.userBirthday : ''; }, async function(v) { var c = getCurrentPrivateChat(); if (c) { c.userBirthday = v; if (typeof saveData === 'function') await saveData(); } }));
+                    wrapU.appendChild(makeSwitchRow('ext-user-age-row', '开启动态年龄', '让角色知道你的当前年龄和生日', function() { var c = getCurrentPrivateChat(); return !!(c && c.userDynamicAgeEnabled); }, false, async function(on) { var c = getCurrentPrivateChat(); if (c) { c.userDynamicAgeEnabled = on; if (typeof saveData === 'function') await saveData(); } }));
                     myNickItem.insertAdjacentElement('afterend', wrapU);
                   }
                 }
 
-                if (!document.getElementById('ext-weather-enhance-card')) {
+                var existWx = document.getElementById('ext-weather-enhance-card');
+                if (existWx) {
+                  var cWxBtn = existWx.querySelector('#ext-w-char-row .ext-toggle');
+                  if (cWxBtn) cWxBtn.classList.toggle('on', !!chat.charWeatherEnabled);
+                  var cCityInpExist = existWx.querySelector('#ext-char-city-inp');
+                  if (cCityInpExist) {
+                    cCityInpExist.parentElement.parentElement.style.display = chat.charWeatherEnabled ? 'block' : 'none';
+                    if (document.activeElement !== cCityInpExist) cCityInpExist.value = chat.charWeatherCity || '';
+                  }
+                  var uWxBtn = existWx.querySelector('#ext-w-user-row .ext-toggle');
+                  if (uWxBtn) uWxBtn.classList.toggle('on', !!chat.userWeatherEnabled);
+                  var uCityInpExist = existWx.querySelector('#ext-user-city-inp');
+                  if (uCityInpExist) {
+                    uCityInpExist.parentElement.parentElement.style.display = chat.userWeatherEnabled ? 'block' : 'none';
+                    if (document.activeElement !== uCityInpExist) uCityInpExist.value = chat.userWeatherCity || '';
+                  }
+                  var indepBtn = existWx.querySelector('#ext-w-indep-row .ext-toggle');
+                  if (indepBtn) indepBtn.classList.toggle('on', chat.independentWeatherApi !== false);
+                  var provRowExist = existWx.querySelector('#ext-w-provider-row');
+                  if (provRowExist) provRowExist.style.display = (chat.independentWeatherApi !== false) ? 'flex' : 'none';
+                  var provValExist = existWx.querySelector('#ext-w-provider-val');
+                  if (provValExist) provValExist.textContent = chat.weatherProvider || WEATHER_PROVIDERS[0];
+                } else {
                   var apiLeaf = Array.from(root.querySelectorAll('div, label, span')).find(function(el) { var t = el.textContent ? el.textContent.trim() : ''; return el.children.length === 0 && (t === '使用专属模型' || t === '专属模型' || t === 'API 绑定' || t === '专属API'); });
                   var apiCard = apiLeaf ? (apiLeaf.closest('.kkt-group, .settings-group, .setting-card') || apiLeaf.closest('.kkt-item') || apiLeaf.parentElement) : null;
                   if (apiCard && apiCard.parentElement) {
@@ -3695,15 +3929,15 @@ jobs:
                     var charCityBox = document.createElement('div'); charCityBox.className = 'ext-wx-subbox'; charCityBox.style.display = chat.charWeatherEnabled ? 'block' : 'none';
                     charCityBox.innerHTML = '<div class="ext-wx-sublbl">角色所在城市 / 地区</div><div class="ext-wx-inp-row"><input type="text" class="ext-wx-inp" id="ext-char-city-inp" placeholder="例如：上海、北京、东京" value="' + escHtml(chat.charWeatherCity || '') + '"></div>';
                     var charCityInp = charCityBox.querySelector('#ext-char-city-inp');
-                    charCityInp.addEventListener('change', async function() { chat.charWeatherCity = charCityInp.value.trim(); if (typeof saveData === 'function') await saveData(); if (chat.charWeatherCity) refreshWeatherCacheForChat(chat); });
+                    charCityInp.addEventListener('change', async function() { var c = getCurrentPrivateChat(); if (c) { c.charWeatherCity = charCityInp.value.trim(); if (typeof saveData === 'function') await saveData(); if (c.charWeatherCity) refreshWeatherCacheForChat(c); } });
 
-                    var rCharWx = makeSwitchRow('ext-w-char-row', '开启角色所在地天气', '', !!chat.charWeatherEnabled, true, async function(on) { chat.charWeatherEnabled = on; charCityBox.style.display = on ? 'block' : 'none'; if (typeof saveData === 'function') await saveData(); if (on && chat.charWeatherCity) refreshWeatherCacheForChat(chat); });
+                    var rCharWx = makeSwitchRow('ext-w-char-row', '开启角色所在地天气', '', function() { var c = getCurrentPrivateChat(); return !!(c && c.charWeatherEnabled); }, true, async function(on) { var c = getCurrentPrivateChat(); if (c) { c.charWeatherEnabled = on; charCityBox.style.display = on ? 'block' : 'none'; if (typeof saveData === 'function') await saveData(); if (on && c.charWeatherCity) refreshWeatherCacheForChat(c); } });
                     rCharWx.style.borderTop = '0'; wxCard.appendChild(rCharWx); wxCard.appendChild(charCityBox);
 
                     var userCityBox = document.createElement('div'); userCityBox.className = 'ext-wx-subbox'; userCityBox.style.display = chat.userWeatherEnabled ? 'block' : 'none';
                     userCityBox.innerHTML = '<div class="ext-wx-sublbl">用户所在城市 / 地区</div><div class="ext-wx-inp-row"><input type="text" class="ext-wx-inp" id="ext-user-city-inp" placeholder="例如：上海、北京" value="' + escHtml(chat.userWeatherCity || '') + '"><button type="button" class="ext-wx-loc-btn" id="ext-user-loc-btn"><span style="color:#e05252;">' + SVG.pin + '</span><span>定位</span></button></div>';
                     var userCityInp = userCityBox.querySelector('#ext-user-city-inp');
-                    userCityInp.addEventListener('change', async function() { chat.userWeatherCity = userCityInp.value.trim(); if (typeof saveData === 'function') await saveData(); if (chat.userWeatherCity) refreshWeatherCacheForChat(chat); });
+                    userCityInp.addEventListener('change', async function() { var c = getCurrentPrivateChat(); if (c) { c.userWeatherCity = userCityInp.value.trim(); if (typeof saveData === 'function') await saveData(); if (c.userWeatherCity) refreshWeatherCacheForChat(c); } });
                     var userLocBtn = userCityBox.querySelector('#ext-user-loc-btn');
                     userLocBtn.addEventListener('click', function(e) {
                       e.preventDefault(); e.stopPropagation();
@@ -3714,30 +3948,35 @@ jobs:
                           .then(function(r) { return r.json(); })
                           .then(async function(g) {
                             var city = ((g && (g.city || g.locality || g.principalSubdivision)) || '').replace(/市$/, '');
-                            if (city) { userCityInp.value = city; chat.userWeatherCity = city; if (typeof saveData === 'function') await saveData(); refreshWeatherCacheForChat(chat); if (typeof showToast === 'function') showToast('已定位：' + city); }
+                            var c = getCurrentPrivateChat();
+                            if (city && c) { userCityInp.value = city; c.userWeatherCity = city; if (typeof saveData === 'function') await saveData(); refreshWeatherCacheForChat(c); if (typeof showToast === 'function') showToast('已定位：' + city); }
                           }).finally(function() { userLocBtn.lastElementChild.textContent = '定位'; });
                       }, function() { userLocBtn.lastElementChild.textContent = '定位'; if (typeof showToast === 'function') showToast('定位获取失败'); }, { timeout: 8000 });
                     });
 
-                    var rUserWx = makeSwitchRow('ext-w-user-row', '开启用户所在地天气', '', !!chat.userWeatherEnabled, true, async function(on) { chat.userWeatherEnabled = on; userCityBox.style.display = on ? 'block' : 'none'; if (typeof saveData === 'function') await saveData(); if (on && chat.userWeatherCity) refreshWeatherCacheForChat(chat); });
+                    var rUserWx = makeSwitchRow('ext-w-user-row', '开启用户所在地天气', '', function() { var c = getCurrentPrivateChat(); return !!(c && c.userWeatherEnabled); }, true, async function(on) { var c = getCurrentPrivateChat(); if (c) { c.userWeatherEnabled = on; userCityBox.style.display = on ? 'block' : 'none'; if (typeof saveData === 'function') await saveData(); if (on && c.userWeatherCity) refreshWeatherCacheForChat(c); } });
                     wxCard.appendChild(rUserWx); wxCard.appendChild(userCityBox);
 
                     var providerRow = document.createElement('div'); providerRow.id = 'ext-w-provider-row'; providerRow.className = 'kkt-item';
                     providerRow.style.cssText = 'display:' + (chat.independentWeatherApi !== false ? 'flex' : 'none') + ';align-items:center;justify-content:space-between;gap:10px;padding:13px 16px;border-top:1px solid rgba(0,0,0,0.05);cursor:pointer;';
                     providerRow.innerHTML = '<div class="kkt-item-label" style="font-size:14px;">服务商</div><div style="display:flex;align-items:center;gap:4px;font-size:13px;color:#8c9398;"><span id="ext-w-provider-val">' + escHtml(chat.weatherProvider || WEATHER_PROVIDERS[0]) + '</span><span style="font-size:15px;color:#b5bcbf;">›</span></div>';
-                    providerRow.addEventListener('click', function(e) { e.preventDefault(); e.stopPropagation(); openWeatherProviderModal(chat, function(chosen) { var vEl = providerRow.querySelector('#ext-w-provider-val'); if (vEl) vEl.textContent = chosen; }); });
+                    providerRow.addEventListener('click', function(e) { e.preventDefault(); e.stopPropagation(); var c = getCurrentPrivateChat(); if (c) openWeatherProviderModal(c, function(chosen) { var vEl = providerRow.querySelector('#ext-w-provider-val'); if (vEl) vEl.textContent = chosen; }); });
 
-                    var rIndepWx = makeSwitchRow('ext-w-indep-row', '使用独立天气 API', '', chat.independentWeatherApi !== false, true, async function(on) { chat.independentWeatherApi = on; providerRow.style.display = on ? 'flex' : 'none'; if (typeof saveData === 'function') await saveData(); });
+                    var rIndepWx = makeSwitchRow('ext-w-indep-row', '使用独立天气 API', '', function() { var c = getCurrentPrivateChat(); return !c || c.independentWeatherApi !== false; }, true, async function(on) { var c = getCurrentPrivateChat(); if (c) { c.independentWeatherApi = on; providerRow.style.display = on ? 'flex' : 'none'; if (typeof saveData === 'function') await saveData(); } });
                     wxCard.appendChild(rIndepWx); wxCard.appendChild(providerRow);
                     apiCard.insertAdjacentElement('afterend', wxCard);
                   }
                 }
 
-                if (!document.getElementById('ext-smart-sticker-row')) {
+                var existStk = document.getElementById('ext-smart-sticker-row');
+                if (existStk) {
+                  var stkBtn = existStk.querySelector('.ext-toggle');
+                  if (stkBtn) stkBtn.classList.toggle('on', !!chat.smartStickerMatchEnabled);
+                } else {
                   var replyCountLeaf = Array.from(root.querySelectorAll('div, label, span')).find(function(el) { var t = el.textContent ? el.textContent.trim() : ''; return el.children.length === 0 && (t === '自定义回复条数' || t === '单次回复条数'); });
                   var replyCountItem = replyCountLeaf ? (replyCountLeaf.closest('.kkt-item') || replyCountLeaf.parentElement) : null;
                   if (replyCountItem && replyCountItem.parentElement) {
-                    var stkRow = makeSwitchRow('ext-smart-sticker-row', '表情包智能匹配', '输入文字自动联想匹配表情包，并让角色优先精准调用', !!chat.smartStickerMatchEnabled, false, async function(on) { chat.smartStickerMatchEnabled = on; if (typeof saveData === 'function') await saveData(); });
+                    var stkRow = makeSwitchRow('ext-smart-sticker-row', '表情包智能匹配', '输入文字自动联想匹配表情包，并让角色优先精准调用', function() { var c = getCurrentPrivateChat(); return !!(c && c.smartStickerMatchEnabled); }, false, async function(on) { var c = getCurrentPrivateChat(); if (c) { c.smartStickerMatchEnabled = on; if (typeof saveData === 'function') await saveData(); } });
                     replyCountItem.insertAdjacentElement('afterend', stkRow);
                   }
                 }
@@ -3763,7 +4002,7 @@ jobs:
                 }
               }
 
-              // 钱包 & 偷看手机记录删除 & 商店清空
+                            // 钱包 & 偷看手机记录删除 & 商店清空
               function getCharWalletTarget(chat) {
                 if (!chat) return null;
                 if (chat.peekData && chat.peekData.wallet && typeof chat.peekData.wallet === 'object') return { holder: chat.peekData, key: 'wallet', obj: chat.peekData.wallet };
@@ -4239,6 +4478,7 @@ jobs:
                 safeRun(setupMusicFloatDocking);
                 safeRun(setupTogetherLockAndExitSync);
                 safeRun(setupUserPlaybackSync);
+                safeRun(setupMomentsCoverCustomizer);
 
                 // 开机彻底隐藏任何残留黑条/空悬浮球
                 safeRun(function() {
@@ -4309,7 +4549,7 @@ jobs:
                       if (targetId === 'phone-screen') { scr.classList.remove('active'); document.body.classList.remove('ohni-full'); var r = origSwitch.call(this, 'uwu-community-screen'); syncBottomNavState('uwu-community-screen'); return r; }
                       var res = origSwitch.apply(this, arguments); syncBottomNavState(targetId);
                       if (targetId === 'peek-screen') setTimeout(injectPeekDeleteBtn, 30);
-                      if (targetId === 'chat-settings-screen') setTimeout(injectChatSettingsEnhancements, 40);
+                      if (targetId === 'chat-settings-screen') injectChatSettingsEnhancements();
                       return res;
                     };
                     window.switchScreen.__ohniGuarded = true;
@@ -4429,13 +4669,19 @@ jobs:
                   }).observe(document.body, { childList: true, subtree: true });
                 });
 
-                // C. 展开面板 + 设置增强 + 偷看手机顶栏
+                // C. 展开面板 + 设置增强（原地同步无闪烁）+ 偷看手机顶栏
                 safeRun(initExtraPanelBtns);
                 var expPanel = document.getElementById('chat-expansion-panel');
                 if (expPanel && !expPanel.dataset.extObs) { expPanel.dataset.extObs = '1'; new MutationObserver(function() { setTimeout(initExtraPanelBtns, 20); }).observe(expPanel, { childList: true, subtree: true }); }
                 safeRun(injectChatSettingsEnhancements);
                 var settingsScr = document.getElementById('chat-settings-screen');
-                if (settingsScr && !settingsScr.dataset.extSetObs) { settingsScr.dataset.extSetObs = '1'; settingsScr.addEventListener('click', function() { setTimeout(injectChatSettingsEnhancements, 40); }); }
+                if (settingsScr && !settingsScr.dataset.extSetObs) {
+                  settingsScr.dataset.extSetObs = '1';
+                  settingsScr.addEventListener('click', function() { setTimeout(injectChatSettingsEnhancements, 40); });
+                  new MutationObserver(function() {
+                    if (settingsScr.classList.contains('active')) injectChatSettingsEnhancements();
+                  }).observe(settingsScr, { attributes: true, attributeFilter: ['class'] });
+                }
                 safeRun(injectPeekDeleteBtn);
                 var peekScrEl = document.getElementById('peek-screen');
                 if (peekScrEl && !peekScrEl.dataset.pkObs) { peekScrEl.dataset.pkObs = '1'; new MutationObserver(function() { setTimeout(injectPeekDeleteBtn, 20); }).observe(peekScrEl, { childList: true, subtree: true }); }
@@ -4443,8 +4689,8 @@ jobs:
                 if (settingsBtn && !settingsBtn.dataset.avBound) {
                   settingsBtn.dataset.avBound = '1';
                   settingsBtn.addEventListener('click', function() {
-                    ['ext-char-profile-rows', 'ext-user-profile-rows', 'ext-weather-enhance-card', 'ext-smart-sticker-row', 'ext-avatar-lib-entry'].forEach(function(id) { var el = document.getElementById(id); if (el) el.remove(); });
-                    setTimeout(injectChatSettingsEnhancements, 80);
+                    injectChatSettingsEnhancements();
+                    setTimeout(injectChatSettingsEnhancements, 40);
                   });
                 }
 
