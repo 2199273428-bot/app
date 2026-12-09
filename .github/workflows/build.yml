@@ -231,8 +231,8 @@ jobs:
           `;
                 code = code.slice(0, sIdx) + upgradedFn + code.slice(eIdx);
               }
-              fs.writeFileSync('www/ext/music.js', code, 'utf8');
-              NODE_PATCH_MUSIC
+               fs.writeFileSync('www/ext/music.js', code, 'utf8');
+          NODE_PATCH_MUSIC
             fi
 
             # 完整覆盖单文件
