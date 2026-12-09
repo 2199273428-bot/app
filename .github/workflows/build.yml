@@ -589,7 +589,7 @@ jobs:
               cursor: pointer !important;
             }
 
-            /* 1. 修复键盘弹起遮挡并消除弹起卡顿（禁用输入栏重绘与过渡抢帧） */
+                        /* 1. 修复键盘弹起遮挡并消除弹起卡顿 */
             #chat-room-screen [class*="message"],
             #chat-room-screen [class*="msg-list"],
             #chat-room-screen [class*="chat-body"],
@@ -626,30 +626,17 @@ jobs:
               background-color: #1c1c1e !important;
             }
 
-            /* 2. 保护输入栏/顶栏/音乐卡片图标，同时放大相册图片至微信标准尺寸 */
-            #chat-room-screen [class*="input"] img,
-            #chat-room-screen [class*="footer"] img,
-            #chat-room-screen [class*="toolbar"] img,
-            #chat-room-screen [class*="header"] img,
-            #chat-room-screen [class*="music"] img,
-            #chat-room-screen [class*="song"] img,
-            #chat-room-screen button img {
+            /* 2. 仅放大真正识别为相册照片的图片（彻底隔离一起听卡片、表情包与输入栏图标，且绝不往右溢出气泡） */
+            #chat-room-screen img[data-ext-photo="1"] {
               width: auto !important;
               height: auto !important;
-              min-width: 0 !important;
-              max-width: 44px !important;
-              max-height: 44px !important;
-            }
-
-            #chat-room-screen img:not(.avatar):not([class*="avatar"]):not([class*="sticker"]):not([class*="emoji"]):not([class*="icon"]) {
-              width: auto !important;
-              height: auto !important;
-              min-width: 140px !important;
-              max-width: 210px !important;
-              max-height: 300px !important;
+              max-width: min(195px, 100%) !important;
+              max-height: 280px !important;
               border-radius: 10px !important;
               object-fit: cover !important;
               display: block !important;
+              margin: 0 !important;
+              box-sizing: border-box !important;
               cursor: pointer !important;
             }
 
@@ -4328,20 +4315,20 @@ jobs:
                 return result;
               }
 
-              // 同步封面到黑胶盘面 + 底部迷你播放条 + 悬浮球（收起听歌页后依然保留）
-              function applyVinylCoverToPlayer(coverUrl) {
+                            // 精准同步封面：仅修改黑胶盘面、迷你播放条、悬浮球与「最近收听」，绝不碰「我的」个人头像
+              function applyVinylCoverToPlayer(coverUrl, songTitle) {
                 if (!coverUrl) return;
                 if (window.currentSong) {
                   window.currentSong.cover = coverUrl;
                   window.currentSong.pic = coverUrl;
                 }
 
-                // 1) 全屏黑胶盘面封面
                 var musicScreen = document.getElementById('music-standalone-screen');
                 if (musicScreen) {
-                  var targets = musicScreen.querySelectorAll('#vinyl-cover, .vinyl-cover, .disc-cover, .record-cover, [class*="vinyl"] img, [class*="disc"] img');
+                  // 1) 仅修改全屏黑胶盘面封面（严格排除「我的」个人中心与歌单卡片）
+                  var targets = musicScreen.querySelectorAll('#vinyl-cover, .vinyl-cover, .disc-cover, .record-cover');
                   targets.forEach(function(el) {
-                    if (el.closest('li, [class*="list"], [class*="playlist"], [class*="card"], [class*="rank"]')) return;
+                    if (el.closest('[class*="profile"], [class*="mine"], [class*="user-info"], [class*="my-"]')) return;
                     var rect = el.getBoundingClientRect();
                     if (rect.width === 0 || rect.height === 0) return;
                     if (el.tagName === 'IMG') {
@@ -4353,14 +4340,44 @@ jobs:
                       el.style.backgroundPosition = 'center';
                     }
                   });
+
+                  // 2) 同步「最近收听」列表里的封面
+                  var cleanTitle = (songTitle || (window.__extSharedTrackState && window.__extSharedTrackState.title) || '').split('-')[0].trim();
+                  if (cleanTitle) {
+                    var headings = Array.from(musicScreen.querySelectorAll('div, span, h3, h4')).filter(function(el) {
+                      return el.children.length === 0 && (el.textContent || '').indexOf('最近收听') >= 0;
+                    });
+                    headings.forEach(function(hd) {
+                      var section = hd.parentElement && hd.parentElement.parentElement ? hd.parentElement.parentElement : musicScreen;
+                      section.querySelectorAll('div, li').forEach(function(row) {
+                        if (row.children.length > 6) return;
+                        if ((row.textContent || '').indexOf(cleanTitle) >= 0) {
+                          var rowImg = row.querySelector('img');
+                          if (rowImg && rowImg.src !== coverUrl) {
+                            rowImg.src = coverUrl;
+                            rowImg.style.objectFit = 'cover';
+                          } else if (!rowImg) {
+                            var iconBox = row.querySelector('[class*="cover"], [class*="disc"], [class*="vinyl"], [class*="thumb"]') || row.firstElementChild;
+                            if (iconBox && iconBox.offsetWidth >= 30 && iconBox.offsetWidth <= 70) {
+                              iconBox.style.backgroundImage = 'url("' + coverUrl + '")';
+                              iconBox.style.backgroundSize = 'cover';
+                              iconBox.style.backgroundPosition = 'center';
+                              iconBox.innerHTML = '';
+                            }
+                          }
+                        }
+                      });
+                    });
+                  }
                 }
 
-                // 2) 收起听歌页后的底部迷你播放条 & 桌面悬浮球小黑胶圆盘
+                // 3) 收起听歌页后的底部迷你播放条 & 桌面悬浮球（排除「我的」个人头像）
                 var floatSelectors = [
                   '#music-floating-ball', '.music-float', '#floating-music-ball', '#music-mini-ball',
                   '[id*="music-float"]', '[class*="music-float"]', '[class*="mini-player"]', '[class*="player-bar"]'
                 ];
                 document.querySelectorAll(floatSelectors.join(',')).forEach(function(box) {
+                  if (box.closest('[class*="profile"], [class*="mine"], [class*="user-info"]')) return;
                   var imgs = box.querySelectorAll('img');
                   if (imgs.length) {
                     imgs.forEach(function(im) {
@@ -4377,6 +4394,27 @@ jobs:
                       disc.style.backgroundPosition = 'center';
                     }
                   }
+                });
+              }
+
+              // 给真正的聊天相册图片打标 data-ext-photo="1"，彻底排除一起听卡片/表情包/输入栏图标
+              function tagGenuineChatPhotos() {
+                var chatEl = document.getElementById('chat-room-screen');
+                if (!chatEl) return;
+                var totalChildren = chatEl.children.length;
+                chatEl.querySelectorAll('img').forEach(function(img) {
+                  if (img.dataset.extPhotoChecked === '1') return;
+                  img.dataset.extPhotoChecked = '1';
+                  // 排除底部输入区、顶部导航栏、头像、表情包、一起听/音乐/文件/位置等所有卡片内部图片
+                  if (
+                    img.classList.contains('avatar') ||
+                    img.closest('[class*="avatar"], [class*="sticker"], [class*="emoji"], [class*="card"], [class*="listen"], [class*="music"], [class*="song"], [class*="file"], [class*="location"], [class*="voice"], [class*="redpacket"], [class*="transfer"], [class*="input"], [class*="footer"], [class*="header"], [class*="toolbar"], button')
+                  ) return;
+                  if (totalChildren > 1 && chatEl.lastElementChild && chatEl.lastElementChild.contains(img)) return;
+                  if (totalChildren > 1 && chatEl.firstElementChild && chatEl.firstElementChild.contains(img)) return;
+                  if (img.closest('[class*="share"], [class*="together"]')) return;
+
+                  img.dataset.extPhoto = '1';
                 });
               }
 
@@ -4432,7 +4470,7 @@ jobs:
                         var guardCount = 0;
                         var guardTimer = setInterval(function() {
                           guardCount++;
-                          if (cov) applyVinylCoverToPlayer(cov);
+                          if (cov) applyVinylCoverToPlayer(cov, sharedTitle);
                           if (window.currentSong && lrc && !window.currentSong.lyrics) {
                             window.currentSong.lyrics = lrc;
                             if (typeof window.renderLyrics === 'function') window.renderLyrics(lrc);
@@ -4466,7 +4504,49 @@ jobs:
                 });
               }
 
-                            function initCharNetAvatarAndMusicEnrich() {
+              function initCharNetAvatarAndMusicEnrich() {
+                if (window.__extCharNetAvatarInited) return;
+                window.__extCharNetAvatarInited = true;
+                var timer = null;
+                function runTasks() {
+                  timer = null;
+                  var active = document.activeElement;
+                  if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.isContentEditable)) return;
+                  if (document.getElementById('ext-wc-img-viewer')) return;
+
+                  var settingsEl = document.getElementById('chat-settings-screen');
+                  if (settingsEl && settingsEl.offsetParent !== null) {
+                    injectNetAvatarSettingRow();
+                  }
+                  var chatEl = document.getElementById('chat-room-screen');
+                  if (chatEl && chatEl.offsetParent !== null) {
+                    tagGenuineChatPhotos();
+                    syncCharNetAvatarToMusicUI();
+                    enrichSharedMusicCards();
+                  }
+                  var musicEl = document.getElementById('music-standalone-screen');
+                  if (musicEl && musicEl.offsetParent !== null) {
+                    syncCharNetAvatarToMusicUI();
+                  }
+                  var st = window.__extSharedTrackState;
+                  if (st && st.cover) {
+                    var curName = (window.currentSong && (window.currentSong.name || window.currentSong.title)) || '';
+                    if (!curName || (st.title && st.title.indexOf(curName) >= 0) || (curName.indexOf(st.title) >= 0)) {
+                      applyVinylCoverToPlayer(st.cover, st.title);
+                    } else {
+                      window.__extSharedTrackState = null;
+                    }
+                  }
+                }
+                new MutationObserver(function() {
+                  if (!timer) {
+                    timer = setTimeout(runTasks, 350);
+                  }
+                }).observe(document.body, { childList: true, subtree: true });
+              }
+              initCharNetAvatarAndMusicEnrich();
+
+              function initCharNetAvatarAndMusicEnrich() {
                 if (window.__extCharNetAvatarInited) return;
                 window.__extCharNetAvatarInited = true;
                 var timer = null;
@@ -4745,6 +4825,220 @@ jobs:
                   e.stopPropagation();
                   openWeChatImageViewer(hitImg.currentSrc || hitImg.src);
                 }, true);
+              }
+
+                           // ============================================================
+              // 4. 教程页「系统锁屏通知」设置（位于「导入数据」下方、「定期备份提醒」上方）
+              //    直接推送到 iOS 锁屏与通知中心，每条消息独立成条
+              // ============================================================
+              function getSysNotifyConfig() {
+                try {
+                  var raw = localStorage.getItem('ext_ios_sys_notify_cfg');
+                  if (raw) return JSON.parse(raw);
+                } catch (e) {}
+                return { enabled: true, showPreview: true };
+              }
+
+              function saveSysNotifyConfig(cfg) {
+                try {
+                  localStorage.setItem('ext_ios_sys_notify_cfg', JSON.stringify(cfg));
+                } catch (e) {}
+              }
+
+              // 申请系统通知权限（同时兼容 .ipa 原生插件与 Web Notification）
+              async function requestSystemNotifyPermission() {
+                var granted = false;
+                try {
+                  if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications) {
+                    var res = await window.Capacitor.Plugins.LocalNotifications.requestPermissions();
+                    if (res && res.display === 'granted') granted = true;
+                  }
+                } catch (e) {}
+
+                if (!granted && typeof Notification !== 'undefined') {
+                  if (Notification.permission === 'granted') {
+                    granted = true;
+                  } else if (Notification.permission !== 'denied') {
+                    var perm = await Notification.requestPermission();
+                    if (perm === 'granted') granted = true;
+                  }
+                }
+                return granted;
+              }
+
+              // 发送单条 iOS 系统通知到锁屏/通知中心（独立 tag 确保一条消息占一条，不合并）
+              async function sendIOSSystemNotification(title, body, rightImgUrl, uniqueId) {
+                var cfg = getSysNotifyConfig();
+                if (!cfg.enabled) return;
+
+                var tagId = 'msg_' + (uniqueId || (Date.now() + '_' + Math.random().toString(36).slice(2, 6)));
+
+                // 优先走 .ipa 内置原生本地通知插件（支持锁屏弹窗）
+                try {
+                  if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications) {
+                    var capOpts = {
+                      notifications: [{
+                        id: Math.floor(Math.random() * 2000000000),
+                        title: title,
+                        body: body,
+                        schedule: { at: new Date(Date.now() + 100) }
+                      }]
+                    };
+                    if (rightImgUrl && rightImgUrl.indexOf('http') === 0) {
+                      capOpts.notifications[0].attachments = [{ id: tagId, url: rightImgUrl }];
+                    }
+                    await window.Capacitor.Plugins.LocalNotifications.schedule(capOpts);
+                    return;
+                  }
+                } catch (e) {}
+
+                // 回退走系统 Web Notification API（锁屏同样直接进通知中心）
+                if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+                  var opts = {
+                    body: body,
+                    tag: tagId,
+                    renotify: true
+                  };
+                  if (rightImgUrl) {
+                    opts.icon = rightImgUrl;
+                    opts.image = rightImgUrl;
+                  }
+                  try {
+                    new Notification(title, opts);
+                  } catch (err) {
+                    if (navigator.serviceWorker && navigator.serviceWorker.ready) {
+                      navigator.serviceWorker.ready.then(function(reg) {
+                        reg.showNotification(title, opts);
+                      });
+                    }
+                  }
+                }
+              }
+
+              function injectTutorialBannerSettings() {
+                if (document.getElementById('ext-tutorial-banner-card')) return;
+                var importBtn = Array.from(document.querySelectorAll('button, div')).find(function(el) {
+                  return el.children.length === 0 && (el.textContent || '').trim() === '导入数据';
+                });
+                if (!importBtn || importBtn.offsetParent === null) return;
+                var importRow = importBtn.closest('button') || importBtn;
+                if (!importRow || !importRow.parentElement) return;
+
+                var cfg = getSysNotifyConfig();
+                var card = document.createElement('div');
+                card.id = 'ext-tutorial-banner-card';
+                card.style.cssText = 'margin:14px 0 6px 0;';
+                card.innerHTML =
+                  '<div style="font-size:13px;color:#8e8e93;margin:0 0 8px 4px;">系统消息通知</div>' +
+                  '<div style="background:#ffffff;border-radius:12px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,0.04);">' +
+                    '<div style="display:flex;align-items:center;justify-content:space-between;padding:13px 16px;border-bottom:1px solid rgba(0,0,0,0.06);">' +
+                      '<span style="font-size:15px;color:#111111;">启用系统通知</span>' +
+                      '<input id="ext-banner-enable-chk" type="checkbox" ' + (cfg.enabled ? 'checked' : '') + ' style="width:42px;height:24px;accent-color:#111111;cursor:pointer;" />' +
+                    '</div>' +
+                    '<div style="display:flex;align-items:center;justify-content:space-between;padding:13px 16px;border-bottom:1px solid rgba(0,0,0,0.06);">' +
+                      '<div>' +
+                        '<div style="font-size:15px;color:#111111;">显示消息预览</div>' +
+                        '<div style="font-size:12px;color:#8e8e93;margin-top:2px;">关闭后隐藏头像与具体消息内容</div>' +
+                      '</div>' +
+                      '<input id="ext-banner-preview-chk" type="checkbox" ' + (cfg.showPreview ? 'checked' : '') + ' style="width:42px;height:24px;accent-color:#111111;cursor:pointer;" />' +
+                    '</div>' +
+                    '<div style="display:flex;gap:10px;padding:12px 16px;">' +
+                      '<button id="ext-req-notify-btn" type="button" style="flex:1;height:38px;border-radius:8px;border:1px solid #d1d1d6;background:#ffffff;font-size:14px;color:#111111;font-weight:500;cursor:pointer;">申请通知权限</button>' +
+                      '<button id="ext-test-notify-btn" type="button" style="flex:1;height:38px;border-radius:8px;border:none;background:#dce8f8;font-size:14px;color:#1c4e80;font-weight:500;cursor:pointer;">测试锁屏通知</button>' +
+                    '</div>' +
+                  '</div>';
+
+                importRow.parentElement.insertBefore(card, importRow.nextSibling);
+
+                card.querySelector('#ext-banner-enable-chk').addEventListener('change', async function(e) {
+                  var c = getSysNotifyConfig();
+                  c.enabled = !!e.target.checked;
+                  saveSysNotifyConfig(c);
+                  if (c.enabled) await requestSystemNotifyPermission();
+                });
+
+                card.querySelector('#ext-banner-preview-chk').addEventListener('change', function(e) {
+                  var c = getSysNotifyConfig();
+                  c.showPreview = !!e.target.checked;
+                  saveSysNotifyConfig(c);
+                });
+
+                card.querySelector('#ext-req-notify-btn').addEventListener('click', async function() {
+                  var ok = await requestSystemNotifyPermission();
+                  if (typeof showToast === 'function') {
+                    showToast(ok ? '系统通知权限已开启' : '请在手机系统设置中允许通知');
+                  }
+                });
+
+                card.querySelector('#ext-test-notify-btn').addEventListener('click', async function() {
+                  await requestSystemNotifyPermission();
+                  var c = getSysNotifyConfig();
+                  if (c.showPreview) {
+                    var sampleChar = (typeof db !== 'undefined' && Array.isArray(db.characters) && db.characters[0]) || null;
+                    var name = sampleChar ? (sampleChar.remarkName || sampleChar.remark || sampleChar.nickname || sampleChar.netName || sampleChar.realName || sampleChar.name || '测试角色') : '测试角色';
+                    var av = (sampleChar && sampleChar.avatar) || 'https://i.postimg.cc/WbKN356r/IMG-9990.jpg';
+                    sendIOSSystemNotification(name, '这是一条显示预览的锁屏测试消息', av, 'test_' + Date.now());
+                  } else {
+                    sendIOSSystemNotification('Morri：', '你收到一条消息', 'https://i.postimg.cc/WbKN356r/IMG-9990.jpg', 'test_' + Date.now());
+                  }
+                  if (typeof showToast === 'function') showToast('已发送，锁屏或下拉通知中心查看');
+                });
+              }
+
+              // 监听 AI 新消息，逐条发送独立 iOS 系统通知
+              if (!window.__extWeChatBannerWatcherInited) {
+                window.__extWeChatBannerWatcherInited = true;
+                var lastMsgIdMap = {};
+
+                setInterval(function() {
+                  injectTutorialBannerSettings();
+
+                  if (typeof db === 'undefined' || !Array.isArray(db.characters)) return;
+                  var chatScreen = document.getElementById('chat-room-screen');
+                  var inChatRoom = chatScreen && chatScreen.offsetParent !== null && document.visibilityState === 'visible';
+                  var curId = String((typeof currentChatId !== 'undefined' && currentChatId) || window.currentChatId || '');
+
+                  db.characters.forEach(function(c) {
+                    if (!c || !Array.isArray(c.history) || !c.history.length) return;
+                    var cKey = String(c.id);
+                    var lastIdx = c.history.length - 1;
+
+                    if (!(cKey in lastMsgIdMap)) {
+                      lastMsgIdMap[cKey] = lastIdx;
+                      return;
+                    }
+                    var prevIdx = lastMsgIdMap[cKey];
+                    if (lastIdx > prevIdx) {
+                      var cfg = getSysNotifyConfig();
+                      for (var i = prevIdx + 1; i <= lastIdx; i++) {
+                        var m = c.history[i];
+                        if (!m) continue;
+                        var isAi = (m.role === 'assistant' || m.role === 'char' || m.sender === 'char' || m.sender === 'ai' || (m.role && m.role !== 'user'));
+                        if (!isAi) continue;
+                        // 正在亮屏盯着当前角色聊天框时不重复弹系统通知；切到后台或息屏锁屏时正常弹
+                        if (inChatRoom && curId === cKey) continue;
+
+                        var text = '';
+                        if (m.type === 'image' || m.image || m.imgUrl) text = '[图片]';
+                        else if (m.type === 'voice' || m.voiceUrl) text = '[语音]';
+                        else if (m.type === 'music' || m.song) text = '[音乐]';
+                        else text = String(m.content || m.text || '').replace(/<[^>]+>/g, '').trim();
+
+                        if (!text) continue;
+
+                        var uniqueTag = cKey + '_' + i + '_' + Date.now();
+                        if (cfg.showPreview) {
+                          var displayName = (c.remarkName || c.remark || c.nickname || c.netName || c.realName || c.name || 'AI').trim();
+                          var cleanAvatar = c.avatar || 'https://i.postimg.cc/WbKN356r/IMG-9990.jpg';
+                          sendIOSSystemNotification(displayName, text, cleanAvatar, uniqueTag);
+                        } else {
+                          sendIOSSystemNotification('Morri：', '你收到一条消息', 'https://i.postimg.cc/WbKN356r/IMG-9990.jpg', uniqueTag);
+                        }
+                      }
+                      lastMsgIdMap[cKey] = lastIdx;
+                    }
+                  });
+                }, 800);
               }
               
               // 顶部消息横幅弹窗开关守卫（精准拦截关闭弹窗的角色横幅）
