@@ -1175,6 +1175,55 @@ jobs:
             .ext-pk-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: #fff; padding: 9px 11px; border-radius: 12px; margin-bottom: 6px; box-shadow: 0 0 0 1px rgba(0,0,0,.05); }
             .ext-pk-txt { flex: 1; min-width: 0; font-size: 12px; color: #222; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
             .ext-pk-del { flex: none; border: 0; background: #f6eaea; color: #c95a5a; border-radius: 10px; padding: 4px 9px; font-size: 11px; cursor: pointer; }
+
+            /* 自定义菜单弹窗与输入框上方图钉快捷栏 */
+            .ext-cm-sheet { position: fixed; inset: 0; z-index: 99992 !important; background: rgba(0,0,0,0.42); display: flex; flex-direction: column; justify-content: flex-end; }
+            .ext-cm-box { width: 100%; max-height: 82vh; background: #ffffff; color: #1c1d21; border-radius: 18px 18px 0 0; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 -8px 30px rgba(0,0,0,0.18); }
+            .ext-cm-top { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 14px 18px; border-bottom: 1px solid #f0f1f3; }
+            .ext-cm-top h3 { margin: 0; font-size: 16px; font-weight: 700; color: #1c1d21; }
+            .ext-cm-reset { border: 0; background: transparent; color: #8c9398; font-size: 15px; padding: 4px; cursor: pointer; }
+            .ext-cm-done { border: 0; background: transparent; color: #1677ff; font-size: 15px; font-weight: 600; padding: 4px; cursor: pointer; }
+            .ext-cm-tip { flex: none; padding: 10px 18px 8px; font-size: 12px; line-height: 1.5; color: #8c9398; background: #fafafa; border-bottom: 1px solid #f2f3f5; }
+            .ext-cm-list { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 4px 0 calc(20px + env(safe-area-inset-bottom, 0px)); }
+            .ext-cm-row { display: flex; align-items: center; gap: 12px; padding: 12px 18px; background: #ffffff; border-bottom: 1px solid #f5f6f8; touch-action: pan-y; }
+            .ext-cm-row.dragging { background: #f0f7ff; box-shadow: 0 4px 16px rgba(22,119,255,0.16); z-index: 10; position: relative; }
+            .ext-cm-chk { width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid #cfd4dc; background: #fff; color: #fff; display: flex; align-items: center; justify-content: center; flex: none; cursor: pointer; padding: 0; }
+            .ext-cm-chk.on { border-color: #1677ff; background: #1677ff; }
+            .ext-cm-ico { width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; color: #222; flex: none; }
+            .ext-cm-ico svg { width: 21px; height: 21px; }
+            .ext-cm-info { flex: 1; min-width: 0; }
+            .ext-cm-name { font-size: 15px; font-weight: 500; color: #1c1d21; }
+            .ext-cm-desc { font-size: 11.5px; color: #8c9398; margin-top: 2px; line-height: 1.35; }
+            .ext-cm-pin { width: 32px; height: 32px; border-radius: 9px; border: 0; background: #f3f4f6; color: #9aa0a6; display: flex; align-items: center; justify-content: center; flex: none; cursor: pointer; padding: 0; }
+            .ext-cm-pin.on { background: #e6f2ff; color: #1677ff; }
+            .ext-cm-drag { width: 32px; height: 32px; border-radius: 9px; border: 0; background: #f3f4f6; color: #8c9398; display: flex; align-items: center; justify-content: center; flex: none; cursor: grab; touch-action: none; padding: 0; }
+
+            /* 面板底部「显示其余功能」折叠条 */
+            .ext-panel-more-bar { grid-column: 1 / -1; text-align: center; padding: 10px 0 4px; font-size: 12.5px; color: #8c9398; cursor: pointer; user-select: none; }
+
+            /* 输入框上方图钉快捷胶囊栏 */
+            #ext-pinned-panel-bar {
+              display: none; align-items: center; gap: 8px;
+              padding: 6px 12px; overflow-x: auto; -webkit-overflow-scrolling: touch;
+              background: transparent; z-index: 40; box-sizing: border-box;
+            }
+            #ext-pinned-panel-bar::-webkit-scrollbar { display: none; }
+            #ext-pinned-panel-bar.visible { display: flex !important; }
+            .ext-pin-pill {
+              flex: none; display: inline-flex; align-items: center; gap: 5px;
+              height: 30px; padding: 0 11px; border-radius: 15px;
+              background: #ffffff; border: 1px solid rgba(0,0,0,0.08);
+              box-shadow: 0 1px 4px rgba(0,0,0,0.05);
+              color: #222; font-size: 12.5px; font-weight: 500; cursor: pointer; white-space: nowrap;
+            }
+            .ext-pin-pill:active { transform: scale(0.96); background: #f2f3f5; }
+            .ext-pin-pill svg { width: 14px; height: 14px; flex: none; }
+            html[data-ui="dark"] .ext-cm-box, body.dark-mode .ext-cm-box, body.dark .ext-cm-box { background: #1c1c1e; color: #f2f2f7; }
+            html[data-ui="dark"] .ext-cm-row, body.dark-mode .ext-cm-row, body.dark .ext-cm-row { background: #1c1c1e; border-bottom-color: rgba(255,255,255,0.07); }
+            html[data-ui="dark"] .ext-cm-name, body.dark-mode .ext-cm-name, body.dark .ext-cm-name,
+            html[data-ui="dark"] .ext-cm-ico, body.dark-mode .ext-cm-ico, body.dark .ext-cm-ico { color: #f2f2f7; }
+            html[data-ui="dark"] .ext-cm-tip, body.dark-mode .ext-cm-tip, body.dark .ext-cm-tip { background: #141416; border-bottom-color: rgba(255,255,255,0.07); }
+            html[data-ui="dark"] .ext-pin-pill, body.dark-mode .ext-pin-pill, body.dark .ext-pin-pill { background: #2c2c2e; border-color: rgba(255,255,255,0.1); color: #f2f2f7; }
           </style>
           EOF
 
@@ -2338,7 +2387,8 @@ jobs:
                   );
                 }, true);
               }
-                            // ═══════════════════════════════════════════════════════
+
+              // ═══════════════════════════════════════════════════════
               // 一起听状态追踪（区分 waiting 未同意取消 vs active 正式退出）、互斥锁定与控歌指令
               // ═══════════════════════════════════════════════════════
               window.__extTogetherState = window.__extTogetherState || null;
@@ -4503,135 +4553,312 @@ jobs:
               }
 
               // ═══════════════════════════════════════════════════════
-              // 展开面板自定义菜单（自由添加/编辑/删除按钮，置于面板末尾）
+              // 展开面板「自定义菜单」（勾选显示/收起、长按拖动排序、图钉置顶到输入框上方）
               // ═══════════════════════════════════════════════════════
-              function getCustomPanelItems() {
+              var PANEL_CFG_KEY = 'uwu_ext_panel_menu_cfg_v1';
+              var showRestPanelItems = false;
+
+              function getPanelMenuConfig() {
                 try {
-                  var arr = JSON.parse(localStorage.getItem('uwu_ext_custom_panel_items') || 'null');
-                  if (Array.isArray(arr)) return arr;
+                  var raw = JSON.parse(localStorage.getItem(PANEL_CFG_KEY) || 'null');
+                  if (raw && typeof raw === 'object') {
+                    return {
+                      order: Array.isArray(raw.order) ? raw.order : [],
+                      hidden: Array.isArray(raw.hidden) ? raw.hidden : [],
+                      pinned: Array.isArray(raw.pinned) ? raw.pinned : []
+                    };
+                  }
                 } catch (e) {}
-                if (typeof db !== 'undefined' && Array.isArray(db.customPanelItems)) return db.customPanelItems;
-                return [];
+                return { order: [], hidden: [], pinned: [] };
               }
 
-              function saveCustomPanelItems(list) {
-                try { localStorage.setItem('uwu_ext_custom_panel_items', JSON.stringify(list)); } catch (e) {}
+              function savePanelMenuConfig(cfg) {
+                try { localStorage.setItem(PANEL_CFG_KEY, JSON.stringify(cfg)); } catch (e) {}
                 if (typeof db !== 'undefined' && db) {
-                  db.customPanelItems = list;
+                  db.panelMenuConfig = cfg;
                   if (typeof saveData === 'function') try { saveData(); } catch (e) {}
                 }
               }
 
-              function executeCustomPanelItem(item) {
-                if (!item) return;
-                if (typeof showPanel === 'function') showPanel('none');
-                var chat = getCurrentPrivateChat();
-                if (item.mode === 'url') {
-                  var u = String(item.payload || '').trim();
-                  if (!u) return;
-                  if (!/^https?:\/\//i.test(u)) u = 'https://' + u;
-                  window.open(u, '_blank');
+              var PANEL_ITEM_DESCS = {
+                '我怀疑你是...': '只在和还没被识破的小号、或陌生人聊天时出现',
+                '跳转时间': '要在聊天设置「时间模式」选「自定义」才会出现',
+                '继续回应': '「以角色身份发送」开着时不出现',
+                '重新生成': '「以角色身份发送」开着时不出现',
+                '羁绊卡': '和 TA 开启羁绊空间后才会出现'
+              };
+
+              function getAllPanelFeatureNodes(grid) {
+                if (!grid) return [];
+                return Array.from(grid.children).filter(function(el) {
+                  return el.classList && el.classList.contains('expansion-item') && el.id !== 'ext-panel-customize-btn';
+                });
+              }
+
+              function getItemKeyAndMeta(el) {
+                var nameEl = el.querySelector('.expansion-item-name, span:last-child');
+                var label = nameEl ? nameEl.textContent.trim() : (el.textContent || '').trim();
+                var key = el.id || ('item_' + label);
+                var iconEl = el.querySelector('.expansion-item-icon');
+                var iconHtml = iconEl ? iconEl.innerHTML : '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/></svg>';
+                return { key: key, label: label, iconHtml: iconHtml, desc: PANEL_ITEM_DESCS[label] || '', el: el };
+              }
+
+              function renderPinnedInputBar() {
+                var inputEl = document.getElementById('message-input');
+                var grid = document.querySelector('#chat-expansion-panel .expansion-grid');
+                if (!inputEl || !grid) return;
+                var inputBar = inputEl.closest('.chat-input-container, .chat-input-wrapper, .chat-input-bar, .input-area') || inputEl.parentElement;
+                if (!inputBar || !inputBar.parentElement) return;
+
+                var bar = document.getElementById('ext-pinned-panel-bar');
+                if (!bar) {
+                  bar = document.createElement('div');
+                  bar.id = 'ext-pinned-panel-bar';
+                  inputBar.parentElement.insertBefore(bar, inputBar);
+                }
+
+                var cfg = getPanelMenuConfig();
+                if (!cfg.pinned.length) {
+                  bar.classList.remove('visible');
+                  bar.innerHTML = '';
                   return;
                 }
-                if (!chat) {
-                  if (typeof showToast === 'function') showToast('该快捷指令仅支持在私聊中使用');
+
+                var allMeta = getAllPanelFeatureNodes(grid).map(getItemKeyAndMeta);
+                var metaMap = {};
+                allMeta.forEach(function(m) { metaMap[m.key] = m; metaMap[m.label] = m; });
+
+                var pillsHtml = '';
+                cfg.pinned.forEach(function(pk) {
+                  var m = metaMap[pk];
+                  if (!m) return;
+                  pillsHtml += '<button type="button" class="ext-pin-pill" data-pin-trigger="' + escHtml(m.key) + '">' + m.iconHtml + '<span>' + escHtml(m.label) + '</span></button>';
+                });
+
+                if (!pillsHtml) {
+                  bar.classList.remove('visible');
+                  bar.innerHTML = '';
                   return;
                 }
-                if (item.mode === 'system') {
-                  var sysTxt = String(item.payload || '').trim();
-                  if (!sysTxt) return;
-                  pushHiddenContext(chat, sysTxt, '已触发：' + (item.name || '自定义指令'));
-                  if (typeof saveData === 'function') saveData();
-                  return;
+
+                bar.innerHTML = pillsHtml;
+                bar.classList.add('visible');
+                bar.querySelectorAll('[data-pin-trigger]').forEach(function(btn) {
+                  btn.addEventListener('click', function(e) {
+                    e.preventDefault(); e.stopPropagation();
+                    var targetKey = btn.dataset.pinTrigger;
+                    var curNodes = getAllPanelFeatureNodes(grid).map(getItemKeyAndMeta);
+                    var hit = curNodes.find(function(x) { return x.key === targetKey || x.label === targetKey; });
+                    if (hit && hit.el) hit.el.click();
+                  });
+                });
+              }
+
+              function applyPanelMenuLayout(grid) {
+                if (!grid) return;
+                var cfg = getPanelMenuConfig();
+                var items = getAllPanelFeatureNodes(grid).map(getItemKeyAndMeta);
+                if (!items.length) return;
+
+                if (cfg.order.length) {
+                  items.sort(function(a, b) {
+                    var ia = cfg.order.indexOf(a.key);
+                    if (ia < 0) ia = cfg.order.indexOf(a.label);
+                    var ib = cfg.order.indexOf(b.key);
+                    if (ib < 0) ib = cfg.order.indexOf(b.label);
+                    if (ia < 0 && ib < 0) return 0;
+                    if (ia < 0) return 1;
+                    if (ib < 0) return -1;
+                    return ia - ib;
+                  });
                 }
-                var sendTxt = String(item.payload || '').trim();
-                if (!sendTxt) return;
-                var inp = document.getElementById('message-input');
-                var sendBtn = document.getElementById('send-btn') || document.querySelector('.send-btn, [data-action="send"]');
-                if (inp) {
-                  inp.value = sendTxt;
-                  inp.dispatchEvent(new Event('input', { bubbles: true }));
-                  if (sendBtn) sendBtn.click();
+
+                var hiddenSet = new Set(cfg.hidden);
+                var hiddenCount = 0;
+
+                items.forEach(function(it) {
+                  var isHidden = hiddenSet.has(it.key) || hiddenSet.has(it.label);
+                  if (isHidden) {
+                    hiddenCount++;
+                    it.el.style.display = showRestPanelItems ? '' : 'none';
+                  } else {
+                    it.el.style.display = '';
+                  }
+                  grid.appendChild(it.el);
+                });
+
+                var cfgBtn = document.getElementById('ext-panel-customize-btn');
+                if (!cfgBtn) {
+                  cfgBtn = document.createElement('div');
+                  cfgBtn.className = 'expansion-item';
+                  cfgBtn.id = 'ext-panel-customize-btn';
+                  cfgBtn.innerHTML = '<div class="expansion-item-icon"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h10M4 18h16"/><circle cx="18" cy="12" r="2.2"/></svg></div><span class="expansion-item-name">自定义菜单</span>';
+                  cfgBtn.addEventListener('click', function(e) {
+                    e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+                    openCustomPanelManagerModal();
+                  }, true);
                 }
+                grid.appendChild(cfgBtn);
+
+                var oldMoreBar = grid.querySelector('.ext-panel-more-bar');
+                if (oldMoreBar) oldMoreBar.remove();
+                if (hiddenCount > 0) {
+                  var moreBar = document.createElement('div');
+                  moreBar.className = 'ext-panel-more-bar';
+                  moreBar.textContent = showRestPanelItems ? '收起其余功能 ▲' : ('显示其余功能 (' + hiddenCount + ') ▼');
+                  moreBar.addEventListener('click', function(e) {
+                    e.preventDefault(); e.stopPropagation();
+                    showRestPanelItems = !showRestPanelItems;
+                    applyPanelMenuLayout(grid);
+                  });
+                  grid.appendChild(moreBar);
+                }
+
+                renderPinnedInputBar();
               }
 
               function openCustomPanelManagerModal() {
+                var grid = document.querySelector('#chat-expansion-panel .expansion-grid');
+                if (!grid) return;
                 if (typeof showPanel === 'function') showPanel('none');
-                var editId = null;
-                function renderManager() {
-                  var items = getCustomPanelItems();
-                  var listHtml = items.length ? items.map(function(it) {
-                    var modeTag = it.mode === 'system' ? '后台指令' : (it.mode === 'url' ? '打开链接' : '发送消息');
-                    return '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;background:#fff;padding:9px 11px;border-radius:12px;margin-bottom:8px;box-shadow:0 0 0 1px rgba(0,0,0,.05);">' +
-                      '<div style="width:32px;height:32px;border-radius:8px;background:#f1f3f4;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:700;flex:none;">' + escHtml(it.icon || '✦') + '</div>' +
-                      '<div style="flex:1;min-width:0;"><div style="font-size:13px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + escHtml(it.name) + ' <span style="font-size:10px;font-weight:500;color:#888;background:#f1f3f4;padding:1px 6px;border-radius:6px;">' + modeTag + '</span></div>' +
-                      '<div style="font-size:11px;color:#888;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:2px;">' + escHtml(it.payload) + '</div></div>' +
-                      '<button type="button" data-cp-edit="' + escHtml(it.id) + '" style="border:0;background:#f1f3f4;color:#333;border-radius:8px;padding:4px 8px;font-size:11px;cursor:pointer;">编辑</button>' +
-                      '<button type="button" data-cp-del="' + escHtml(it.id) + '" style="border:0;background:#f6eaea;color:#c95a5a;border-radius:8px;padding:4px 8px;font-size:11px;cursor:pointer;">删</button></div>';
-                  }).join('') : '<div class="ext-cempty" style="padding:14px 0;">暂无自定义按钮，在下方添加一个吧</div>';
 
-                  var target = editId ? items.find(function(x) { return x.id === editId; }) : null;
-                  var curMode = target ? target.mode : 'send';
-                  var html = '<div class="ext-cmodal-head"><div><h3>自定义面板菜单</h3><div class="ext-cmodal-sub">添加的按钮会显示在聊天加号面板末尾</div></div><button type="button" class="ext-cmodal-close" id="cp-close">' + SVG.close + '</button></div>' +
-                    '<div class="ext-cmodal-body">' + listHtml +
-                    '<div style="border-top:1px solid #eee;margin-top:10px;padding-top:10px;">' +
-                    '<div style="display:flex;gap:8px;margin-bottom:8px;">' +
-                    '<input type="text" id="cp-icon" class="ext-cinp" style="width:68px;text-align:center;" maxlength="4" placeholder="图标" value="' + escHtml(target ? target.icon : '✦') + '">' +
-                    '<input type="text" id="cp-name" class="ext-cinp" style="flex:1;" maxlength="8" placeholder="按钮名称（如：拍一拍）" value="' + escHtml(target ? target.name : '') + '">' +
+                var cfg = getPanelMenuConfig();
+                var rawItems = getAllPanelFeatureNodes(grid).map(getItemKeyAndMeta);
+                if (cfg.order.length) {
+                  rawItems.sort(function(a, b) {
+                    var ia = cfg.order.indexOf(a.key); if (ia < 0) ia = cfg.order.indexOf(a.label);
+                    var ib = cfg.order.indexOf(b.key); if (ib < 0) ib = cfg.order.indexOf(b.label);
+                    if (ia < 0 && ib < 0) return 0;
+                    if (ia < 0) return 1;
+                    if (ib < 0) return -1;
+                    return ia - ib;
+                  });
+                }
+
+                var draftItems = rawItems.map(function(it) {
+                  return {
+                    key: it.key,
+                    label: it.label,
+                    iconHtml: it.iconHtml,
+                    desc: it.desc,
+                    checked: !(cfg.hidden.indexOf(it.key) >= 0 || cfg.hidden.indexOf(it.label) >= 0),
+                    pinned: (cfg.pinned.indexOf(it.key) >= 0 || cfg.pinned.indexOf(it.label) >= 0)
+                  };
+                });
+
+                var oldSheet = document.getElementById('ext-cm-sheet');
+                if (oldSheet) oldSheet.remove();
+                var sheet = document.createElement('div');
+                sheet.id = 'ext-cm-sheet';
+                sheet.className = 'ext-cm-sheet';
+
+                var PIN_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M16 3H8v2h1v5.5L7 13v2h4v6l1 1 1-1v-6h4v-2l-2-2.5V5h1V3z"/></svg>';
+                var GRIP_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></svg>';
+                var CHK_SVG = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
+
+                function renderSheet() {
+                  var rowsHtml = draftItems.map(function(it, idx) {
+                    return '<div class="ext-cm-row" data-idx="' + idx + '">' +
+                      '<button type="button" class="ext-cm-chk' + (it.checked ? ' on' : '') + '" data-cm-chk="' + idx + '">' + (it.checked ? CHK_SVG : '') + '</button>' +
+                      '<div class="ext-cm-ico">' + it.iconHtml + '</div>' +
+                      '<div class="ext-cm-info"><div class="ext-cm-name">' + escHtml(it.label) + '</div>' + (it.desc ? '<div class="ext-cm-desc">' + escHtml(it.desc) + '</div>' : '') + '</div>' +
+                      '<button type="button" class="ext-cm-pin' + (it.pinned ? ' on' : '') + '" data-cm-pin="' + idx + '">' + PIN_SVG + '</button>' +
+                      '<button type="button" class="ext-cm-drag" data-cm-drag="' + idx + '">' + GRIP_SVG + '</button>' +
+                    '</div>';
+                  }).join('');
+
+                  sheet.innerHTML = '<div class="ext-cm-box">' +
+                    '<div class="ext-cm-top">' +
+                      '<button type="button" class="ext-cm-reset" id="ext-cm-reset">重置</button>' +
+                      '<h3>自定义菜单</h3>' +
+                      '<button type="button" class="ext-cm-done" id="ext-cm-done">完成</button>' +
                     '</div>' +
-                    '<select id="cp-mode" class="ext-cinp" style="margin-bottom:8px;">' +
-                    '<option value="send"' + (curMode === 'send' ? ' selected' : '') + '>点击直接发送消息文本</option>' +
-                    '<option value="system"' + (curMode === 'system' ? ' selected' : '') + '>点击注入后台指令（触发AI动作）</option>' +
-                    '<option value="url"' + (curMode === 'url' ? ' selected' : '') + '>点击打开网页链接</option>' +
-                    '</select>' +
-                    '<input type="text" id="cp-payload" class="ext-cinp" placeholder="输入发送内容 / 指令 / 网址" value="' + escHtml(target ? target.payload : '') + '">' +
-                    '</div></div>' +
-                    '<div class="ext-cmodal-foot">' + (editId ? '<button type="button" id="cp-cancel-edit" class="ext-cbtn ghost">取消编辑</button>' : '') + '<button type="button" id="cp-save" class="ext-cbtn">' + (editId ? '保存修改' : '添加到面板') + '</button></div>';
+                    '<div class="ext-cm-tip">勾选要显示的功能，长按右侧把手拖动排序；没勾的会收进菜单底部的「显示其余功能」。点图钉可把常用功能放到输入框上方，一点就用。</div>' +
+                    '<div class="ext-cm-list" id="ext-cm-list">' + rowsHtml + '</div>' +
+                  '</div>';
 
-                  showCenterModal(html, function(ov, close) {
-                    ov.querySelector('#cp-close').addEventListener('click', close);
-                    var cancelBtn = ov.querySelector('#cp-cancel-edit');
-                    if (cancelBtn) cancelBtn.addEventListener('click', function() { editId = null; renderManager(); });
-                    ov.querySelectorAll('[data-cp-edit]').forEach(function(b) {
-                      b.addEventListener('click', function() { editId = b.dataset.cpEdit; renderManager(); });
+                  sheet.querySelector('#ext-cm-reset').addEventListener('click', function() {
+                    savePanelMenuConfig({ order: [], hidden: [], pinned: [] });
+                    showRestPanelItems = false;
+                    sheet.remove();
+                    applyPanelMenuLayout(grid);
+                    if (typeof showToast === 'function') showToast('已重置菜单');
+                  });
+
+                  sheet.querySelector('#ext-cm-done').addEventListener('click', function() {
+                    var nextCfg = {
+                      order: draftItems.map(function(x) { return x.key; }),
+                      hidden: draftItems.filter(function(x) { return !x.checked; }).map(function(x) { return x.key; }),
+                      pinned: draftItems.filter(function(x) { return x.pinned; }).map(function(x) { return x.key; })
+                    };
+                    savePanelMenuConfig(nextCfg);
+                    sheet.remove();
+                    applyPanelMenuLayout(grid);
+                    if (typeof showToast === 'function') showToast('自定义菜单已保存');
+                  });
+
+                  sheet.querySelectorAll('[data-cm-chk]').forEach(function(btn) {
+                    btn.addEventListener('click', function() {
+                      var i = Number(btn.dataset.cmChk);
+                      draftItems[i].checked = !draftItems[i].checked;
+                      renderSheet();
                     });
-                    ov.querySelectorAll('[data-cp-del]').forEach(function(b) {
-                      b.addEventListener('click', function() {
-                        var next = getCustomPanelItems().filter(function(x) { return x.id !== b.dataset.cpDel; });
-                        saveCustomPanelItems(next);
-                        if (editId === b.dataset.cpDel) editId = null;
-                        initExtraPanelBtns();
-                        renderManager();
-                      });
+                  });
+
+                  sheet.querySelectorAll('[data-cm-pin]').forEach(function(btn) {
+                    btn.addEventListener('click', function() {
+                      var i = Number(btn.dataset.cmPin);
+                      draftItems[i].pinned = !draftItems[i].pinned;
+                      renderSheet();
                     });
-                    ov.querySelector('#cp-save').addEventListener('click', function() {
-                      var icon = ov.querySelector('#cp-icon').value.trim() || '✦';
-                      var name = ov.querySelector('#cp-name').value.trim();
-                      var mode = ov.querySelector('#cp-mode').value;
-                      var payload = ov.querySelector('#cp-payload').value.trim();
-                      if (!name || !payload) {
-                        if (typeof showToast === 'function') showToast('请填写按钮名称和触发内容');
-                        return;
+                  });
+
+                  var listEl = sheet.querySelector('#ext-cm-list');
+                  var draggingIdx = -1;
+                  listEl.querySelectorAll('[data-cm-drag]').forEach(function(handle) {
+                    handle.addEventListener('touchstart', function(e) {
+                      if (e.touches.length !== 1) return;
+                      draggingIdx = Number(handle.dataset.cmDrag);
+                      var row = handle.closest('.ext-cm-row');
+                      if (row) row.classList.add('dragging');
+                    }, { passive: true });
+
+                    handle.addEventListener('touchmove', function(e) {
+                      if (draggingIdx < 0 || e.touches.length !== 1) return;
+                      if (e.cancelable) e.preventDefault();
+                      var touchY = e.touches[0].clientY;
+                      var rows = Array.from(listEl.querySelectorAll('.ext-cm-row'));
+                      for (var r = 0; r < rows.length; r++) {
+                        if (r === draggingIdx) continue;
+                        var rect = rows[r].getBoundingClientRect();
+                        if (touchY > rect.top && touchY < rect.bottom) {
+                          var movedItem = draftItems.splice(draggingIdx, 1)[0];
+                          draftItems.splice(r, 0, movedItem);
+                          draggingIdx = r;
+                          renderSheet();
+                          var newRows = listEl.querySelectorAll('.ext-cm-row');
+                          if (newRows[draggingIdx]) newRows[draggingIdx].classList.add('dragging');
+                          break;
+                        }
                       }
-                      var list = getCustomPanelItems();
-                      if (editId) {
-                        var hit = list.find(function(x) { return x.id === editId; });
-                        if (hit) { hit.icon = icon; hit.name = name; hit.mode = mode; hit.payload = payload; }
-                        editId = null;
-                      } else {
-                        list.push({ id: 'cp_' + Date.now(), icon: icon, name: name, mode: mode, payload: payload });
-                      }
-                      saveCustomPanelItems(list);
-                      initExtraPanelBtns();
-                      if (typeof showToast === 'function') showToast('面板菜单已更新');
-                      renderManager();
+                    }, { passive: false });
+
+                    handle.addEventListener('touchend', function() {
+                      draggingIdx = -1;
+                      listEl.querySelectorAll('.ext-cm-row').forEach(function(r) { r.classList.remove('dragging'); });
                     });
                   });
                 }
-                renderManager();
+
+                sheet.addEventListener('click', function(e) {
+                  if (e.target === sheet) sheet.remove();
+                });
+                document.body.appendChild(sheet);
+                renderSheet();
               }
 
-              // 展开面板补齐 + 末尾自定义菜单
+              // 展开面板补齐 + 应用自定义排序/折叠/图钉快捷栏
               function initExtraPanelBtns() {
                 initCardInteractions();
                 initSmartStickerSuggestBar();
@@ -4671,31 +4898,7 @@ jobs:
                 if (!qnBtn.dataset.boundTrueQn) { qnBtn.dataset.boundTrueQn = '1'; qnBtn.addEventListener('click', function(e) { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); openTrueQnModal(); }, true); }
                 grid.appendChild(fileBtn); grid.appendChild(locBtn); grid.appendChild(cardBtn); grid.appendChild(voteBtn); grid.appendChild(qnBtn);
 
-                // 清理并重新追加「自定义菜单项」与末尾「自定义」管理入口
-                grid.querySelectorAll('.ext-custom-panel-node').forEach(function(el) { el.remove(); });
-                var oldCfgBtn = document.getElementById('ext-panel-customize-btn');
-                if (oldCfgBtn) oldCfgBtn.remove();
-
-                getCustomPanelItems().forEach(function(item) {
-                  var node = document.createElement('div');
-                  node.className = 'expansion-item ext-custom-panel-node';
-                  node.innerHTML = '<div class="expansion-item-icon" style="font-size:20px;font-weight:700;">' + escHtml(item.icon || '✦') + '</div><span class="expansion-item-name">' + escHtml(item.name) + '</span>';
-                  node.addEventListener('click', function(e) {
-                    e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
-                    executeCustomPanelItem(item);
-                  }, true);
-                  grid.appendChild(node);
-                });
-
-                var cfgBtn = document.createElement('div');
-                cfgBtn.className = 'expansion-item';
-                cfgBtn.id = 'ext-panel-customize-btn';
-                cfgBtn.innerHTML = '<div class="expansion-item-icon"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></div><span class="expansion-item-name">自定义</span>';
-                cfgBtn.addEventListener('click', function(e) {
-                  e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
-                  openCustomPanelManagerModal();
-                }, true);
-                grid.appendChild(cfgBtn);
+                applyPanelMenuLayout(grid);
               }
 
               // 音乐悬浮球自由拖动（收纳状态下也能上下拖动，点击展开后不自动缩回）
@@ -4809,6 +5012,7 @@ jobs:
                   setTimeout(restoreTypingIndicatorIfActive, 40);
                   setTimeout(initSmartStickerSuggestBar, 40);
                   setTimeout(hideMusicMemoryBubblesInDom, 40);
+                  setTimeout(initExtraPanelBtns, 40);
                   return;
                 }
                 document.body.classList.remove('in-chat-room');
@@ -5027,14 +5231,14 @@ jobs:
                 var expPanel = document.getElementById('chat-expansion-panel');
                 if (expPanel && !expPanel.dataset.extObs) {
                   expPanel.dataset.extObs = '1';
-                  new MutationObserver(function(muts) {
-                    var hasExternal = muts.some(function(m) {
-                      return Array.from(m.addedNodes || []).some(function(n) {
-                        return n.nodeType === 1 && !n.classList.contains('ext-custom-panel-node') && n.id !== 'ext-panel-customize-btn';
-                      });
-                    });
-                    if (hasExternal) setTimeout(initExtraPanelBtns, 20);
-                  }).observe(expPanel, { childList: true, subtree: true });
+                  var panelObsLock = false;
+                  new MutationObserver(function() {
+                    if (panelObsLock) return;
+                    panelObsLock = true;
+                    setTimeout(function() {
+                      try { initExtraPanelBtns(); } finally { panelObsLock = false; }
+                    }, 50);
+                  }).observe(expPanel, { childList: true });
                 }
                 safeRun(injectChatSettingsEnhancements);
                 var settingsScr = document.getElementById('chat-settings-screen');
@@ -5071,10 +5275,12 @@ jobs:
                     var area = document.getElementById('message-area'), inputEl = document.getElementById('message-input');
                     var inputBar = inputEl ? (inputEl.closest('.chat-input-container, .chat-input-wrapper, .chat-input-bar, .input-area') || inputEl.parentElement) : null;
                     var panel = document.getElementById('chat-expansion-panel');
+                    var pinBar = document.getElementById('ext-pinned-panel-bar');
                     if (inputBar) {
                       inputBar.style.transform = '';
                       inputBar.style.bottom = '';
                     }
+                    if (pinBar) pinBar.style.transform = '';
                     if (panel) panel.style.transform = '';
                     if (area) {
                       area.style.paddingBottom = area.dataset.origPadBottom ? (area.dataset.origPadBottom + 'px') : '';
@@ -5095,9 +5301,11 @@ jobs:
                     var area = document.getElementById('message-area'), inputEl = document.getElementById('message-input');
                     var inputBar = inputEl ? (inputEl.closest('.chat-input-container, .chat-input-wrapper, .chat-input-bar, .input-area') || inputEl.parentElement) : null;
                     var panel = document.getElementById('chat-expansion-panel');
+                    var pinBar = document.getElementById('ext-pinned-panel-bar');
                     var suggestBar = document.getElementById('ext-sticker-suggest-bar');
                     var val = 'translateY(-' + nextH + 'px)';
                     if (inputBar) { inputBar.style.transition = 'transform 0.22s cubic-bezier(0.2, 0.9, 0.3, 1)'; inputBar.style.transform = val; }
+                    if (pinBar) { pinBar.style.transition = 'transform 0.22s cubic-bezier(0.2, 0.9, 0.3, 1)'; pinBar.style.transform = val; }
                     if (panel) panel.style.transform = val;
                     if (suggestBar && suggestBar.classList.contains('visible') && inputEl) setTimeout(function() { positionSuggestBar(suggestBar, inputEl); }, 230);
                     if (area) {
