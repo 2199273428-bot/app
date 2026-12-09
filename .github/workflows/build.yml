@@ -1197,7 +1197,12 @@ jobs:
             .ext-cm-pin.on { background: #e6f2ff; color: #1677ff; }
             .ext-cm-drag { width: 36px; height: 36px; border-radius: 9px; border: 0; background: #f3f4f6; color: #8c9398; display: flex; align-items: center; justify-content: center; flex: none; cursor: grab; touch-action: none; padding: 0; }
 
-            /* 展开面板横向分页轨道（每页严格 8 个，支持左右滑动与分页圆点） */
+                        /* 展开面板横向分页轨道（每页严格 8 个，左右滑动翻页，不露边缘） */
+            #chat-expansion-panel {
+              padding-left: 0 !important;
+              padding-right: 0 !important;
+              overflow-x: hidden !important;
+            }
             #ext-panel-pages-track {
               display: flex !important;
               flex-direction: row !important;
@@ -1206,6 +1211,7 @@ jobs:
               overflow-x: auto !important;
               overflow-y: hidden !important;
               scroll-snap-type: x mandatory !important;
+              touch-action: pan-x !important;
               -webkit-overflow-scrolling: touch !important;
               scrollbar-width: none !important;
             }
@@ -1215,6 +1221,8 @@ jobs:
               width: 100% !important;
               min-width: 100% !important;
               max-width: 100% !important;
+              padding: 4px 12px !important;
+              margin: 0 !important;
               scroll-snap-align: start !important;
               scroll-snap-stop: always !important;
               display: grid !important;
@@ -1228,7 +1236,7 @@ jobs:
               align-items: center !important;
               justify-content: center !important;
               gap: 6px !important;
-              padding: 6px 0 2px !important;
+              padding: 6px 0 4px !important;
               width: 100% !important;
             }
             #ext-panel-dots .ext-pdot {
@@ -1238,7 +1246,6 @@ jobs:
             #ext-panel-dots .ext-pdot.active {
               width: 14px; border-radius: 3px; background: rgba(0,0,0,0.48);
             }
-            .ext-panel-more-bar { width: 100%; text-align: center; padding: 6px 0 4px; font-size: 12.5px; color: #8c9398; cursor: pointer; user-select: none; }
 
             /* 输入框上方图钉快捷胶囊栏（固定高度不上下晃动、紧贴输入框） */
             #ext-pinned-panel-bar {
@@ -4682,12 +4689,14 @@ jobs:
                 });
               }
 
-              // ═══════════════════════════════════════════════════════
+                            // ═══════════════════════════════════════════════════════
               // 展开面板「自定义菜单」（每页 8 个左右滑动 + 连续长按拖动 + 固定图钉栏）
               // ═══════════════════════════════════════════════════════
               var PANEL_CFG_KEY = 'uwu_ext_panel_menu_cfg_v3';
-              var showRestPanelItems = false;
+              var CUSTOM_MENU_LABEL = '自定义菜单';
+              var CUSTOM_MENU_ICON_HTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h10M4 18h16"/><circle cx="18" cy="12" r="2.2"/></svg>';
               var __panelItemCache = new Map();
+              var __lastPanelLayoutSig = '';
 
               function getPanelMenuConfig() {
                 try {
@@ -4695,7 +4704,7 @@ jobs:
                   if (raw && typeof raw === 'object') {
                     return {
                       order: Array.isArray(raw.order) ? raw.order : [],
-                      hidden: Array.isArray(raw.hidden) ? raw.hidden : [],
+                      hidden: Array.isArray(raw.hidden) ? raw.hidden.filter(function(x) { return x !== CUSTOM_MENU_LABEL; }) : [],
                       pinned: Array.isArray(raw.pinned) ? raw.pinned : []
                     };
                   }
@@ -4704,6 +4713,10 @@ jobs:
               }
 
               function savePanelMenuConfig(cfg) {
+                if (cfg && Array.isArray(cfg.hidden)) {
+                  cfg.hidden = cfg.hidden.filter(function(x) { return x !== CUSTOM_MENU_LABEL; });
+                }
+                __lastPanelLayoutSig = '';
                 try { localStorage.setItem(PANEL_CFG_KEY, JSON.stringify(cfg)); } catch (e) {}
                 if (typeof db !== 'undefined' && db) {
                   db.panelMenuConfig = cfg;
@@ -4717,13 +4730,30 @@ jobs:
                 '红包', '存档', '文件', '发送定位', '名片', '投票', '问卷'
               ];
 
-              function collectAllPanelItems(panel) {
+              function ensureCustomMenuBtnNode(panel) {
+                var cfgBtn = (panel && panel.querySelector('#ext-panel-customize-btn')) || Array.from((panel || document).querySelectorAll('#chat-expansion-panel .expansion-item')).find(function(el) {
+                  return (el.textContent || '').trim() === CUSTOM_MENU_LABEL;
+                });
+                if (!cfgBtn) {
+                  cfgBtn = document.createElement('div');
+                  cfgBtn.className = 'expansion-item';
+                  cfgBtn.id = 'ext-panel-customize-btn';
+                  cfgBtn.setAttribute('role', 'button');
+                  cfgBtn.style.cursor = 'pointer';
+                  cfgBtn.innerHTML = '<div class="expansion-item-icon">' + CUSTOM_MENU_ICON_HTML + '</div><span class="expansion-item-name">' + CUSTOM_MENU_LABEL + '</span>';
+                }
+                cfgBtn.id = 'ext-panel-customize-btn';
+                cfgBtn.style.display = '';
+                return cfgBtn;
+              }
+
+              function collectAllPanelItems(panel, includeCustomMenu) {
                 if (!panel) return [];
                 var foundMap = new Map();
                 Array.from(panel.querySelectorAll('.expansion-item')).forEach(function(el) {
                   var nameEl = el.querySelector('.expansion-item-name, span:last-child');
                   var label = nameEl ? nameEl.textContent.trim() : (el.textContent || '').trim();
-                  if (!label || label === '自定义菜单' || el.id === 'ext-panel-customize-btn') return;
+                  if (!label || label === CUSTOM_MENU_LABEL || el.id === 'ext-panel-customize-btn') return;
                   if (PANEL_ONLY_LABELS.indexOf(label) < 0) return;
                   var iconEl = el.querySelector('.expansion-item-icon');
                   var iconHtml = iconEl ? iconEl.innerHTML : '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/></svg>';
@@ -4735,6 +4765,16 @@ jobs:
                     foundMap.set(label, Object.assign({}, __panelItemCache.get(label), { el: null }));
                   }
                 });
+                if (includeCustomMenu) {
+                  var cmEl = ensureCustomMenuBtnNode(panel);
+                  foundMap.set(CUSTOM_MENU_LABEL, {
+                    key: CUSTOM_MENU_LABEL,
+                    label: CUSTOM_MENU_LABEL,
+                    iconHtml: CUSTOM_MENU_ICON_HTML,
+                    el: cmEl,
+                    lockedVisible: true
+                  });
+                }
                 return Array.from(foundMap.values());
               }
 
@@ -4761,9 +4801,10 @@ jobs:
                   return;
                 }
 
-                var allItems = panel ? collectAllPanelItems(panel) : [];
+                var allItems = panel ? collectAllPanelItems(panel, true) : [];
                 var metaMap = {};
                 allItems.forEach(function(m) { metaMap[m.label] = m; });
+                metaMap[CUSTOM_MENU_LABEL] = { label: CUSTOM_MENU_LABEL, iconHtml: CUSTOM_MENU_ICON_HTML };
 
                 var pillsHtml = '';
                 cfg.pinned.forEach(function(pk) {
@@ -4787,6 +4828,10 @@ jobs:
                     e.preventDefault();
                     e.stopPropagation();
                     var targetLabel = btn.dataset.pinLabel;
+                    if (targetLabel === CUSTOM_MENU_LABEL) {
+                      openCustomPanelManagerModal();
+                      return;
+                    }
                     var p = document.getElementById('chat-expansion-panel');
                     if (!p) return;
                     var targetNode = Array.from(p.querySelectorAll('.expansion-item')).find(function(el) {
@@ -4798,15 +4843,68 @@ jobs:
                 });
               }
 
-              // 按自定义顺序与勾选状态重排为横向滑动分页（严格每页 8 个）
-              function applyPanelMenuLayout(panel) {
+              // 绑定轨道原生横向滑动翻页（阻止底包拦截手势）
+              function bindTrackHorizontalSwipe(track) {
+                if (!track || track.dataset.swipeBound === '1') return;
+                track.dataset.swipeBound = '1';
+                var startX = 0, startY = 0, startScroll = 0, swiping = false;
+
+                track.addEventListener('touchstart', function(e) {
+                  if (!e.touches || e.touches.length !== 1) return;
+                  startX = e.touches[0].clientX;
+                  startY = e.touches[0].clientY;
+                  startScroll = track.scrollLeft;
+                  swiping = false;
+                }, { passive: true });
+
+                track.addEventListener('touchmove', function(e) {
+                  if (!e.touches || e.touches.length !== 1) return;
+                  var dx = e.touches[0].clientX - startX;
+                  var dy = e.touches[0].clientY - startY;
+                  if (!swiping && Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy)) {
+                    swiping = true;
+                  }
+                  if (swiping) {
+                    e.stopPropagation();
+                    track.scrollLeft = startScroll - dx;
+                  }
+                }, { passive: true });
+
+                track.addEventListener('touchend', function(e) {
+                  if (!swiping) return;
+                  e.stopPropagation();
+                  swiping = false;
+                  var w = track.clientWidth || 1;
+                  var dx = (e.changedTouches && e.changedTouches[0]) ? (e.changedTouches[0].clientX - startX) : 0;
+                  var basePage = Math.round(startScroll / w);
+                  var total = Math.max(1, track.children.length);
+                  var nextPage = basePage;
+                  if (dx < -36 && basePage < total - 1) nextPage = basePage + 1;
+                  else if (dx > 36 && basePage > 0) nextPage = basePage - 1;
+                  track.scrollTo({ left: nextPage * w, behavior: 'smooth' });
+                }, { passive: true });
+
+                track.addEventListener('scroll', function() {
+                  var w = track.clientWidth || 1;
+                  var curPage = Math.round(track.scrollLeft / w);
+                  var dbEl = document.getElementById('ext-panel-dots');
+                  if (dbEl) {
+                    Array.from(dbEl.children).forEach(function(el, i) {
+                      el.classList.toggle('active', i === curPage);
+                    });
+                  }
+                }, { passive: true });
+              }
+
+              // 按自定义顺序与勾选状态重排为横向滑动分页（严格每页 8 个，不显示未勾选项）
+              function applyPanelMenuLayout(panel, forceRebuild) {
                 if (!panel) panel = document.getElementById('chat-expansion-panel');
                 if (!panel) return;
                 var allGrids = Array.from(panel.querySelectorAll('.expansion-grid'));
                 if (!allGrids.length) return;
 
                 var cfg = getPanelMenuConfig();
-                var allItems = collectAllPanelItems(panel).filter(function(it) { return !!it.el; });
+                var allItems = collectAllPanelItems(panel, true).filter(function(it) { return !!it.el; });
 
                 if (cfg.order.length) {
                   allItems.sort(function(a, b) {
@@ -4820,52 +4918,48 @@ jobs:
                 }
 
                 var hiddenSet = new Set(cfg.hidden);
+                hiddenSet.delete(CUSTOM_MENU_LABEL);
+
                 var visibleNodes = [];
-                var hiddenNodes = [];
-
                 allItems.forEach(function(it) {
-                  it.el.style.display = '';
-                  if (hiddenSet.has(it.label)) hiddenNodes.push(it.el);
-                  else visibleNodes.push(it.el);
+                  if (it.label !== CUSTOM_MENU_LABEL && hiddenSet.has(it.label)) {
+                    it.el.style.display = 'none';
+                  } else {
+                    it.el.style.display = '';
+                    visibleNodes.push(it.el);
+                  }
                 });
 
-                var displayList = showRestPanelItems ? visibleNodes.concat(hiddenNodes) : visibleNodes.slice();
-
-                var cfgBtn = panel.querySelector('#ext-panel-customize-btn') || Array.from(panel.querySelectorAll('.expansion-item')).find(function(el) {
-                  return (el.textContent || '').trim() === '自定义菜单';
-                });
-                if (!cfgBtn) {
-                  cfgBtn = document.createElement('div');
-                  cfgBtn.className = 'expansion-item';
-                  cfgBtn.id = 'ext-panel-customize-btn';
-                  cfgBtn.setAttribute('role', 'button');
-                  cfgBtn.style.cursor = 'pointer';
-                  cfgBtn.innerHTML = '<div class="expansion-item-icon"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h10M4 18h16"/><circle cx="18" cy="12" r="2.2"/></svg></div><span class="expansion-item-name">自定义菜单</span>';
-                }
-                cfgBtn.id = 'ext-panel-customize-btn';
-                cfgBtn.style.display = '';
-                displayList.push(cfgBtn);
-
+                var sig = visibleNodes.map(function(n) { return (n.textContent || '').trim(); }).join('|') + '::' + cfg.pinned.join(',');
                 var track = document.getElementById('ext-panel-pages-track');
+                if (!forceRebuild && track && track.parentElement === panel && __lastPanelLayoutSig === sig) {
+                  renderPinnedInputBar();
+                  return;
+                }
+                __lastPanelLayoutSig = sig;
+
                 if (!track) {
                   track = document.createElement('div');
                   track.id = 'ext-panel-pages-track';
                   panel.insertBefore(track, panel.firstChild);
+                } else if (track.parentElement !== panel) {
+                  panel.insertBefore(track, panel.firstChild);
                 }
                 track.innerHTML = '';
+                bindTrackHorizontalSwipe(track);
 
                 Array.from(panel.children).forEach(function(child) {
-                  if (child !== track && child.id !== 'ext-panel-dots' && !child.classList.contains('ext-panel-more-bar')) {
+                  if (child !== track && child.id !== 'ext-panel-dots') {
                     child.style.display = 'none';
                   }
                 });
 
                 var pageSize = 8;
-                var totalPages = Math.max(1, Math.ceil(displayList.length / pageSize));
+                var totalPages = Math.max(1, Math.ceil(visibleNodes.length / pageSize));
                 for (var pIdx = 0; pIdx < totalPages; pIdx++) {
                   var pageGrid = document.createElement('div');
                   pageGrid.className = 'expansion-grid ext-panel-page-grid';
-                  var slice = displayList.slice(pIdx * pageSize, (pIdx + 1) * pageSize);
+                  var slice = visibleNodes.slice(pIdx * pageSize, (pIdx + 1) * pageSize);
                   slice.forEach(function(node) { pageGrid.appendChild(node); });
                   track.appendChild(pageGrid);
                 }
@@ -4895,35 +4989,6 @@ jobs:
                   dotsBar.style.display = 'none';
                 }
 
-                if (!track.dataset.dotScrollBound) {
-                  track.dataset.dotScrollBound = '1';
-                  track.addEventListener('scroll', function() {
-                    var w = track.clientWidth || 1;
-                    var curPage = Math.round(track.scrollLeft / w);
-                    var dbEl = document.getElementById('ext-panel-dots');
-                    if (dbEl) {
-                      Array.from(dbEl.children).forEach(function(el, i) {
-                        el.classList.toggle('active', i === curPage);
-                      });
-                    }
-                  }, { passive: true });
-                }
-
-                var oldMoreBar = panel.querySelector('.ext-panel-more-bar');
-                if (oldMoreBar) oldMoreBar.remove();
-                if (hiddenNodes.length > 0) {
-                  var moreBar = document.createElement('div');
-                  moreBar.className = 'ext-panel-more-bar';
-                  moreBar.textContent = showRestPanelItems ? '收起其余功能 ▲' : ('显示其余功能 (' + hiddenNodes.length + ') ▼');
-                  moreBar.addEventListener('click', function(e) {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    showRestPanelItems = !showRestPanelItems;
-                    applyPanelMenuLayout(panel);
-                  });
-                  panel.appendChild(moreBar);
-                }
-
                 renderPinnedInputBar();
               }
 
@@ -4940,7 +5005,7 @@ jobs:
                   if (!item) return false;
                   var nameEl = item.querySelector('.expansion-item-name, span:last-child');
                   var txt = nameEl ? nameEl.textContent.trim() : (item.textContent || '').trim();
-                  return txt === '自定义菜单';
+                  return txt === CUSTOM_MENU_LABEL;
                 }
 
                 function triggerOpen(e) {
@@ -4970,13 +5035,13 @@ jobs:
                 window.addEventListener('click', triggerOpen, true);
               }
 
-              // 自定义菜单弹窗（支持按住右侧把手连续上下拖动排序，不销毁节点）
+              // 自定义菜单弹窗（「自定义菜单」本身不可取消勾选，仅支持拖动排序或图钉置顶）
               function openCustomPanelManagerModal() {
                 var panel = document.getElementById('chat-expansion-panel');
                 if (!panel) return;
 
                 var cfg = getPanelMenuConfig();
-                var rawItems = collectAllPanelItems(panel);
+                var rawItems = collectAllPanelItems(panel, true);
 
                 if (cfg.order.length) {
                   rawItems.sort(function(a, b) {
@@ -4990,11 +5055,13 @@ jobs:
                 }
 
                 var draftItems = rawItems.map(function(it) {
+                  var isLocked = (it.label === CUSTOM_MENU_LABEL);
                   return {
                     key: it.label,
                     label: it.label,
                     iconHtml: it.iconHtml,
-                    checked: cfg.hidden.indexOf(it.label) < 0,
+                    lockedVisible: isLocked,
+                    checked: isLocked ? true : (cfg.hidden.indexOf(it.label) < 0),
                     pinned: cfg.pinned.indexOf(it.label) >= 0
                   };
                 });
@@ -5012,10 +5079,13 @@ jobs:
                 var CHK_SVG = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
 
                 var rowsHtml = draftItems.map(function(it) {
+                  var chkHtml = it.lockedVisible
+                    ? '<span class="ext-cm-chk on" style="opacity:0.38;cursor:not-allowed;" title="不可隐藏">' + CHK_SVG + '</span>'
+                    : '<button type="button" class="ext-cm-chk' + (it.checked ? ' on' : '') + '">' + (it.checked ? CHK_SVG : '') + '</button>';
                   return '<div class="ext-cm-row" data-label="' + escHtml(it.label) + '">' +
-                    '<button type="button" class="ext-cm-chk' + (it.checked ? ' on' : '') + '">' + (it.checked ? CHK_SVG : '') + '</button>' +
+                    chkHtml +
                     '<div class="ext-cm-ico">' + it.iconHtml + '</div>' +
-                    '<div class="ext-cm-info"><div class="ext-cm-name">' + escHtml(it.label) + '</div></div>' +
+                    '<div class="ext-cm-info"><div class="ext-cm-name">' + escHtml(it.label) + (it.lockedVisible ? '<span style="font-size:11px;color:#9aa0a6;margin-left:6px;font-weight:400;">不可隐藏</span>' : '') + '</div></div>' +
                     '<button type="button" class="ext-cm-pin' + (it.pinned ? ' on' : '') + '">' + PIN_SVG + '</button>' +
                     '<button type="button" class="ext-cm-drag">' + GRIP_SVG + '</button>' +
                   '</div>';
@@ -5027,18 +5097,18 @@ jobs:
                     '<h3>自定义菜单</h3>' +
                     '<button type="button" class="ext-cm-done" id="ext-cm-done">完成</button>' +
                   '</div>' +
-                  '<div class="ext-cm-tip">勾选要显示的功能，按住右侧把手上下拖动排序；没勾的会收进菜单底部的「显示其余功能」。点图钉可把常用功能放到输入框上方，一点就用。</div>' +
+                  '<div class="ext-cm-tip">勾选要显示的功能（未勾选的将直接隐藏），按住右侧把手上下拖动排序。点图钉可把常用功能放到输入框上方，一点就用。</div>' +
                   '<div class="ext-cm-list" id="ext-cm-list">' + rowsHtml + '</div>' +
                 '</div>';
 
                 var listEl = sheet.querySelector('#ext-cm-list');
 
                 listEl.addEventListener('click', function(e) {
-                  var chkBtn = e.target.closest('.ext-cm-chk');
+                  var chkBtn = e.target.closest('button.ext-cm-chk');
                   if (chkBtn) {
                     var row1 = chkBtn.closest('.ext-cm-row');
                     var item1 = draftItems.find(function(x) { return x.label === row1.dataset.label; });
-                    if (item1) {
+                    if (item1 && !item1.lockedVisible) {
                       item1.checked = !item1.checked;
                       chkBtn.classList.toggle('on', item1.checked);
                       chkBtn.innerHTML = item1.checked ? CHK_SVG : '';
@@ -5130,9 +5200,8 @@ jobs:
 
                 sheet.querySelector('#ext-cm-reset').addEventListener('click', function() {
                   savePanelMenuConfig({ order: [], hidden: [], pinned: [] });
-                  showRestPanelItems = false;
                   sheet.remove();
-                  applyPanelMenuLayout(panel);
+                  applyPanelMenuLayout(panel, true);
                   if (typeof showToast === 'function') showToast('已重置菜单');
                 });
 
@@ -5142,12 +5211,12 @@ jobs:
                   draftItems.forEach(function(x) { itemMap[x.label] = x; });
                   var nextCfg = {
                     order: domOrderedLabels,
-                    hidden: domOrderedLabels.filter(function(lbl) { return itemMap[lbl] && !itemMap[lbl].checked; }),
+                    hidden: domOrderedLabels.filter(function(lbl) { return lbl !== CUSTOM_MENU_LABEL && itemMap[lbl] && !itemMap[lbl].checked; }),
                     pinned: domOrderedLabels.filter(function(lbl) { return itemMap[lbl] && itemMap[lbl].pinned; })
                   };
                   savePanelMenuConfig(nextCfg);
                   sheet.remove();
-                  applyPanelMenuLayout(panel);
+                  applyPanelMenuLayout(panel, true);
                   if (typeof showToast === 'function') showToast('自定义菜单已保存');
                 });
 
@@ -5157,8 +5226,8 @@ jobs:
                 document.body.appendChild(sheet);
               }
 
-              // 展开面板补齐 + 应用自定义排序/折叠/图钉快捷栏
-              function initExtraPanelBtns() {
+              // 展开面板补齐 + 应用自定义排序/隐藏/图钉快捷栏
+              function initExtraPanelBtns(forceRebuild) {
                 initCardInteractions();
                 initSmartStickerSuggestBar();
                 bindGlobalCustomMenuTrigger();
@@ -5217,7 +5286,7 @@ jobs:
                 }
                 if (!qnBtn.dataset.boundTrueQn) { qnBtn.dataset.boundTrueQn = '1'; qnBtn.addEventListener('click', function(e) { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); openTrueQnModal(); }, true); }
 
-                applyPanelMenuLayout(panel);
+                applyPanelMenuLayout(panel, !!forceRebuild);
               }
                             // 音乐悬浮球自由拖动（收纳状态下也能上下拖动，点击展开后不自动缩回）
               function setupMusicFloatDocking() {
@@ -5545,19 +5614,16 @@ jobs:
                   }).observe(document.body, { childList: true, subtree: true });
                 });
 
-                // C. 展开面板 + 设置增强（原地同步无闪烁）+ 偷看手机顶栏
+                 // C. 展开面板 + 设置增强（消除死循环监听，点击展开时按需刷新）+ 偷看手机顶栏
                 safeRun(initExtraPanelBtns);
                 var expPanel = document.getElementById('chat-expansion-panel');
-                if (expPanel && !expPanel.dataset.extObs) {
-                  expPanel.dataset.extObs = '1';
-                  var panelObsLock = false;
+                if (expPanel && !expPanel.dataset.extVisObs) {
+                  expPanel.dataset.extVisObs = '1';
                   new MutationObserver(function() {
-                    if (panelObsLock) return;
-                    panelObsLock = true;
-                    setTimeout(function() {
-                      try { initExtraPanelBtns(); } finally { panelObsLock = false; }
-                    }, 50);
-                  }).observe(expPanel, { childList: true });
+                    if (expPanel.classList.contains('active') || expPanel.classList.contains('visible') || expPanel.style.display === 'block' || expPanel.style.display === 'flex') {
+                      initExtraPanelBtns(false);
+                    }
+                  }).observe(expPanel, { attributes: true, attributeFilter: ['class', 'style'] });
                 }
                 safeRun(injectChatSettingsEnhancements);
                 var settingsScr = document.getElementById('chat-settings-screen');
