@@ -589,7 +589,7 @@ jobs:
               cursor: pointer !important;
             }
 
-            /* 1. 修复键盘弹起时消息/表情包遮挡底部输入栏 */
+                        /* 1. 修复键盘弹起时消息/表情包遮挡底部输入栏 */
             #chat-room-screen [class*="message"],
             #chat-room-screen [class*="msg-list"],
             #chat-room-screen [class*="chat-body"],
@@ -612,7 +612,6 @@ jobs:
               position: relative !important;
               z-index: 999 !important;
               background-color: #f7f7f7 !important;
-              transform: translateZ(0);
             }
             html[data-ui="dark"] #chat-room-screen [class*="input-bar"],
             html[data-ui="dark"] #chat-room-screen [class*="input-area"],
@@ -623,18 +622,31 @@ jobs:
               background-color: #1c1c1e !important;
             }
 
-            /* 2. 相册发送的图片放大为微信标准尺寸（自动排除头像与表情包） */
-            #chat-room-screen [class*="msg"] img:not(.avatar):not([class*="avatar"]):not([class*="sticker"]):not([class*="emoji"]):not([class*="icon"]),
-            #chat-room-screen [class*="message"] img:not(.avatar):not([class*="avatar"]):not([class*="sticker"]):not([class*="emoji"]):not([class*="icon"]),
-            #chat-room-screen [class*="bubble"] img:not(.avatar):not([class*="avatar"]):not([class*="sticker"]):not([class*="emoji"]):not([class*="icon"]) {
-              width: 190px !important;
-              max-width: 220px !important;
-              min-width: 150px !important;
+            /* 2. 保护输入栏图标不被误放大，同时让相册图片正常展示且不右移遮挡头像 */
+            #chat-room-screen [class*="input"] img,
+            #chat-room-screen [class*="footer"] img,
+            #chat-room-screen [class*="toolbar"] img,
+            #chat-room-screen button img {
+              width: auto !important;
               height: auto !important;
-              max-height: 280px !important;
-              border-radius: 10px !important;
+              min-width: 0 !important;
+              max-width: 28px !important;
+              max-height: 28px !important;
+            }
+
+            #chat-room-screen .msg-image,
+            #chat-room-screen .chat-image,
+            #chat-room-screen [class*="image-msg"] img,
+            #chat-room-screen [class*="msg-img"] img {
+              width: auto !important;
+              max-width: 170px !important;
+              min-width: 100px !important;
+              height: auto !important;
+              max-height: 240px !important;
+              border-radius: 8px !important;
               object-fit: cover !important;
               display: block !important;
+              margin: 0 !important;
             }
 
             /* 严禁未点开音乐前或点叉关闭后出现任何黑条/悬浮球 */
@@ -4218,14 +4230,14 @@ jobs:
                   return;
                 }
 
-                // 缩小头像至 34px，与「我的头像」比例一致
+                // 缩小头像至 24px，与「我的头像」比例一致
                 var row = document.createElement('div');
                 row.id = 'ext-char-net-avatar-row';
                 row.style.cssText = 'display:flex !important;flex-direction:row !important;align-items:center;justify-content:space-between;width:100% !important;min-height:52px;box-sizing:border-box;padding:10px 16px;border-bottom:1px solid rgba(0,0,0,0.06);cursor:pointer;background:transparent;';
                 row.innerHTML =
                   '<span style="font-size:15px;color:#111111;font-weight:400;line-height:1.4;white-space:nowrap;">角色的网络头像</span>' +
                   '<div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">' +
-                    '<img src="' + displaySrc + '" style="width:34px;height:34px;border-radius:50%;object-fit:cover;background:#e5e6eb;" />' +
+                    '<img src="' + displaySrc + '" style="width:24px;height:24px;border-radius:50%;object-fit:cover;background:#e5e6eb;" />' +
                     '<span style="font-size:14px;color:#c0c4cc;line-height:1;">›</span>' +
                   '</div>';
 
@@ -4312,46 +4324,31 @@ jobs:
                 return result;
               }
 
-              // 仅作用于黑胶中央圆盘，绝不碰歌单列表或其他歌曲封面
+                            // 安全写入黑胶盘面封面（绝不强行创建浮动大图遮挡音乐首页）
               function applyVinylCoverToPlayer(coverUrl) {
                 if (!coverUrl) return;
+                if (window.currentSong) {
+                  window.currentSong.cover = coverUrl;
+                  window.currentSong.pic = coverUrl;
+                }
                 var musicScreen = document.getElementById('music-standalone-screen');
                 if (!musicScreen) return;
 
-                // 1) 若播放器内置有 #vinyl-cover / .vinyl-cover / .disc-cover 且不在列表里
-                var directCover = musicScreen.querySelector('#vinyl-cover, .vinyl-cover, .disc-cover');
-                if (directCover && !directCover.closest('li, [class*="list"], [class*="playlist"], [class*="queue"]')) {
-                  if (directCover.tagName === 'IMG') {
-                    if (directCover.src !== coverUrl) directCover.src = coverUrl;
-                    directCover.style.display = 'block';
-                    directCover.style.objectFit = 'cover';
+                // 只修改底包原本就存在于黑胶盘面上的 img/背景元素，且确保它正处于可见的播放页中
+                var targets = musicScreen.querySelectorAll('#vinyl-cover, .vinyl-cover, .disc-cover, .record-cover, [class*="vinyl"] img, [class*="disc"] img');
+                targets.forEach(function(el) {
+                  if (el.closest('li, [class*="list"], [class*="playlist"], [class*="card"], [class*="rank"]')) return;
+                  var rect = el.getBoundingClientRect();
+                  if (rect.width === 0 || rect.height === 0) return;
+                  if (el.tagName === 'IMG') {
+                    if (el.src !== coverUrl) el.src = coverUrl;
+                    el.style.objectFit = 'cover';
                   } else {
-                    directCover.style.backgroundImage = 'url("' + coverUrl + '")';
-                    directCover.style.backgroundSize = 'cover';
-                    directCover.style.backgroundPosition = 'center';
+                    el.style.backgroundImage = 'url("' + coverUrl + '")';
+                    el.style.backgroundSize = 'cover';
+                    el.style.backgroundPosition = 'center';
                   }
-                  return;
-                }
-
-                // 2) 找到大黑胶圆盘容器（宽高大于 140px 的正圆元素），在正中央贴上封面
-                var discs = Array.from(musicScreen.querySelectorAll('[class*="vinyl"], [class*="disc"], [class*="turntable"]')).filter(function(el) {
-                  if (el.closest('li, [class*="list"], [class*="playlist"], [class*="queue"]')) return false;
-                  var r = el.getBoundingClientRect();
-                  return r.width >= 140 && r.height >= 140;
                 });
-                var disc = discs[0];
-                if (disc) {
-                  var customCover = disc.querySelector('#ext-vinyl-center-cover');
-                  if (!customCover) {
-                    if (window.getComputedStyle(disc).position === 'static') disc.style.position = 'relative';
-                    customCover = document.createElement('img');
-                    customCover.id = 'ext-vinyl-center-cover';
-                    customCover.style.cssText = 'position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:48%;height:48%;border-radius:50%;object-fit:cover;pointer-events:none;z-index:5;';
-                    disc.appendChild(customCover);
-                  }
-                  if (customCover.src !== coverUrl) customCover.src = coverUrl;
-                  customCover.style.display = 'block';
-                }
               }
 
               function showOpenMusicConfirmModal(onConfirm) {
@@ -4373,9 +4370,7 @@ jobs:
                   '</div>';
 
                 document.body.appendChild(ov);
-                ov.querySelector('#ext-om-cancel').onclick = function() {
-                  ov.remove();
-                };
+                ov.querySelector('#ext-om-cancel').onclick = function() { ov.remove(); };
                 ov.querySelector('#ext-om-continue').onclick = function() {
                   ov.remove();
                   if (typeof onConfirm === 'function') onConfirm();
@@ -4405,7 +4400,6 @@ jobs:
                         card.dataset.extBypassConfirm = '1';
                         card.click();
 
-                        // 播放器打开后前 2.5 秒持续守护黑胶封面，防止播放器初始化重绘将其抹掉
                         var guardCount = 0;
                         var guardTimer = setInterval(function() {
                           guardCount++;
@@ -4414,8 +4408,8 @@ jobs:
                             window.currentSong.lyrics = lrc;
                             if (typeof window.renderLyrics === 'function') window.renderLyrics(lrc);
                           }
-                          if (guardCount >= 10) clearInterval(guardTimer);
-                        }, 250);
+                          if (guardCount >= 8) clearInterval(guardTimer);
+                        }, 300);
                       });
                     }, true);
                   }
@@ -4464,12 +4458,9 @@ jobs:
                     var st = window.__extSharedTrackState;
                     if (st && st.cover) {
                       var curName = (window.currentSong && (window.currentSong.name || window.currentSong.title)) || '';
-                      // 仅当当前正在播放的就是那首分享歌曲时才保持黑胶封面，切到别的歌自动交还控制权
                       if (!curName || (st.title && st.title.indexOf(curName) >= 0) || (curName.indexOf(st.title) >= 0)) {
                         applyVinylCoverToPlayer(st.cover);
                       } else {
-                        var customCover = musicEl.querySelector('#ext-vinyl-center-cover');
-                        if (customCover) customCover.remove();
                         window.__extSharedTrackState = null;
                       }
                     }
@@ -4484,7 +4475,7 @@ jobs:
               initCharNetAvatarAndMusicEnrich();
 
               // ============================================================
-              // 3. 聊天图片全屏查看器（点击放大/缩小、双指缩放、单指拖动、转发给AI、保存手机）
+              // 3. 聊天图片全屏查看器（修复点击不触发的问题）
               // ============================================================
               function openWeChatImageViewer(imgSrc) {
                 if (!imgSrc) return;
@@ -4492,32 +4483,21 @@ jobs:
                 if (old) old.remove();
 
                 var scale = 1, lastScale = 1;
-                var posX = 0, posY = 0, lastPosX = 0, lastPosY = 0;
-                var startDist = 0;
-                var startX = 0, startY = 0;
-                var isPinching = false;
-                var moved = false;
-                var touchStartTime = 0;
+                var posX = 0, posY = 0;
+                var startDist = 0, startX = 0, startY = 0;
+                var isPinching = false, moved = false, touchStartTime = 0;
 
                 var viewer = document.createElement('div');
                 viewer.id = 'ext-wc-img-viewer';
                 viewer.style.cssText = 'position:fixed;inset:0;z-index:100000;background:#000000;display:flex;align-items:center;justify-content:center;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;';
-
                 viewer.innerHTML =
                   '<img id="ext-wc-viewer-img" src="' + imgSrc + '" style="max-width:100vw;max-height:100vh;object-fit:contain;transform-origin:center center;will-change:transform;pointer-events:none;" />' +
                   '<div id="ext-wc-viewer-actions" style="position:fixed;right:20px;bottom:calc(24px + env(safe-area-inset-bottom, 0px));display:flex;align-items:center;gap:14px;z-index:100001;">' +
-                    // 第一个 SVG：转发给其他 AI
                     '<button id="ext-wc-img-forward" type="button" title="转发" style="width:38px;height:38px;border-radius:50%;border:none;background:rgba(255,255,255,0.18);display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;">' +
-                      '<svg width="19" height="19" viewBox="0 0 24 24" fill="none">' +
-                        '<path d="M14 5L21 12L14 19V14.5C8.5 14.5 5 16.2 3 20C4 14 7.5 10 14 9.5V5Z" fill="#FFFFFF"/>' +
-                      '</svg>' +
+                      '<svg width="19" height="19" viewBox="0 0 24 24" fill="none"><path d="M14 5L21 12L14 19V14.5C8.5 14.5 5 16.2 3 20C4 14 7.5 10 14 9.5V5Z" fill="#FFFFFF"/></svg>' +
                     '</button>' +
-                    // 第二个 SVG：下载保存到手机
                     '<button id="ext-wc-img-download" type="button" title="保存图片" style="width:38px;height:38px;border-radius:50%;border:none;background:rgba(255,255,255,0.18);display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;">' +
-                      '<svg width="19" height="19" viewBox="0 0 24 24" fill="none">' +
-                        '<path d="M12 3V15M12 15L7.5 10.5M12 15L16.5 10.5" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>' +
-                        '<path d="M4 15V18C4 19.1046 4.89543 20 6 20H18C19.1046 20 20 19.1046 20 18V15" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>' +
-                      '</svg>' +
+                      '<svg width="19" height="19" viewBox="0 0 24 24" fill="none"><path d="M12 3V15M12 15L7.5 10.5M12 15L16.5 10.5" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 15V18C4 19.1046 4.89543 20 6 20H18C19.1046 20 20 19.1046 20 18V15" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
                     '</button>' +
                   '</div>';
 
@@ -4529,19 +4509,13 @@ jobs:
                   imgEl.style.transform = 'translate3d(' + posX + 'px, ' + posY + 'px, 0) scale(' + scale + ')';
                 }
 
-                function getDistance(t1, t2) {
-                  var dx = t1.clientX - t2.clientX;
-                  var dy = t1.clientY - t2.clientY;
-                  return Math.hypot(dx, dy);
-                }
-
                 viewer.addEventListener('touchstart', function(e) {
                   if (e.target.closest('#ext-wc-viewer-actions') || e.target.closest('#ext-wc-forward-sheet')) return;
                   touchStartTime = Date.now();
                   moved = false;
                   if (e.touches.length === 2) {
                     isPinching = true;
-                    startDist = getDistance(e.touches[0], e.touches[1]);
+                    startDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
                     lastScale = scale;
                   } else if (e.touches.length === 1) {
                     isPinching = false;
@@ -4555,19 +4529,16 @@ jobs:
                   if (e.touches.length === 2) {
                     isPinching = true;
                     moved = true;
-                    var dist = getDistance(e.touches[0], e.touches[1]);
+                    var dist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
                     scale = Math.min(Math.max(lastScale * (dist / startDist), 1), 5);
                     if (scale === 1) { posX = 0; posY = 0; }
                     updateTransform(false);
                   } else if (e.touches.length === 1 && !isPinching) {
                     var nx = e.touches[0].clientX - startX;
                     var ny = e.touches[0].clientY - startY;
-                    if (Math.abs(nx - posX) > 6 || Math.abs(ny - posY) > 6) {
-                      moved = true;
-                    }
+                    if (Math.abs(nx - posX) > 6 || Math.abs(ny - posY) > 6) moved = true;
                     if (scale > 1) {
-                      posX = nx;
-                      posY = ny;
+                      posX = nx; posY = ny;
                       updateTransform(false);
                     }
                   }
@@ -4576,33 +4547,22 @@ jobs:
                 viewer.addEventListener('touchend', function(e) {
                   if (e.target.closest('#ext-wc-viewer-actions') || e.target.closest('#ext-wc-forward-sheet')) return;
                   if (e.touches.length === 0) {
-                    if (scale <= 1.02) {
-                      scale = 1; posX = 0; posY = 0;
-                      updateTransform(true);
-                    }
-                    // 单指轻点且未拖动 -> 退出放大关闭查看器
-                    if (!moved && !isPinching && (Date.now() - touchStartTime) < 350) {
-                      viewer.remove();
-                    }
+                    if (scale <= 1.02) { scale = 1; posX = 0; posY = 0; updateTransform(true); }
+                    if (!moved && !isPinching && (Date.now() - touchStartTime) < 350) viewer.remove();
                     isPinching = false;
                   }
                 });
 
-                // 兼容桌面/非触摸点击关闭
                 viewer.addEventListener('click', function(e) {
                   if (e.target.closest('#ext-wc-viewer-actions') || e.target.closest('#ext-wc-forward-sheet')) return;
                   if (!moved) viewer.remove();
                 });
 
-                // 按钮 1：转发图片给其他 AI
                 viewer.querySelector('#ext-wc-img-forward').addEventListener('click', function(e) {
                   e.stopPropagation();
-                  showForwardImageToAISheet(imgSrc, function() {
-                    viewer.remove();
-                  });
+                  showForwardImageToAISheet(imgSrc, function() { viewer.remove(); });
                 });
 
-                // 按钮 2：下载保存到手机（兼容 iOS 系统相册分享面板与直接下载）
                 viewer.querySelector('#ext-wc-img-download').addEventListener('click', async function(e) {
                   e.stopPropagation();
                   try {
@@ -4621,50 +4581,36 @@ jobs:
                     var ext = (blob.type && blob.type.split('/')[1]) || 'png';
                     var fileName = 'image_' + Date.now() + '.' + ext;
                     var file = new File([blob], fileName, { type: blob.type || 'image/png' });
-
-                    // iOS Safari / IPA 优先调用原生分享面板（可直接点「存储图像」进手机相册）
                     if (navigator.canShare && navigator.canShare({ files: [file] })) {
                       await navigator.share({ files: [file] });
                       return;
                     }
                     var url = URL.createObjectURL(blob);
                     var a = document.createElement('a');
-                    a.href = url;
-                    a.download = fileName;
-                    document.body.appendChild(a);
-                    a.click();
-                    a.remove();
+                    a.href = url; a.download = fileName;
+                    document.body.appendChild(a); a.click(); a.remove();
                     setTimeout(function() { URL.revokeObjectURL(url); }, 2000);
                     if (typeof showToast === 'function') showToast('图片已保存');
                   } catch (err) {
-                    // 跨域图片兜底触发下载
                     var a2 = document.createElement('a');
-                    a2.href = imgSrc;
-                    a2.download = 'image_' + Date.now() + '.png';
-                    a2.target = '_blank';
-                    document.body.appendChild(a2);
-                    a2.click();
-                    a2.remove();
-                    if (typeof showToast === 'function') showToast('已触发保存，长按图片也可存入相册');
+                    a2.href = imgSrc; a2.download = 'image_' + Date.now() + '.png'; a2.target = '_blank';
+                    document.body.appendChild(a2); a2.click(); a2.remove();
+                    if (typeof showToast === 'function') showToast('已触发保存');
                   }
                 });
               }
 
-              // 转发给其他 AI 选择弹窗
               function showForwardImageToAISheet(imgSrc, onSent) {
                 var old = document.getElementById('ext-wc-forward-sheet');
                 if (old) old.remove();
-
                 var chars = (typeof db !== 'undefined' && Array.isArray(db.characters)) ? db.characters : [];
                 var sheet = document.createElement('div');
                 sheet.id = 'ext-wc-forward-sheet';
                 sheet.style.cssText = 'position:fixed;inset:0;z-index:100005;background:rgba(0,0,0,0.5);display:flex;align-items:flex-end;justify-content:center;';
-
                 var listHtml = chars.map(function(c) {
                   var name = c.remark || c.name || '未命名角色';
-                  var av = c.avatar || '';
                   return '<div class="ext-fwd-char-item" data-id="' + c.id + '" style="display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid rgba(0,0,0,0.06);cursor:pointer;">' +
-                    '<img src="' + av + '" style="width:40px;height:40px;border-radius:50%;object-fit:cover;background:#e5e6eb;" />' +
+                    '<img src="' + (c.avatar || '') + '" style="width:40px;height:40px;border-radius:50%;object-fit:cover;background:#e5e6eb;" />' +
                     '<span style="font-size:15px;color:#111;font-weight:500;">' + name + '</span>' +
                   '</div>';
                 }).join('') || '<div style="padding:24px;text-align:center;color:#999;font-size:14px;">暂无可转发的角色</div>';
@@ -4680,36 +4626,27 @@ jobs:
 
                 document.body.appendChild(sheet);
                 sheet.querySelector('#ext-fwd-close').onclick = function() { sheet.remove(); };
-                sheet.addEventListener('click', function(e) {
-                  if (e.target === sheet) sheet.remove();
-                });
-
+                sheet.addEventListener('click', function(e) { if (e.target === sheet) sheet.remove(); });
                 sheet.querySelectorAll('.ext-fwd-char-item').forEach(function(item) {
                   item.onclick = function() {
                     var targetId = item.dataset.id;
                     var targetChar = chars.find(function(c) { return String(c.id) === String(targetId); });
                     if (!targetChar) return;
                     if (!Array.isArray(targetChar.history)) targetChar.history = [];
-
-                    // 复用现有图片消息结构以完全兼容当前二改版渲染格式
                     var sampleImgMsg = null;
                     for (var i = 0; i < chars.length; i++) {
                       var h = chars[i].history || [];
                       sampleImgMsg = h.find(function(m) { return m && (m.type === 'image' || m.msgType === 'image' || m.image || m.imgUrl); });
                       if (sampleImgMsg) break;
                     }
-
                     var newMsg = sampleImgMsg ? Object.assign({}, sampleImgMsg) : { type: 'image' };
                     newMsg.id = 'msg_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
-                    newMsg.role = 'user';
-                    newMsg.sender = 'user';
-                    newMsg.timestamp = Date.now();
-                    newMsg.time = Date.now();
+                    newMsg.role = 'user'; newMsg.sender = 'user';
+                    newMsg.timestamp = Date.now(); newMsg.time = Date.now();
                     if ('content' in newMsg || !sampleImgMsg) newMsg.content = imgSrc;
                     if ('image' in newMsg || !sampleImgMsg) newMsg.image = imgSrc;
                     if ('imgUrl' in newMsg) newMsg.imgUrl = imgSrc;
                     if ('url' in newMsg) newMsg.url = imgSrc;
-
                     targetChar.history.push(newMsg);
                     if (typeof saveData === 'function') saveData();
                     if (typeof renderMessages === 'function' && String((typeof currentChatId !== 'undefined' && currentChatId) || window.currentChatId) === String(targetId)) {
@@ -4720,6 +4657,35 @@ jobs:
                     if (typeof onSent === 'function') onSent();
                   };
                 });
+              }
+
+              // 使用指针坐标命中检测，解决图片外层有遮罩/包裹导致点不开的问题
+              if (!window.__extChatImgViewerBound) {
+                window.__extChatImgViewerBound = true;
+                document.addEventListener('click', function(e) {
+                  var chatScreen = document.getElementById('chat-room-screen');
+                  if (!chatScreen || !chatScreen.contains(e.target)) return;
+                  if (e.target.closest('[class*="input"], [class*="footer"], [class*="header"], [class*="music-card"], [class*="song-card"], button')) return;
+
+                  var hitImg = e.target.tagName === 'IMG' ? e.target : null;
+                  if (!hitImg && typeof e.clientX === 'number') {
+                    var imgs = chatScreen.querySelectorAll('img');
+                    for (var i = 0; i < imgs.length; i++) {
+                      var im = imgs[i];
+                      var r = im.getBoundingClientRect();
+                      if (r.width >= 55 && r.height >= 55 && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) {
+                        hitImg = im;
+                        break;
+                      }
+                    }
+                  }
+                  if (!hitImg || !hitImg.src) return;
+                  if (hitImg.classList.contains('avatar') || hitImg.closest('[class*="avatar"], [class*="sticker"], [class*="emoji"]')) return;
+
+                  e.preventDefault();
+                  e.stopPropagation();
+                  openWeChatImageViewer(hitImg.currentSrc || hitImg.src);
+                }, true);
               }
 
               // 绑定聊天界面图片点击事件（排除头像与表情包）
