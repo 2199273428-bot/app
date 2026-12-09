@@ -2571,7 +2571,7 @@ jobs:
                 return db.characters.find(function(c) { return c && c.id === cid; }) || null;
               }
 
-                            function notifyAiUserExitedTogether(chat, wasWaiting) {
+              function notifyAiUserExitedTogether(chat, wasWaiting) {
                 if (!chat) return;
                 // 作废聊天记录里尚未响应的一起听邀请，防止 AI 后续回复时重新触发连接
                 if (Array.isArray(chat.history)) {
@@ -3533,7 +3533,7 @@ jobs:
                   }
                 }
                 if (lastInviteIdx < 0 || !inviteMsg || inviteMsg.__togReplyHandled) return;
-                var afterMsgs = chat.history.slice(lastInviteIdx + 1).filter(function(x) { return x && x.role === 'assistant'; });
+                var afterMsgs = chat.history.slice(lastInviteIdx + 1).filter(function(x) { return x && x.role === 'assistant' && !x.isTogetherMemory && !/^（Music一起听记忆）/.test(String(x.content || '')); });
                 if (!afterMsgs.length) return;
                 inviteMsg.__togReplyHandled = true;
                 var combinedReply = afterMsgs.map(function(x) { return String(x.content || ''); }).join(' ');
@@ -3579,7 +3579,7 @@ jobs:
                         renderSpecialCardIntoBubble(bubble, message, getCurrentPrivateChat());
                       }
                     } catch (e) {}
-                                        if (message && (message.isTogetherMemory || /^（Music一起听记忆）/.test(String(message.content || ''))) && el) {
+                    if (message && (message.isTogetherMemory || /^（Music一起听记忆）/.test(String(message.content || ''))) && el) {
                       el.style.display = 'none';
                     }
                     return el;
@@ -3603,6 +3603,10 @@ jobs:
                     for (var k = 1; k < dupCards.length; k++) dupCards[k].remove();
                     var msgId = wrapper.dataset.id; if (!msgId) return;
                     var msg = chat.history.find(function(m) { return m.id === msgId; }); if (!msg) return;
+                    if (msg.isTogetherMemory || /^（Music一起听记忆）/.test(String(msg.content || ''))) {
+                      wrapper.style.display = 'none';
+                      return;
+                    }
                     var bubble = wrapper.querySelector('.message-bubble, .bubble, .message-content');
                     renderSpecialCardIntoBubble(bubble, msg, chat);
                   });
