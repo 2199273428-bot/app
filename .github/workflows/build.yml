@@ -1176,7 +1176,7 @@ jobs:
             .ext-pk-txt { flex: 1; min-width: 0; font-size: 12px; color: #222; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
             .ext-pk-del { flex: none; border: 0; background: #f6eaea; color: #c95a5a; border-radius: 10px; padding: 4px 9px; font-size: 11px; cursor: pointer; }
 
-            /* 自定义菜单弹窗与输入框上方图钉快捷栏 */
+                        /* 自定义菜单弹窗与输入框上方图钉快捷栏 */
             .ext-cm-sheet { position: fixed !important; inset: 0 !important; z-index: 999999 !important; background: rgba(0,0,0,0.42); display: flex !important; flex-direction: column; justify-content: flex-end; }
             .ext-cm-box { width: 100%; max-height: 82vh; background: #ffffff; color: #1c1d21; border-radius: 18px 18px 0 0; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 -8px 30px rgba(0,0,0,0.18); }
             .ext-cm-top { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 14px 18px; border-bottom: 1px solid #f0f1f3; }
@@ -1184,36 +1184,91 @@ jobs:
             .ext-cm-reset { border: 0; background: transparent; color: #8c9398; font-size: 15px; padding: 4px; cursor: pointer; }
             .ext-cm-done { border: 0; background: transparent; color: #1677ff; font-size: 15px; font-weight: 600; padding: 4px; cursor: pointer; }
             .ext-cm-tip { flex: none; padding: 10px 18px 8px; font-size: 12px; line-height: 1.5; color: #8c9398; background: #fafafa; border-bottom: 1px solid #f2f3f5; }
-            .ext-cm-list { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 4px 0 calc(20px + env(safe-area-inset-bottom, 0px)); }
-            .ext-cm-row { display: flex; align-items: center; gap: 12px; padding: 12px 18px; background: #ffffff; border-bottom: 1px solid #f5f6f8; touch-action: pan-y; }
-            .ext-cm-row.dragging { background: #f0f7ff; box-shadow: 0 4px 16px rgba(22,119,255,0.16); z-index: 10; position: relative; }
+            .ext-cm-list { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 4px 0 calc(20px + env(safe-area-inset-bottom, 0px)); position: relative; }
+            .ext-cm-row { display: flex; align-items: center; gap: 12px; padding: 12px 18px; background: #ffffff; border-bottom: 1px solid #f5f6f8; user-select: none; -webkit-user-select: none; }
+            .ext-cm-row.dragging { background: #e8f3ff !important; box-shadow: 0 6px 20px rgba(22,119,255,0.22); z-index: 20; position: relative; transform: scale(1.015); }
             .ext-cm-chk { width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid #cfd4dc; background: #fff; color: #fff; display: flex; align-items: center; justify-content: center; flex: none; cursor: pointer; padding: 0; }
             .ext-cm-chk.on { border-color: #1677ff; background: #1677ff; }
             .ext-cm-ico { width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; color: #222; flex: none; }
             .ext-cm-ico svg { width: 21px; height: 21px; }
             .ext-cm-info { flex: 1; min-width: 0; }
             .ext-cm-name { font-size: 15px; font-weight: 500; color: #1c1d21; }
-            .ext-cm-desc { font-size: 11.5px; color: #8c9398; margin-top: 2px; line-height: 1.35; }
             .ext-cm-pin { width: 32px; height: 32px; border-radius: 9px; border: 0; background: #f3f4f6; color: #9aa0a6; display: flex; align-items: center; justify-content: center; flex: none; cursor: pointer; padding: 0; }
             .ext-cm-pin.on { background: #e6f2ff; color: #1677ff; }
-            .ext-cm-drag { width: 32px; height: 32px; border-radius: 9px; border: 0; background: #f3f4f6; color: #8c9398; display: flex; align-items: center; justify-content: center; flex: none; cursor: grab; touch-action: none; padding: 0; }
+            .ext-cm-drag { width: 36px; height: 36px; border-radius: 9px; border: 0; background: #f3f4f6; color: #8c9398; display: flex; align-items: center; justify-content: center; flex: none; cursor: grab; touch-action: none; padding: 0; }
 
-            /* 面板底部「显示其余功能」折叠条 */
-            .ext-panel-more-bar { width: 100%; text-align: center; padding: 8px 0 2px; font-size: 12.5px; color: #8c9398; cursor: pointer; user-select: none; }
+            /* 展开面板横向分页轨道（每页严格 8 个，支持左右滑动与分页圆点） */
+            #ext-panel-pages-track {
+              display: flex !important;
+              flex-direction: row !important;
+              flex-wrap: nowrap !important;
+              width: 100% !important;
+              overflow-x: auto !important;
+              overflow-y: hidden !important;
+              scroll-snap-type: x mandatory !important;
+              -webkit-overflow-scrolling: touch !important;
+              scrollbar-width: none !important;
+            }
+            #ext-panel-pages-track::-webkit-scrollbar { display: none !important; }
+            #ext-panel-pages-track .ext-panel-page-grid {
+              flex: 0 0 100% !important;
+              width: 100% !important;
+              min-width: 100% !important;
+              max-width: 100% !important;
+              scroll-snap-align: start !important;
+              scroll-snap-stop: always !important;
+              display: grid !important;
+              grid-template-columns: repeat(4, 1fr) !important;
+              grid-auto-rows: min-content !important;
+              align-content: start !important;
+              box-sizing: border-box !important;
+            }
+            #ext-panel-dots {
+              display: flex !important;
+              align-items: center !important;
+              justify-content: center !important;
+              gap: 6px !important;
+              padding: 6px 0 2px !important;
+              width: 100% !important;
+            }
+            #ext-panel-dots .ext-pdot {
+              width: 6px; height: 6px; border-radius: 50%;
+              background: rgba(0,0,0,0.18); transition: all 0.2s; cursor: pointer;
+            }
+            #ext-panel-dots .ext-pdot.active {
+              width: 14px; border-radius: 3px; background: rgba(0,0,0,0.48);
+            }
+            .ext-panel-more-bar { width: 100%; text-align: center; padding: 6px 0 4px; font-size: 12.5px; color: #8c9398; cursor: pointer; user-select: none; }
 
-            /* 输入框上方图钉快捷胶囊栏 */
+            /* 输入框上方图钉快捷胶囊栏（固定高度不上下晃动、紧贴输入框） */
             #ext-pinned-panel-bar {
-              display: none; align-items: center; gap: 8px; width: 100%;
-              padding: 7px 12px; overflow-x: auto; -webkit-overflow-scrolling: touch;
-              background: transparent; z-index: 45; box-sizing: border-box;
+              display: none;
+              flex: none !important;
+              align-items: center !important;
+              gap: 8px !important;
+              width: 100% !important;
+              height: 42px !important;
+              min-height: 42px !important;
+              max-height: 42px !important;
+              margin: 0 !important;
+              padding: 6px 12px !important;
+              overflow-x: auto !important;
+              overflow-y: hidden !important;
+              touch-action: pan-x !important;
+              overscroll-behavior: none !important;
+              -webkit-overflow-scrolling: touch !important;
+              background: var(--chat-input-bg, #f7f7f7) !important;
+              border-top: 1px solid rgba(0,0,0,0.04);
+              z-index: 45;
+              box-sizing: border-box !important;
             }
             #ext-pinned-panel-bar::-webkit-scrollbar { display: none; }
             #ext-pinned-panel-bar.visible { display: flex !important; }
             .ext-pin-pill {
-              flex: none; display: inline-flex; align-items: center; gap: 5px;
-              height: 30px; padding: 0 12px; border-radius: 15px;
+              flex: none !important; display: inline-flex !important; align-items: center; gap: 5px;
+              height: 28px; padding: 0 11px; border-radius: 14px;
               background: #ffffff; border: 1px solid rgba(0,0,0,0.08);
-              box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+              box-shadow: 0 1px 3px rgba(0,0,0,0.05);
               color: #1c1d21; font-size: 12.5px; font-weight: 500; cursor: pointer; white-space: nowrap;
             }
             .ext-pin-pill:active { transform: scale(0.95); background: #f2f3f5; }
@@ -1227,7 +1282,10 @@ jobs:
             html[data-ui="dark"] .ext-cm-name, body.dark-mode .ext-cm-name, body.dark .ext-cm-name,
             html[data-ui="dark"] .ext-cm-ico, body.dark-mode .ext-cm-ico, body.dark .ext-cm-ico { color: #f2f2f7; }
             html[data-ui="dark"] .ext-cm-tip, body.dark-mode .ext-cm-tip, body.dark .ext-cm-tip { background: #141416; border-bottom-color: rgba(255,255,255,0.07); }
+            html[data-ui="dark"] #ext-pinned-panel-bar, body.dark-mode #ext-pinned-panel-bar, body.dark #ext-pinned-panel-bar { background: #1c1c1e !important; border-top-color: rgba(255,255,255,0.06); }
             html[data-ui="dark"] .ext-pin-pill, body.dark-mode .ext-pin-pill, body.dark .ext-pin-pill { background: #2c2c2e; border-color: rgba(255,255,255,0.1); color: #f2f2f7; }
+            html[data-ui="dark"] #ext-panel-dots .ext-pdot, body.dark-mode #ext-panel-dots .ext-pdot, body.dark #ext-panel-dots .ext-pdot { background: rgba(255,255,255,0.22); }
+            html[data-ui="dark"] #ext-panel-dots .ext-pdot.active, body.dark-mode #ext-panel-dots .ext-pdot.active, body.dark #ext-panel-dots .ext-pdot.active { background: rgba(255,255,255,0.65); }
           </style>
           EOF
 
@@ -4625,7 +4683,7 @@ jobs:
               }
 
               // ═══════════════════════════════════════════════════════
-              // 展开面板「自定义菜单」（仅收录截图里的全部 23 个功能 + 分页重排 + 图钉置顶）
+              // 展开面板「自定义菜单」（每页 8 个左右滑动 + 连续长按拖动 + 固定图钉栏）
               // ═══════════════════════════════════════════════════════
               var PANEL_CFG_KEY = 'uwu_ext_panel_menu_cfg_v3';
               var showRestPanelItems = false;
@@ -4653,7 +4711,6 @@ jobs:
                 }
               }
 
-              // 仅收录你三张截图中的全部 23 个功能，不多加任何额外项
               var PANEL_ONLY_LABELS = [
                 '重回', '相册', '识图', '语音', '转账', '礼物', '剧情', '日记',
                 '管理', 'TA相册', '捕获', '隔空投送', '商城', '通话', '日历', '健康',
@@ -4663,30 +4720,25 @@ jobs:
               function collectAllPanelItems(panel) {
                 if (!panel) return [];
                 var foundMap = new Map();
-                var allNodes = Array.from(panel.querySelectorAll('.expansion-item'));
-                allNodes.forEach(function(el) {
+                Array.from(panel.querySelectorAll('.expansion-item')).forEach(function(el) {
                   var nameEl = el.querySelector('.expansion-item-name, span:last-child');
                   var label = nameEl ? nameEl.textContent.trim() : (el.textContent || '').trim();
                   if (!label || label === '自定义菜单' || el.id === 'ext-panel-customize-btn') return;
                   if (PANEL_ONLY_LABELS.indexOf(label) < 0) return;
                   var iconEl = el.querySelector('.expansion-item-icon');
                   var iconHtml = iconEl ? iconEl.innerHTML : '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/></svg>';
-                  var itemObj = { key: label, label: label, iconHtml: iconHtml, el: el };
-                  foundMap.set(label, itemObj);
+                  foundMap.set(label, { key: label, label: label, iconHtml: iconHtml, el: el });
                   __panelItemCache.set(label, { key: label, label: label, iconHtml: iconHtml });
                 });
-
-                // 补齐已缓存但暂未在当前页 DOM 出现的 23 项功能
                 PANEL_ONLY_LABELS.forEach(function(label) {
                   if (!foundMap.has(label) && __panelItemCache.has(label)) {
                     foundMap.set(label, Object.assign({}, __panelItemCache.get(label), { el: null }));
                   }
                 });
-
                 return Array.from(foundMap.values());
               }
 
-              // 输入框上方图钉快捷栏
+              // 固定在输入框正上方的图钉快捷栏
               function renderPinnedInputBar() {
                 var inputEl = document.getElementById('message-input');
                 var panel = document.getElementById('chat-expansion-panel');
@@ -4705,6 +4757,7 @@ jobs:
                 if (!cfg.pinned.length) {
                   bar.classList.remove('visible');
                   bar.innerHTML = '';
+                  inputBar.style.borderTop = '';
                   return;
                 }
 
@@ -4722,11 +4775,13 @@ jobs:
                 if (!pillsHtml) {
                   bar.classList.remove('visible');
                   bar.innerHTML = '';
+                  inputBar.style.borderTop = '';
                   return;
                 }
 
                 bar.innerHTML = pillsHtml;
                 bar.classList.add('visible');
+                inputBar.style.borderTop = 'none';
                 bar.querySelectorAll('[data-pin-label]').forEach(function(btn) {
                   btn.addEventListener('click', function(e) {
                     e.preventDefault();
@@ -4743,12 +4798,12 @@ jobs:
                 });
               }
 
-              // 按自定义排序和勾选重排多页网格
+              // 按自定义顺序与勾选状态重排为横向滑动分页（严格每页 8 个）
               function applyPanelMenuLayout(panel) {
                 if (!panel) panel = document.getElementById('chat-expansion-panel');
                 if (!panel) return;
-                var grids = Array.from(panel.querySelectorAll('.expansion-grid'));
-                if (!grids.length) return;
+                var allGrids = Array.from(panel.querySelectorAll('.expansion-grid'));
+                if (!allGrids.length) return;
 
                 var cfg = getPanelMenuConfig();
                 var allItems = collectAllPanelItems(panel).filter(function(it) { return !!it.el; });
@@ -4791,42 +4846,67 @@ jobs:
                 cfgBtn.style.display = '';
                 displayList.push(cfgBtn);
 
-                var pageSize = 8;
-                var totalPages = Math.max(1, Math.ceil(displayList.length / pageSize));
-                var pagesContainer = grids[0].parentElement;
-                var samplePage = grids[0].closest('.expansion-page') || grids[0];
-
-                while (panel.querySelectorAll('.expansion-grid').length < totalPages) {
-                  var clonedPage = samplePage.cloneNode(false);
-                  if (samplePage !== grids[0]) {
-                    var newGrid = grids[0].cloneNode(false);
-                    clonedPage.appendChild(newGrid);
-                  }
-                  pagesContainer.appendChild(clonedPage);
+                var track = document.getElementById('ext-panel-pages-track');
+                if (!track) {
+                  track = document.createElement('div');
+                  track.id = 'ext-panel-pages-track';
+                  panel.insertBefore(track, panel.firstChild);
                 }
+                track.innerHTML = '';
 
-                var updatedGrids = Array.from(panel.querySelectorAll('.expansion-grid'));
-                updatedGrids.forEach(function(g, pageIdx) {
-                  var pageWrapper = g.closest('.expansion-page') || g;
-                  if (pageIdx >= totalPages) {
-                    pageWrapper.style.display = 'none';
-                    return;
+                Array.from(panel.children).forEach(function(child) {
+                  if (child !== track && child.id !== 'ext-panel-dots' && !child.classList.contains('ext-panel-more-bar')) {
+                    child.style.display = 'none';
                   }
-                  pageWrapper.style.display = '';
-                  var slice = displayList.slice(pageIdx * pageSize, (pageIdx + 1) * pageSize);
-                  slice.forEach(function(node) { g.appendChild(node); });
                 });
 
-                var dotsWrap = panel.querySelector('.expansion-dots, .pagination-dots, [class*="dots"]');
-                if (dotsWrap && dotsWrap.children.length > 0) {
-                  var sampleDot = dotsWrap.children[0].cloneNode(false);
-                  sampleDot.classList.remove('active');
-                  while (dotsWrap.children.length < totalPages) {
-                    dotsWrap.appendChild(sampleDot.cloneNode(false));
+                var pageSize = 8;
+                var totalPages = Math.max(1, Math.ceil(displayList.length / pageSize));
+                for (var pIdx = 0; pIdx < totalPages; pIdx++) {
+                  var pageGrid = document.createElement('div');
+                  pageGrid.className = 'expansion-grid ext-panel-page-grid';
+                  var slice = displayList.slice(pIdx * pageSize, (pIdx + 1) * pageSize);
+                  slice.forEach(function(node) { pageGrid.appendChild(node); });
+                  track.appendChild(pageGrid);
+                }
+                track.scrollLeft = 0;
+
+                var dotsBar = document.getElementById('ext-panel-dots');
+                if (!dotsBar) {
+                  dotsBar = document.createElement('div');
+                  dotsBar.id = 'ext-panel-dots';
+                }
+                if (totalPages > 1) {
+                  var dotsHtml = '';
+                  for (var d = 0; d < totalPages; d++) {
+                    dotsHtml += '<span class="ext-pdot' + (d === 0 ? ' active' : '') + '" data-pdot="' + d + '"></span>';
                   }
-                  Array.from(dotsWrap.children).forEach(function(dot, idx) {
-                    dot.style.display = idx < totalPages ? '' : 'none';
+                  dotsBar.innerHTML = dotsHtml;
+                  dotsBar.style.display = 'flex';
+                  panel.appendChild(dotsBar);
+                  dotsBar.querySelectorAll('.ext-pdot').forEach(function(dot) {
+                    dot.addEventListener('click', function(e) {
+                      e.stopPropagation();
+                      var idx = Number(dot.dataset.pdot) || 0;
+                      track.scrollTo({ left: idx * track.clientWidth, behavior: 'smooth' });
+                    });
                   });
+                } else {
+                  dotsBar.style.display = 'none';
+                }
+
+                if (!track.dataset.dotScrollBound) {
+                  track.dataset.dotScrollBound = '1';
+                  track.addEventListener('scroll', function() {
+                    var w = track.clientWidth || 1;
+                    var curPage = Math.round(track.scrollLeft / w);
+                    var dbEl = document.getElementById('ext-panel-dots');
+                    if (dbEl) {
+                      Array.from(dbEl.children).forEach(function(el, i) {
+                        el.classList.toggle('active', i === curPage);
+                      });
+                    }
+                  }, { passive: true });
                 }
 
                 var oldMoreBar = panel.querySelector('.ext-panel-more-bar');
@@ -4847,7 +4927,7 @@ jobs:
                 renderPinnedInputBar();
               }
 
-              // 全局强力捕获点击「自定义菜单」
+              // 绑定「自定义菜单」点击
               function bindGlobalCustomMenuTrigger() {
                 if (window.__extCustomMenuGlobalBound) return;
                 window.__extCustomMenuGlobalBound = true;
@@ -4890,7 +4970,7 @@ jobs:
                 window.addEventListener('click', triggerOpen, true);
               }
 
-              // 打开自定义菜单弹窗（仅包含截图里的 23 个功能）
+              // 自定义菜单弹窗（支持按住右侧把手连续上下拖动排序，不销毁节点）
               function openCustomPanelManagerModal() {
                 var panel = document.getElementById('chat-expansion-panel');
                 if (!panel) return;
@@ -4931,105 +5011,150 @@ jobs:
                 var GRIP_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></svg>';
                 var CHK_SVG = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
 
-                function renderSheet() {
-                  var rowsHtml = draftItems.map(function(it, idx) {
-                    return '<div class="ext-cm-row" data-idx="' + idx + '">' +
-                      '<button type="button" class="ext-cm-chk' + (it.checked ? ' on' : '') + '" data-cm-chk="' + idx + '">' + (it.checked ? CHK_SVG : '') + '</button>' +
-                      '<div class="ext-cm-ico">' + it.iconHtml + '</div>' +
-                      '<div class="ext-cm-info"><div class="ext-cm-name">' + escHtml(it.label) + '</div></div>' +
-                      '<button type="button" class="ext-cm-pin' + (it.pinned ? ' on' : '') + '" data-cm-pin="' + idx + '">' + PIN_SVG + '</button>' +
-                      '<button type="button" class="ext-cm-drag" data-cm-drag="' + idx + '">' + GRIP_SVG + '</button>' +
-                    '</div>';
-                  }).join('');
-
-                  sheet.innerHTML = '<div class="ext-cm-box">' +
-                    '<div class="ext-cm-top">' +
-                      '<button type="button" class="ext-cm-reset" id="ext-cm-reset">重置</button>' +
-                      '<h3>自定义菜单</h3>' +
-                      '<button type="button" class="ext-cm-done" id="ext-cm-done">完成</button>' +
-                    '</div>' +
-                    '<div class="ext-cm-tip">勾选要显示的功能，长按右侧把手拖动排序；没勾的会收进菜单底部的「显示其余功能」。点图钉可把常用功能放到输入框上方，一点就用。</div>' +
-                    '<div class="ext-cm-list" id="ext-cm-list">' + rowsHtml + '</div>' +
+                var rowsHtml = draftItems.map(function(it) {
+                  return '<div class="ext-cm-row" data-label="' + escHtml(it.label) + '">' +
+                    '<button type="button" class="ext-cm-chk' + (it.checked ? ' on' : '') + '">' + (it.checked ? CHK_SVG : '') + '</button>' +
+                    '<div class="ext-cm-ico">' + it.iconHtml + '</div>' +
+                    '<div class="ext-cm-info"><div class="ext-cm-name">' + escHtml(it.label) + '</div></div>' +
+                    '<button type="button" class="ext-cm-pin' + (it.pinned ? ' on' : '') + '">' + PIN_SVG + '</button>' +
+                    '<button type="button" class="ext-cm-drag">' + GRIP_SVG + '</button>' +
                   '</div>';
+                }).join('');
 
-                  sheet.querySelector('#ext-cm-reset').addEventListener('click', function() {
-                    savePanelMenuConfig({ order: [], hidden: [], pinned: [] });
-                    showRestPanelItems = false;
-                    sheet.remove();
-                    applyPanelMenuLayout(panel);
-                    if (typeof showToast === 'function') showToast('已重置菜单');
-                  });
+                sheet.innerHTML = '<div class="ext-cm-box">' +
+                  '<div class="ext-cm-top">' +
+                    '<button type="button" class="ext-cm-reset" id="ext-cm-reset">重置</button>' +
+                    '<h3>自定义菜单</h3>' +
+                    '<button type="button" class="ext-cm-done" id="ext-cm-done">完成</button>' +
+                  '</div>' +
+                  '<div class="ext-cm-tip">勾选要显示的功能，按住右侧把手上下拖动排序；没勾的会收进菜单底部的「显示其余功能」。点图钉可把常用功能放到输入框上方，一点就用。</div>' +
+                  '<div class="ext-cm-list" id="ext-cm-list">' + rowsHtml + '</div>' +
+                '</div>';
 
-                  sheet.querySelector('#ext-cm-done').addEventListener('click', function() {
-                    var nextCfg = {
-                      order: draftItems.map(function(x) { return x.label; }),
-                      hidden: draftItems.filter(function(x) { return !x.checked; }).map(function(x) { return x.label; }),
-                      pinned: draftItems.filter(function(x) { return x.pinned; }).map(function(x) { return x.label; })
-                    };
-                    savePanelMenuConfig(nextCfg);
-                    sheet.remove();
-                    applyPanelMenuLayout(panel);
-                    if (typeof showToast === 'function') showToast('自定义菜单已保存');
-                  });
+                var listEl = sheet.querySelector('#ext-cm-list');
 
-                  sheet.querySelectorAll('[data-cm-chk]').forEach(function(btn) {
-                    btn.addEventListener('click', function() {
-                      var i = Number(btn.dataset.cmChk);
-                      draftItems[i].checked = !draftItems[i].checked;
-                      renderSheet();
-                    });
-                  });
+                listEl.addEventListener('click', function(e) {
+                  var chkBtn = e.target.closest('.ext-cm-chk');
+                  if (chkBtn) {
+                    var row1 = chkBtn.closest('.ext-cm-row');
+                    var item1 = draftItems.find(function(x) { return x.label === row1.dataset.label; });
+                    if (item1) {
+                      item1.checked = !item1.checked;
+                      chkBtn.classList.toggle('on', item1.checked);
+                      chkBtn.innerHTML = item1.checked ? CHK_SVG : '';
+                    }
+                    return;
+                  }
+                  var pinBtn = e.target.closest('.ext-cm-pin');
+                  if (pinBtn) {
+                    var row2 = pinBtn.closest('.ext-cm-row');
+                    var item2 = draftItems.find(function(x) { return x.label === row2.dataset.label; });
+                    if (item2) {
+                      item2.pinned = !item2.pinned;
+                      pinBtn.classList.toggle('on', item2.pinned);
+                    }
+                  }
+                });
 
-                  sheet.querySelectorAll('[data-cm-pin]').forEach(function(btn) {
-                    btn.addEventListener('click', function() {
-                      var i = Number(btn.dataset.cmPin);
-                      draftItems[i].pinned = !draftItems[i].pinned;
-                      renderSheet();
-                    });
-                  });
+                var activeDragRow = null;
+                var autoScrollTimer = null;
 
-                  var listEl = sheet.querySelector('#ext-cm-list');
-                  var draggingIdx = -1;
-                  listEl.querySelectorAll('[data-cm-drag]').forEach(function(handle) {
-                    handle.addEventListener('touchstart', function(e) {
-                      if (e.touches.length !== 1) return;
-                      draggingIdx = Number(handle.dataset.cmDrag);
-                      var row = handle.closest('.ext-cm-row');
-                      if (row) row.classList.add('dragging');
-                    }, { passive: true });
-
-                    handle.addEventListener('touchmove', function(e) {
-                      if (draggingIdx < 0 || e.touches.length !== 1) return;
-                      if (e.cancelable) e.preventDefault();
-                      var touchY = e.touches[0].clientY;
-                      var rows = Array.from(listEl.querySelectorAll('.ext-cm-row'));
-                      for (var r = 0; r < rows.length; r++) {
-                        if (r === draggingIdx) continue;
-                        var rect = rows[r].getBoundingClientRect();
-                        if (touchY > rect.top && touchY < rect.bottom) {
-                          var movedItem = draftItems.splice(draggingIdx, 1)[0];
-                          draftItems.splice(r, 0, movedItem);
-                          draggingIdx = r;
-                          renderSheet();
-                          var newRows = listEl.querySelectorAll('.ext-cm-row');
-                          if (newRows[draggingIdx]) newRows[draggingIdx].classList.add('dragging');
-                          break;
-                        }
-                      }
-                    }, { passive: false });
-
-                    handle.addEventListener('touchend', function() {
-                      draggingIdx = -1;
-                      listEl.querySelectorAll('.ext-cm-row').forEach(function(r) { r.classList.remove('dragging'); });
-                    });
-                  });
+                function stopAutoScroll() {
+                  if (autoScrollTimer) { clearInterval(autoScrollTimer); autoScrollTimer = null; }
                 }
+
+                function swapRowsByTouchY(touchY) {
+                  if (!activeDragRow) return;
+                  var rows = Array.from(listEl.querySelectorAll('.ext-cm-row'));
+                  var curIdx = rows.indexOf(activeDragRow);
+                  if (curIdx < 0) return;
+
+                  for (var r = 0; r < rows.length; r++) {
+                    if (r === curIdx) continue;
+                    var rect = rows[r].getBoundingClientRect();
+                    var midY = rect.top + rect.height / 2;
+                    if (r > curIdx && touchY > midY) {
+                      listEl.insertBefore(activeDragRow, rows[r].nextSibling);
+                      var movedDown = draftItems.splice(curIdx, 1)[0];
+                      draftItems.splice(r, 0, movedDown);
+                      break;
+                    } else if (r < curIdx && touchY < midY) {
+                      listEl.insertBefore(activeDragRow, rows[r]);
+                      var movedUp = draftItems.splice(curIdx, 1)[0];
+                      draftItems.splice(r, 0, movedUp);
+                      break;
+                    }
+                  }
+                }
+
+                listEl.addEventListener('touchstart', function(e) {
+                  var handle = e.target.closest('.ext-cm-drag');
+                  if (!handle || e.touches.length !== 1) return;
+                  activeDragRow = handle.closest('.ext-cm-row');
+                  if (activeDragRow) {
+                    activeDragRow.classList.add('dragging');
+                    if (navigator.vibrate) try { navigator.vibrate(15); } catch (err) {}
+                  }
+                }, { passive: true });
+
+                listEl.addEventListener('touchmove', function(e) {
+                  if (!activeDragRow || e.touches.length !== 1) return;
+                  if (e.cancelable) e.preventDefault();
+                  var touchY = e.touches[0].clientY;
+                  swapRowsByTouchY(touchY);
+
+                  var listRect = listEl.getBoundingClientRect();
+                  stopAutoScroll();
+                  if (touchY < listRect.top + 48) {
+                    autoScrollTimer = setInterval(function() {
+                      listEl.scrollTop = Math.max(0, listEl.scrollTop - 10);
+                      swapRowsByTouchY(touchY);
+                    }, 16);
+                  } else if (touchY > listRect.bottom - 48) {
+                    autoScrollTimer = setInterval(function() {
+                      listEl.scrollTop += 10;
+                      swapRowsByTouchY(touchY);
+                    }, 16);
+                  }
+                }, { passive: false });
+
+                function endRowDrag() {
+                  stopAutoScroll();
+                  if (activeDragRow) {
+                    activeDragRow.classList.remove('dragging');
+                    activeDragRow = null;
+                  }
+                }
+                listEl.addEventListener('touchend', endRowDrag);
+                listEl.addEventListener('touchcancel', endRowDrag);
+
+                sheet.querySelector('#ext-cm-reset').addEventListener('click', function() {
+                  savePanelMenuConfig({ order: [], hidden: [], pinned: [] });
+                  showRestPanelItems = false;
+                  sheet.remove();
+                  applyPanelMenuLayout(panel);
+                  if (typeof showToast === 'function') showToast('已重置菜单');
+                });
+
+                sheet.querySelector('#ext-cm-done').addEventListener('click', function() {
+                  var domOrderedLabels = Array.from(listEl.querySelectorAll('.ext-cm-row')).map(function(r) { return r.dataset.label; });
+                  var itemMap = {};
+                  draftItems.forEach(function(x) { itemMap[x.label] = x; });
+                  var nextCfg = {
+                    order: domOrderedLabels,
+                    hidden: domOrderedLabels.filter(function(lbl) { return itemMap[lbl] && !itemMap[lbl].checked; }),
+                    pinned: domOrderedLabels.filter(function(lbl) { return itemMap[lbl] && itemMap[lbl].pinned; })
+                  };
+                  savePanelMenuConfig(nextCfg);
+                  sheet.remove();
+                  applyPanelMenuLayout(panel);
+                  if (typeof showToast === 'function') showToast('自定义菜单已保存');
+                });
 
                 sheet.addEventListener('click', function(e) {
                   if (e.target === sheet) sheet.remove();
                 });
                 document.body.appendChild(sheet);
-                renderSheet();
               }
 
               // 展开面板补齐 + 应用自定义排序/折叠/图钉快捷栏
