@@ -1197,17 +1197,12 @@ jobs:
             .ext-cm-pin.on { background: #e6f2ff; color: #1677ff; }
             .ext-cm-drag { width: 36px; height: 36px; border-radius: 9px; border: 0; background: #f3f4f6; color: #8c9398; display: flex; align-items: center; justify-content: center; flex: none; cursor: grab; touch-action: none; padding: 0; }
 
-                        /* 展开面板横向分页轨道（还原原版上下间距 + 表情包面板打开时自动隐藏 + 锁死末页边界） */
+            /* 展开面板横向分页轨道（还原原版占满高度比例 + 切表情包时彻底隐藏） */
             #chat-expansion-panel {
               padding-left: 0 !important;
               padding-right: 0 !important;
               overflow-x: hidden !important;
             }
-            /* 当底包切到表情包模式（隐藏原生 .expansion-grid 或显示表情容器）时，同步隐藏分页轨道与圆点 */
-            #chat-expansion-panel:has(> .expansion-grid[style*="display: none"]) #ext-panel-pages-track,
-            #chat-expansion-panel:has(> .expansion-grid[style*="display: none"]) #ext-panel-dots,
-            #chat-expansion-panel:has(#sticker-panel:not([style*="display: none"])) #ext-panel-pages-track,
-            #chat-expansion-panel:has(#sticker-panel:not([style*="display: none"])) #ext-panel-dots,
             #chat-expansion-panel.ext-hide-pages #ext-panel-pages-track,
             #chat-expansion-panel.ext-hide-pages #ext-panel-dots {
               display: none !important;
@@ -1231,9 +1226,9 @@ jobs:
               width: 100% !important;
               min-width: 100% !important;
               max-width: 100% !important;
-              padding: 16px 16px 10px !important;
+              padding: 26px 16px 18px !important;
               margin: 0 !important;
-              row-gap: 20px !important;
+              row-gap: 28px !important;
               column-gap: 8px !important;
               scroll-snap-align: start !important;
               scroll-snap-stop: always !important;
@@ -1248,7 +1243,7 @@ jobs:
               align-items: center !important;
               justify-content: center !important;
               gap: 6px !important;
-              padding: 6px 0 8px !important;
+              padding: 4px 0 calc(12px + env(safe-area-inset-bottom, 0px)) !important;
               width: 100% !important;
             }
             #ext-panel-dots .ext-pdot {
@@ -4855,30 +4850,44 @@ jobs:
                 });
               }
 
-                            // 同步判断当前是否处于表情包面板（若是则隐藏功能分页轨道，避免把表情包压下去）
-              function syncPanelModeVisibility() {
+             // 同步判断当前是否处于表情包面板（若是则隐藏功能分页轨道，避免把表情包压下去）
+              function syncPanelModeVisibility(forcedMode) {
                 var panel = document.getElementById('chat-expansion-panel');
                 if (!panel) return;
-                var origGrids = Array.from(panel.children).filter(function(el) {
-                  return el.classList && el.classList.contains('expansion-grid') && !el.classList.contains('ext-panel-page-grid');
-                });
-                var stickerBox = panel.querySelector('#sticker-panel, .sticker-panel, .sticker-tabs, [class*="sticker-container"]');
-                var isStickerActive = false;
-                if (stickerBox && stickerBox.offsetParent !== null && stickerBox.style.display !== 'none') {
-                  isStickerActive = true;
-                } else if (origGrids.length > 0 && origGrids.every(function(g) { return g.style.display === 'none'; })) {
-                  isStickerActive = true;
+                if (typeof forcedMode === 'string') {
+                  panel.classList.toggle('ext-hide-pages', forcedMode !== 'expansion' && forcedMode !== 'plus' && forcedMode !== 'more');
+                  return;
                 }
-                panel.classList.toggle('ext-hide-pages', isStickerActive);
+                var hasStickerTabs = Array.from(panel.querySelectorAll('button, div, span')).some(function(el) {
+                  if (el.closest('#ext-panel-pages-track')) return false;
+                  var t = (el.textContent || '').trim();
+                  return el.children.length === 0 && (t === '最近使用' || t === '未分类' || t === '添加表情');
+                });
+                var stickerBox = panel.querySelector('#sticker-panel, .sticker-panel, .sticker-tabs, .sticker-grid, [class*="sticker"]');
+                var isStickerBoxVisible = !!(stickerBox && !stickerBox.closest('#ext-panel-pages-track') && stickerBox.offsetParent !== null && stickerBox.style.display !== 'none');
+                panel.classList.toggle('ext-hide-pages', hasStickerTabs || isStickerBoxVisible);
               }
 
               if (!window.__extStickerModeHooked) {
                 window.__extStickerModeHooked = true;
+                var hookShowPanel = function() {
+                  if (typeof window.showPanel === 'function' && !window.showPanel.__extHooked) {
+                    var origShowPanel = window.showPanel;
+                    window.showPanel = function(mode) {
+                      var res = origShowPanel.apply(this, arguments);
+                      syncPanelModeVisibility(String(mode || ''));
+                      return res;
+                    };
+                    window.showPanel.__extHooked = true;
+                  }
+                };
+                hookShowPanel();
+                setTimeout(hookShowPanel, 500);
                 document.addEventListener('click', function(e) {
                   var btn = e.target && e.target.closest ? e.target.closest('button, [role="button"], .chat-input-btn, [id*="emoji"], [id*="sticker"], [id*="expand"], [id*="plus"], [id*="more"]') : null;
                   if (btn) {
                     setTimeout(syncPanelModeVisibility, 0);
-                    setTimeout(syncPanelModeVisibility, 40);
+                    setTimeout(syncPanelModeVisibility, 30);
                   }
                 }, true);
               }
