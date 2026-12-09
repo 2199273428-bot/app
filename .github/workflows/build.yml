@@ -4655,7 +4655,7 @@ jobs:
                 });
               }
 
-              function applyPanelMenuLayout(grid) {
+                            function applyPanelMenuLayout(grid) {
                 if (!grid) return;
                 var cfg = getPanelMenuConfig();
                 var items = getAllPanelFeatureNodes(grid).map(getItemKeyAndMeta);
@@ -4693,13 +4693,39 @@ jobs:
                   cfgBtn = document.createElement('div');
                   cfgBtn.className = 'expansion-item';
                   cfgBtn.id = 'ext-panel-customize-btn';
+                  cfgBtn.setAttribute('role', 'button');
+                  cfgBtn.style.cursor = 'pointer';
                   cfgBtn.innerHTML = '<div class="expansion-item-icon"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h10M4 18h16"/><circle cx="18" cy="12" r="2.2"/></svg></div><span class="expansion-item-name">自定义菜单</span>';
-                  cfgBtn.addEventListener('click', function(e) {
-                    e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
-                    openCustomPanelManagerModal();
-                  }, true);
                 }
                 grid.appendChild(cfgBtn);
+
+                if (!window.__extCustomMenuGlobalBound) {
+                  window.__extCustomMenuGlobalBound = true;
+                  var cmTouchX = 0, cmTouchY = 0, cmLastOpenAt = 0;
+                  function triggerCustomMenuOpen(e) {
+                    var btn = e.target && e.target.closest ? e.target.closest('#ext-panel-customize-btn') : null;
+                    if (!btn) return;
+                    e.preventDefault();
+                    e.stopPropagation();
+                    e.stopImmediatePropagation();
+                    if (Date.now() - cmLastOpenAt < 350) return;
+                    cmLastOpenAt = Date.now();
+                    openCustomPanelManagerModal();
+                  }
+                  window.addEventListener('touchstart', function(e) {
+                    if (e.touches && e.touches.length === 1) {
+                      cmTouchX = e.touches[0].clientX;
+                      cmTouchY = e.touches[0].clientY;
+                    }
+                  }, { capture: true, passive: true });
+                  window.addEventListener('touchend', function(e) {
+                    if (!e.changedTouches || !e.changedTouches.length) return;
+                    var dx = Math.abs(e.changedTouches[0].clientX - cmTouchX);
+                    var dy = Math.abs(e.changedTouches[0].clientY - cmTouchY);
+                    if (dx < 10 && dy < 10) triggerCustomMenuOpen(e);
+                  }, { capture: true, passive: false });
+                  window.addEventListener('click', triggerCustomMenuOpen, true);
+                }
 
                 var oldMoreBar = grid.querySelector('.ext-panel-more-bar');
                 if (oldMoreBar) oldMoreBar.remove();
@@ -4721,7 +4747,7 @@ jobs:
               function openCustomPanelManagerModal() {
                 var grid = document.querySelector('#chat-expansion-panel .expansion-grid');
                 if (!grid) return;
-                if (typeof showPanel === 'function') showPanel('none');
+                try { if (typeof showPanel === 'function') showPanel('none'); } catch (e) {}
 
                 var cfg = getPanelMenuConfig();
                 var rawItems = getAllPanelFeatureNodes(grid).map(getItemKeyAndMeta);
@@ -4752,7 +4778,7 @@ jobs:
                 var sheet = document.createElement('div');
                 sheet.id = 'ext-cm-sheet';
                 sheet.className = 'ext-cm-sheet';
-
+                sheet.style.cssText = 'position:fixed;inset:0;z-index:999999;display:flex;flex-direction:column;justify-content:flex-end;visibility:visible;opacity:1;pointer-events:auto;';
                 var PIN_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M16 3H8v2h1v5.5L7 13v2h4v6l1 1 1-1v-6h4v-2l-2-2.5V5h1V3z"/></svg>';
                 var GRIP_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></svg>';
                 var CHK_SVG = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
