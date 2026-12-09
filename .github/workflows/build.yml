@@ -1177,7 +1177,7 @@ jobs:
             .ext-pk-del { flex: none; border: 0; background: #f6eaea; color: #c95a5a; border-radius: 10px; padding: 4px 9px; font-size: 11px; cursor: pointer; }
 
             /* 自定义菜单弹窗与输入框上方图钉快捷栏 */
-            .ext-cm-sheet { position: fixed; inset: 0; z-index: 99992 !important; background: rgba(0,0,0,0.42); display: flex; flex-direction: column; justify-content: flex-end; }
+            .ext-cm-sheet { position: fixed !important; inset: 0 !important; z-index: 999999 !important; background: rgba(0,0,0,0.42); display: flex !important; flex-direction: column; justify-content: flex-end; }
             .ext-cm-box { width: 100%; max-height: 82vh; background: #ffffff; color: #1c1d21; border-radius: 18px 18px 0 0; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 -8px 30px rgba(0,0,0,0.18); }
             .ext-cm-top { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 14px 18px; border-bottom: 1px solid #f0f1f3; }
             .ext-cm-top h3 { margin: 0; font-size: 16px; font-weight: 700; color: #1c1d21; }
@@ -1199,25 +1199,29 @@ jobs:
             .ext-cm-drag { width: 32px; height: 32px; border-radius: 9px; border: 0; background: #f3f4f6; color: #8c9398; display: flex; align-items: center; justify-content: center; flex: none; cursor: grab; touch-action: none; padding: 0; }
 
             /* 面板底部「显示其余功能」折叠条 */
-            .ext-panel-more-bar { grid-column: 1 / -1; text-align: center; padding: 10px 0 4px; font-size: 12.5px; color: #8c9398; cursor: pointer; user-select: none; }
+            .ext-panel-more-bar { width: 100%; text-align: center; padding: 8px 0 2px; font-size: 12.5px; color: #8c9398; cursor: pointer; user-select: none; }
 
             /* 输入框上方图钉快捷胶囊栏 */
             #ext-pinned-panel-bar {
-              display: none; align-items: center; gap: 8px;
-              padding: 6px 12px; overflow-x: auto; -webkit-overflow-scrolling: touch;
-              background: transparent; z-index: 40; box-sizing: border-box;
+              display: none; align-items: center; gap: 8px; width: 100%;
+              padding: 7px 12px; overflow-x: auto; -webkit-overflow-scrolling: touch;
+              background: transparent; z-index: 45; box-sizing: border-box;
             }
             #ext-pinned-panel-bar::-webkit-scrollbar { display: none; }
             #ext-pinned-panel-bar.visible { display: flex !important; }
             .ext-pin-pill {
               flex: none; display: inline-flex; align-items: center; gap: 5px;
-              height: 30px; padding: 0 11px; border-radius: 15px;
+              height: 30px; padding: 0 12px; border-radius: 15px;
               background: #ffffff; border: 1px solid rgba(0,0,0,0.08);
-              box-shadow: 0 1px 4px rgba(0,0,0,0.05);
-              color: #222; font-size: 12.5px; font-weight: 500; cursor: pointer; white-space: nowrap;
+              box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+              color: #1c1d21; font-size: 12.5px; font-weight: 500; cursor: pointer; white-space: nowrap;
             }
-            .ext-pin-pill:active { transform: scale(0.96); background: #f2f3f5; }
+            .ext-pin-pill:active { transform: scale(0.95); background: #f2f3f5; }
             .ext-pin-pill svg { width: 14px; height: 14px; flex: none; }
+
+            /* 关闭顶部消息横幅弹窗时的强制隐藏 */
+            .ext-banner-muted { display: none !important; opacity: 0 !important; pointer-events: none !important; }
+
             html[data-ui="dark"] .ext-cm-box, body.dark-mode .ext-cm-box, body.dark .ext-cm-box { background: #1c1c1e; color: #f2f2f7; }
             html[data-ui="dark"] .ext-cm-row, body.dark-mode .ext-cm-row, body.dark .ext-cm-row { background: #1c1c1e; border-bottom-color: rgba(255,255,255,0.07); }
             html[data-ui="dark"] .ext-cm-name, body.dark-mode .ext-cm-name, body.dark .ext-cm-name,
@@ -1227,7 +1231,7 @@ jobs:
           </style>
           EOF
 
-          cat << 'EOF' > /tmp/adapter_body.html
+                    cat << 'EOF' > /tmp/adapter_body.html
           <script>
             document.addEventListener('contextmenu', function(e) {
               if (e.target.tagName !== 'INPUT' && e.target.tagName !== 'TEXTAREA') e.preventDefault();
@@ -2795,8 +2799,7 @@ jobs:
                   }, 350);
                 });
               }
-
-              // 聊天卡片：音乐分享卡片 & 邀请一起听卡片
+                            // 聊天卡片：音乐分享卡片 & 邀请一起听卡片
               function buildMusicShareCardHtml(msg) {
                 var m = msg.musicShare || {};
                 var title = (m.name || '未知歌曲') + (m.artist ? (' - ' + m.artist) : '');
@@ -3131,8 +3134,7 @@ jobs:
                   }
                 }, true);
               }
-
-              function buildVoteCardHtml(msg, chat) {
+                            function buildVoteCardHtml(msg, chat) {
                 var vote = msg.vote, charName = chat.remarkName || chat.realName || chat.name || 'TA';
                 var creatorName = vote.creator === 'user' ? '我' : charName, voterSet = {};
                 vote.options.forEach(function(o) { (o.voters || []).forEach(function(v) { voterSet[v] = 1; }); });
@@ -3181,7 +3183,8 @@ jobs:
                   }
                 }).catch(function() {});
               }
-                            function transformSingleMessage(msg, chat) {
+
+              function transformSingleMessage(msg, chat) {
                 if (!msg || !chat || typeof msg.content !== 'string' || msg.role !== 'assistant' || msg.__actConvertedV16) return false;
                 var raw = msg.content.trim(), inner = raw.replace(/^\[[^\[\]：:]+?的消息[：:]\s*([\s\S]+?)\]$/, '$1').trim();
                 var charName = chat.remarkName || chat.realName || chat.name || 'TA';
@@ -3513,8 +3516,7 @@ jobs:
                 ov.addEventListener('click', function(e) { if (e.target === ov) close(); });
                 if (onMount) onMount(ov, close);
               }
-
-              function openWeatherProviderModal(chat, onSelected) {
+                            function openWeatherProviderModal(chat, onSelected) {
                 var cur = chat.weatherProvider || WEATHER_PROVIDERS[0];
                 var optsHtml = WEATHER_PROVIDERS.map(function(p) {
                   var active = (cur === p);
@@ -3987,6 +3989,57 @@ jobs:
                 setInterval(applySavedMomentsCover, 600);
               }
 
+              // 顶部消息横幅弹窗开关守卫（控制红框顶部弹窗的显示或关闭）
+              function setupTopMsgBannerGuard() {
+                if (window.__topMsgBannerGuardBound) return;
+                window.__topMsgBannerGuardBound = true;
+
+                function isCharBannerMutedByIdOrName(cid, titleText) {
+                  if (typeof db === 'undefined' || !Array.isArray(db.characters)) return false;
+                  if (cid) {
+                    var byId = db.characters.find(function(c) { return c && c.id === cid; });
+                    if (byId) return byId.msgBannerNotify === false;
+                  }
+                  var cleanTitle = String(titleText || '').trim();
+                  if (cleanTitle) {
+                    var byName = db.characters.find(function(c) {
+                      return c && (c.remarkName === cleanTitle || c.realName === cleanTitle || c.name === cleanTitle || c.charNickname === cleanTitle);
+                    });
+                    if (byName) return byName.msgBannerNotify === false;
+                  }
+                  return false;
+                }
+
+                ['showNotification', 'showInAppNotification', 'showMessageNotification', 'showChatNotification'].forEach(function(fnName) {
+                  if (typeof window[fnName] === 'function' && !window[fnName].__bannerGuarded) {
+                    var origFn = window[fnName];
+                    window[fnName] = function(arg1, arg2) {
+                      var cid = (arg1 && typeof arg1 === 'object') ? (arg1.chatId || arg1.charId || arg1.id) : (typeof arg2 === 'string' ? arg2 : '');
+                      var title = (arg1 && typeof arg1 === 'object') ? (arg1.title || arg1.name || arg1.sender) : (typeof arg1 === 'string' ? arg1 : '');
+                      if (isCharBannerMutedByIdOrName(cid, title)) return;
+                      return origFn.apply(this, arguments);
+                    };
+                    window[fnName].__bannerGuarded = true;
+                  }
+                });
+
+                function checkAndMuteTopBanners() {
+                  var candidates = document.querySelectorAll(
+                    '.notification-banner, #notification-banner, .in-app-notification, .message-notification, .chat-notification, [class*="notif-banner"], [class*="msg-banner"]'
+                  );
+                  candidates.forEach(function(el) {
+                    if (!el || el.classList.contains('ext-banner-muted')) return;
+                    var cid = el.dataset ? (el.dataset.chatId || el.dataset.charId || el.dataset.id) : '';
+                    var titleEl = el.querySelector('[class*="title"], [class*="name"], strong, b');
+                    var titleTxt = titleEl ? titleEl.textContent : '';
+                    if (isCharBannerMutedByIdOrName(cid, titleTxt)) {
+                      el.classList.add('ext-banner-muted');
+                    }
+                  });
+                }
+                new MutationObserver(checkAndMuteTopBanners).observe(document.body, { childList: true, subtree: true, attributes: true });
+              }
+
               // 聊天设置顶部角色头像直接点击上传修改
               function bindDirectCharAvatarUpload(root, chat) {
                 if (!root || !chat) return;
@@ -4016,7 +4069,7 @@ jobs:
                 }, true);
               }
 
-              // 聊天设置页注入（原地更新避免销毁重建闪烁 + 绑定头像上传）
+              // 聊天设置页注入（原地更新避免销毁重建闪烁 + 绑定头像上传 + 消息顶部弹窗开关）
               function injectChatSettingsEnhancements() {
                 var root = document.getElementById('chat-settings-screen') || document.getElementById('chat-settings-form');
                 if (!root) return;
@@ -4227,6 +4280,26 @@ jobs:
                   }
                 }
 
+                // 表情包智能匹配下方：消息顶部弹窗开关
+                var existBannerSw = document.getElementById('ext-msg-banner-row');
+                if (existBannerSw) {
+                  var bBtn = existBannerSw.querySelector('.ext-toggle');
+                  if (bBtn) bBtn.classList.toggle('on', chat.msgBannerNotify !== false);
+                } else {
+                  var stkAnchor = document.getElementById('ext-smart-sticker-row');
+                  if (stkAnchor && stkAnchor.parentElement) {
+                    var bannerRow = makeSwitchRow('ext-msg-banner-row', '消息顶部弹窗', '关闭后该角色在后台发消息时不再在屏幕顶部弹出横幅通知', function() { var c = getCurrentPrivateChat(); return !c || c.msgBannerNotify !== false; }, false, async function(on) {
+                      var c = getCurrentPrivateChat();
+                      if (c) {
+                        c.msgBannerNotify = on;
+                        if (typeof saveData === 'function') await saveData();
+                        if (typeof showToast === 'function') showToast(on ? '已开启消息顶部弹窗' : '已关闭消息顶部弹窗');
+                      }
+                    });
+                    stkAnchor.insertAdjacentElement('afterend', bannerRow);
+                  }
+                }
+
                 if (!document.getElementById('ext-avatar-lib-entry')) {
                   var presetLeaf = Array.from(root.querySelectorAll('div, label, span')).find(function(el) { return el.children.length === 0 && el.textContent && el.textContent.trim() === '人设预设'; });
                   if (!presetLeaf) return;
@@ -4247,8 +4320,7 @@ jobs:
                   groupCard.insertAdjacentElement('afterend', row);
                 }
               }
-
-              // 钱包 & 偷看手机记录删除 & 商店清空
+                            // 钱包 & 偷看手机记录删除 & 商店清空
               function getCharWalletTarget(chat) {
                 if (!chat) return null;
                 if (chat.peekData && chat.peekData.wallet && typeof chat.peekData.wallet === 'object') return { holder: chat.peekData, key: 'wallet', obj: chat.peekData.wallet };
@@ -4553,10 +4625,11 @@ jobs:
               }
 
               // ═══════════════════════════════════════════════════════
-              // 展开面板「自定义菜单」（勾选显示/收起、长按拖动排序、图钉置顶到输入框上方）
+              // 展开面板「自定义菜单」（仅收录截图里的全部 23 个功能 + 分页重排 + 图钉置顶）
               // ═══════════════════════════════════════════════════════
-              var PANEL_CFG_KEY = 'uwu_ext_panel_menu_cfg_v1';
+              var PANEL_CFG_KEY = 'uwu_ext_panel_menu_cfg_v3';
               var showRestPanelItems = false;
+              var __panelItemCache = new Map();
 
               function getPanelMenuConfig() {
                 try {
@@ -4580,34 +4653,44 @@ jobs:
                 }
               }
 
-              var PANEL_ITEM_DESCS = {
-                '我怀疑你是...': '只在和还没被识破的小号、或陌生人聊天时出现',
-                '跳转时间': '要在聊天设置「时间模式」选「自定义」才会出现',
-                '继续回应': '「以角色身份发送」开着时不出现',
-                '重新生成': '「以角色身份发送」开着时不出现',
-                '羁绊卡': '和 TA 开启羁绊空间后才会出现'
-              };
+              // 仅收录你三张截图中的全部 23 个功能，不多加任何额外项
+              var PANEL_ONLY_LABELS = [
+                '重回', '相册', '识图', '语音', '转账', '礼物', '剧情', '日记',
+                '管理', 'TA相册', '捕获', '隔空投送', '商城', '通话', '日历', '健康',
+                '红包', '存档', '文件', '发送定位', '名片', '投票', '问卷'
+              ];
 
-              function getAllPanelFeatureNodes(grid) {
-                if (!grid) return [];
-                return Array.from(grid.children).filter(function(el) {
-                  return el.classList && el.classList.contains('expansion-item') && el.id !== 'ext-panel-customize-btn';
+              function collectAllPanelItems(panel) {
+                if (!panel) return [];
+                var foundMap = new Map();
+                var allNodes = Array.from(panel.querySelectorAll('.expansion-item'));
+                allNodes.forEach(function(el) {
+                  var nameEl = el.querySelector('.expansion-item-name, span:last-child');
+                  var label = nameEl ? nameEl.textContent.trim() : (el.textContent || '').trim();
+                  if (!label || label === '自定义菜单' || el.id === 'ext-panel-customize-btn') return;
+                  if (PANEL_ONLY_LABELS.indexOf(label) < 0) return;
+                  var iconEl = el.querySelector('.expansion-item-icon');
+                  var iconHtml = iconEl ? iconEl.innerHTML : '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/></svg>';
+                  var itemObj = { key: label, label: label, iconHtml: iconHtml, el: el };
+                  foundMap.set(label, itemObj);
+                  __panelItemCache.set(label, { key: label, label: label, iconHtml: iconHtml });
                 });
+
+                // 补齐已缓存但暂未在当前页 DOM 出现的 23 项功能
+                PANEL_ONLY_LABELS.forEach(function(label) {
+                  if (!foundMap.has(label) && __panelItemCache.has(label)) {
+                    foundMap.set(label, Object.assign({}, __panelItemCache.get(label), { el: null }));
+                  }
+                });
+
+                return Array.from(foundMap.values());
               }
 
-              function getItemKeyAndMeta(el) {
-                var nameEl = el.querySelector('.expansion-item-name, span:last-child');
-                var label = nameEl ? nameEl.textContent.trim() : (el.textContent || '').trim();
-                var key = el.id || ('item_' + label);
-                var iconEl = el.querySelector('.expansion-item-icon');
-                var iconHtml = iconEl ? iconEl.innerHTML : '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/></svg>';
-                return { key: key, label: label, iconHtml: iconHtml, desc: PANEL_ITEM_DESCS[label] || '', el: el };
-              }
-
+              // 输入框上方图钉快捷栏
               function renderPinnedInputBar() {
                 var inputEl = document.getElementById('message-input');
-                var grid = document.querySelector('#chat-expansion-panel .expansion-grid');
-                if (!inputEl || !grid) return;
+                var panel = document.getElementById('chat-expansion-panel');
+                if (!inputEl) return;
                 var inputBar = inputEl.closest('.chat-input-container, .chat-input-wrapper, .chat-input-bar, .input-area') || inputEl.parentElement;
                 if (!inputBar || !inputBar.parentElement) return;
 
@@ -4625,15 +4708,15 @@ jobs:
                   return;
                 }
 
-                var allMeta = getAllPanelFeatureNodes(grid).map(getItemKeyAndMeta);
+                var allItems = panel ? collectAllPanelItems(panel) : [];
                 var metaMap = {};
-                allMeta.forEach(function(m) { metaMap[m.key] = m; metaMap[m.label] = m; });
+                allItems.forEach(function(m) { metaMap[m.label] = m; });
 
                 var pillsHtml = '';
                 cfg.pinned.forEach(function(pk) {
-                  var m = metaMap[pk];
+                  var m = metaMap[pk] || __panelItemCache.get(pk);
                   if (!m) return;
-                  pillsHtml += '<button type="button" class="ext-pin-pill" data-pin-trigger="' + escHtml(m.key) + '">' + m.iconHtml + '<span>' + escHtml(m.label) + '</span></button>';
+                  pillsHtml += '<button type="button" class="ext-pin-pill" data-pin-label="' + escHtml(m.label) + '">' + m.iconHtml + '<span>' + escHtml(m.label) + '</span></button>';
                 });
 
                 if (!pillsHtml) {
@@ -4644,29 +4727,36 @@ jobs:
 
                 bar.innerHTML = pillsHtml;
                 bar.classList.add('visible');
-                bar.querySelectorAll('[data-pin-trigger]').forEach(function(btn) {
+                bar.querySelectorAll('[data-pin-label]').forEach(function(btn) {
                   btn.addEventListener('click', function(e) {
-                    e.preventDefault(); e.stopPropagation();
-                    var targetKey = btn.dataset.pinTrigger;
-                    var curNodes = getAllPanelFeatureNodes(grid).map(getItemKeyAndMeta);
-                    var hit = curNodes.find(function(x) { return x.key === targetKey || x.label === targetKey; });
-                    if (hit && hit.el) hit.el.click();
+                    e.preventDefault();
+                    e.stopPropagation();
+                    var targetLabel = btn.dataset.pinLabel;
+                    var p = document.getElementById('chat-expansion-panel');
+                    if (!p) return;
+                    var targetNode = Array.from(p.querySelectorAll('.expansion-item')).find(function(el) {
+                      var n = el.querySelector('.expansion-item-name, span:last-child');
+                      return (n ? n.textContent.trim() : (el.textContent || '').trim()) === targetLabel;
+                    });
+                    if (targetNode) targetNode.click();
                   });
                 });
               }
 
-                            function applyPanelMenuLayout(grid) {
-                if (!grid) return;
+              // 按自定义排序和勾选重排多页网格
+              function applyPanelMenuLayout(panel) {
+                if (!panel) panel = document.getElementById('chat-expansion-panel');
+                if (!panel) return;
+                var grids = Array.from(panel.querySelectorAll('.expansion-grid'));
+                if (!grids.length) return;
+
                 var cfg = getPanelMenuConfig();
-                var items = getAllPanelFeatureNodes(grid).map(getItemKeyAndMeta);
-                if (!items.length) return;
+                var allItems = collectAllPanelItems(panel).filter(function(it) { return !!it.el; });
 
                 if (cfg.order.length) {
-                  items.sort(function(a, b) {
-                    var ia = cfg.order.indexOf(a.key);
-                    if (ia < 0) ia = cfg.order.indexOf(a.label);
-                    var ib = cfg.order.indexOf(b.key);
-                    if (ib < 0) ib = cfg.order.indexOf(b.label);
+                  allItems.sort(function(a, b) {
+                    var ia = cfg.order.indexOf(a.label);
+                    var ib = cfg.order.indexOf(b.label);
                     if (ia < 0 && ib < 0) return 0;
                     if (ia < 0) return 1;
                     if (ib < 0) return -1;
@@ -4675,20 +4765,20 @@ jobs:
                 }
 
                 var hiddenSet = new Set(cfg.hidden);
-                var hiddenCount = 0;
+                var visibleNodes = [];
+                var hiddenNodes = [];
 
-                items.forEach(function(it) {
-                  var isHidden = hiddenSet.has(it.key) || hiddenSet.has(it.label);
-                  if (isHidden) {
-                    hiddenCount++;
-                    it.el.style.display = showRestPanelItems ? '' : 'none';
-                  } else {
-                    it.el.style.display = '';
-                  }
-                  grid.appendChild(it.el);
+                allItems.forEach(function(it) {
+                  it.el.style.display = '';
+                  if (hiddenSet.has(it.label)) hiddenNodes.push(it.el);
+                  else visibleNodes.push(it.el);
                 });
 
-                var cfgBtn = document.getElementById('ext-panel-customize-btn');
+                var displayList = showRestPanelItems ? visibleNodes.concat(hiddenNodes) : visibleNodes.slice();
+
+                var cfgBtn = panel.querySelector('#ext-panel-customize-btn') || Array.from(panel.querySelectorAll('.expansion-item')).find(function(el) {
+                  return (el.textContent || '').trim() === '自定义菜单';
+                });
                 if (!cfgBtn) {
                   cfgBtn = document.createElement('div');
                   cfgBtn.className = 'expansion-item';
@@ -4697,64 +4787,121 @@ jobs:
                   cfgBtn.style.cursor = 'pointer';
                   cfgBtn.innerHTML = '<div class="expansion-item-icon"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h10M4 18h16"/><circle cx="18" cy="12" r="2.2"/></svg></div><span class="expansion-item-name">自定义菜单</span>';
                 }
-                grid.appendChild(cfgBtn);
+                cfgBtn.id = 'ext-panel-customize-btn';
+                cfgBtn.style.display = '';
+                displayList.push(cfgBtn);
 
-                if (!window.__extCustomMenuGlobalBound) {
-                  window.__extCustomMenuGlobalBound = true;
-                  var cmTouchX = 0, cmTouchY = 0, cmLastOpenAt = 0;
-                  function triggerCustomMenuOpen(e) {
-                    var btn = e.target && e.target.closest ? e.target.closest('#ext-panel-customize-btn') : null;
-                    if (!btn) return;
-                    e.preventDefault();
-                    e.stopPropagation();
-                    e.stopImmediatePropagation();
-                    if (Date.now() - cmLastOpenAt < 350) return;
-                    cmLastOpenAt = Date.now();
-                    openCustomPanelManagerModal();
+                var pageSize = 8;
+                var totalPages = Math.max(1, Math.ceil(displayList.length / pageSize));
+                var pagesContainer = grids[0].parentElement;
+                var samplePage = grids[0].closest('.expansion-page') || grids[0];
+
+                while (panel.querySelectorAll('.expansion-grid').length < totalPages) {
+                  var clonedPage = samplePage.cloneNode(false);
+                  if (samplePage !== grids[0]) {
+                    var newGrid = grids[0].cloneNode(false);
+                    clonedPage.appendChild(newGrid);
                   }
-                  window.addEventListener('touchstart', function(e) {
-                    if (e.touches && e.touches.length === 1) {
-                      cmTouchX = e.touches[0].clientX;
-                      cmTouchY = e.touches[0].clientY;
-                    }
-                  }, { capture: true, passive: true });
-                  window.addEventListener('touchend', function(e) {
-                    if (!e.changedTouches || !e.changedTouches.length) return;
-                    var dx = Math.abs(e.changedTouches[0].clientX - cmTouchX);
-                    var dy = Math.abs(e.changedTouches[0].clientY - cmTouchY);
-                    if (dx < 10 && dy < 10) triggerCustomMenuOpen(e);
-                  }, { capture: true, passive: false });
-                  window.addEventListener('click', triggerCustomMenuOpen, true);
+                  pagesContainer.appendChild(clonedPage);
                 }
 
-                var oldMoreBar = grid.querySelector('.ext-panel-more-bar');
+                var updatedGrids = Array.from(panel.querySelectorAll('.expansion-grid'));
+                updatedGrids.forEach(function(g, pageIdx) {
+                  var pageWrapper = g.closest('.expansion-page') || g;
+                  if (pageIdx >= totalPages) {
+                    pageWrapper.style.display = 'none';
+                    return;
+                  }
+                  pageWrapper.style.display = '';
+                  var slice = displayList.slice(pageIdx * pageSize, (pageIdx + 1) * pageSize);
+                  slice.forEach(function(node) { g.appendChild(node); });
+                });
+
+                var dotsWrap = panel.querySelector('.expansion-dots, .pagination-dots, [class*="dots"]');
+                if (dotsWrap && dotsWrap.children.length > 0) {
+                  var sampleDot = dotsWrap.children[0].cloneNode(false);
+                  sampleDot.classList.remove('active');
+                  while (dotsWrap.children.length < totalPages) {
+                    dotsWrap.appendChild(sampleDot.cloneNode(false));
+                  }
+                  Array.from(dotsWrap.children).forEach(function(dot, idx) {
+                    dot.style.display = idx < totalPages ? '' : 'none';
+                  });
+                }
+
+                var oldMoreBar = panel.querySelector('.ext-panel-more-bar');
                 if (oldMoreBar) oldMoreBar.remove();
-                if (hiddenCount > 0) {
+                if (hiddenNodes.length > 0) {
                   var moreBar = document.createElement('div');
                   moreBar.className = 'ext-panel-more-bar';
-                  moreBar.textContent = showRestPanelItems ? '收起其余功能 ▲' : ('显示其余功能 (' + hiddenCount + ') ▼');
+                  moreBar.textContent = showRestPanelItems ? '收起其余功能 ▲' : ('显示其余功能 (' + hiddenNodes.length + ') ▼');
                   moreBar.addEventListener('click', function(e) {
-                    e.preventDefault(); e.stopPropagation();
+                    e.preventDefault();
+                    e.stopPropagation();
                     showRestPanelItems = !showRestPanelItems;
-                    applyPanelMenuLayout(grid);
+                    applyPanelMenuLayout(panel);
                   });
-                  grid.appendChild(moreBar);
+                  panel.appendChild(moreBar);
                 }
 
                 renderPinnedInputBar();
               }
 
+              // 全局强力捕获点击「自定义菜单」
+              function bindGlobalCustomMenuTrigger() {
+                if (window.__extCustomMenuGlobalBound) return;
+                window.__extCustomMenuGlobalBound = true;
+                var cmTouchX = 0, cmTouchY = 0, cmLastOpenAt = 0;
+
+                function isCustomMenuBtn(target) {
+                  if (!target || !target.closest) return false;
+                  if (target.closest('#ext-panel-customize-btn')) return true;
+                  var item = target.closest('#chat-expansion-panel .expansion-item');
+                  if (!item) return false;
+                  var nameEl = item.querySelector('.expansion-item-name, span:last-child');
+                  var txt = nameEl ? nameEl.textContent.trim() : (item.textContent || '').trim();
+                  return txt === '自定义菜单';
+                }
+
+                function triggerOpen(e) {
+                  if (!isCustomMenuBtn(e.target)) return;
+                  e.preventDefault();
+                  e.stopPropagation();
+                  e.stopImmediatePropagation();
+                  if (Date.now() - cmLastOpenAt < 350) return;
+                  cmLastOpenAt = Date.now();
+                  openCustomPanelManagerModal();
+                }
+
+                window.addEventListener('touchstart', function(e) {
+                  if (e.touches && e.touches.length === 1) {
+                    cmTouchX = e.touches[0].clientX;
+                    cmTouchY = e.touches[0].clientY;
+                  }
+                }, { capture: true, passive: true });
+
+                window.addEventListener('touchend', function(e) {
+                  if (!e.changedTouches || !e.changedTouches.length) return;
+                  var dx = Math.abs(e.changedTouches[0].clientX - cmTouchX);
+                  var dy = Math.abs(e.changedTouches[0].clientY - cmTouchY);
+                  if (dx < 12 && dy < 12) triggerOpen(e);
+                }, { capture: true, passive: false });
+
+                window.addEventListener('click', triggerOpen, true);
+              }
+
+              // 打开自定义菜单弹窗（仅包含截图里的 23 个功能）
               function openCustomPanelManagerModal() {
-                var grid = document.querySelector('#chat-expansion-panel .expansion-grid');
-                if (!grid) return;
-                try { if (typeof showPanel === 'function') showPanel('none'); } catch (e) {}
+                var panel = document.getElementById('chat-expansion-panel');
+                if (!panel) return;
 
                 var cfg = getPanelMenuConfig();
-                var rawItems = getAllPanelFeatureNodes(grid).map(getItemKeyAndMeta);
+                var rawItems = collectAllPanelItems(panel);
+
                 if (cfg.order.length) {
                   rawItems.sort(function(a, b) {
-                    var ia = cfg.order.indexOf(a.key); if (ia < 0) ia = cfg.order.indexOf(a.label);
-                    var ib = cfg.order.indexOf(b.key); if (ib < 0) ib = cfg.order.indexOf(b.label);
+                    var ia = cfg.order.indexOf(a.label);
+                    var ib = cfg.order.indexOf(b.label);
                     if (ia < 0 && ib < 0) return 0;
                     if (ia < 0) return 1;
                     if (ib < 0) return -1;
@@ -4764,21 +4911,22 @@ jobs:
 
                 var draftItems = rawItems.map(function(it) {
                   return {
-                    key: it.key,
+                    key: it.label,
                     label: it.label,
                     iconHtml: it.iconHtml,
-                    desc: it.desc,
-                    checked: !(cfg.hidden.indexOf(it.key) >= 0 || cfg.hidden.indexOf(it.label) >= 0),
-                    pinned: (cfg.pinned.indexOf(it.key) >= 0 || cfg.pinned.indexOf(it.label) >= 0)
+                    checked: cfg.hidden.indexOf(it.label) < 0,
+                    pinned: cfg.pinned.indexOf(it.label) >= 0
                   };
                 });
+
+                try { if (typeof showPanel === 'function') showPanel('none'); } catch (e) {}
 
                 var oldSheet = document.getElementById('ext-cm-sheet');
                 if (oldSheet) oldSheet.remove();
                 var sheet = document.createElement('div');
                 sheet.id = 'ext-cm-sheet';
                 sheet.className = 'ext-cm-sheet';
-                sheet.style.cssText = 'position:fixed;inset:0;z-index:999999;display:flex;flex-direction:column;justify-content:flex-end;visibility:visible;opacity:1;pointer-events:auto;';
+
                 var PIN_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M16 3H8v2h1v5.5L7 13v2h4v6l1 1 1-1v-6h4v-2l-2-2.5V5h1V3z"/></svg>';
                 var GRIP_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></svg>';
                 var CHK_SVG = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
@@ -4788,7 +4936,7 @@ jobs:
                     return '<div class="ext-cm-row" data-idx="' + idx + '">' +
                       '<button type="button" class="ext-cm-chk' + (it.checked ? ' on' : '') + '" data-cm-chk="' + idx + '">' + (it.checked ? CHK_SVG : '') + '</button>' +
                       '<div class="ext-cm-ico">' + it.iconHtml + '</div>' +
-                      '<div class="ext-cm-info"><div class="ext-cm-name">' + escHtml(it.label) + '</div>' + (it.desc ? '<div class="ext-cm-desc">' + escHtml(it.desc) + '</div>' : '') + '</div>' +
+                      '<div class="ext-cm-info"><div class="ext-cm-name">' + escHtml(it.label) + '</div></div>' +
                       '<button type="button" class="ext-cm-pin' + (it.pinned ? ' on' : '') + '" data-cm-pin="' + idx + '">' + PIN_SVG + '</button>' +
                       '<button type="button" class="ext-cm-drag" data-cm-drag="' + idx + '">' + GRIP_SVG + '</button>' +
                     '</div>';
@@ -4808,19 +4956,19 @@ jobs:
                     savePanelMenuConfig({ order: [], hidden: [], pinned: [] });
                     showRestPanelItems = false;
                     sheet.remove();
-                    applyPanelMenuLayout(grid);
+                    applyPanelMenuLayout(panel);
                     if (typeof showToast === 'function') showToast('已重置菜单');
                   });
 
                   sheet.querySelector('#ext-cm-done').addEventListener('click', function() {
                     var nextCfg = {
-                      order: draftItems.map(function(x) { return x.key; }),
-                      hidden: draftItems.filter(function(x) { return !x.checked; }).map(function(x) { return x.key; }),
-                      pinned: draftItems.filter(function(x) { return x.pinned; }).map(function(x) { return x.key; })
+                      order: draftItems.map(function(x) { return x.label; }),
+                      hidden: draftItems.filter(function(x) { return !x.checked; }).map(function(x) { return x.label; }),
+                      pinned: draftItems.filter(function(x) { return x.pinned; }).map(function(x) { return x.label; })
                     };
                     savePanelMenuConfig(nextCfg);
                     sheet.remove();
-                    applyPanelMenuLayout(grid);
+                    applyPanelMenuLayout(panel);
                     if (typeof showToast === 'function') showToast('自定义菜单已保存');
                   });
 
@@ -4888,46 +5036,65 @@ jobs:
               function initExtraPanelBtns() {
                 initCardInteractions();
                 initSmartStickerSuggestBar();
+                bindGlobalCustomMenuTrigger();
                 if (typeof window.setupCalendarFeature === 'function') try { window.setupCalendarFeature(); } catch (e) {}
                 if (typeof window.setupHealthFeature === 'function') try { window.setupHealthFeature(); } catch (e) {}
-                var grid = document.querySelector('#chat-expansion-panel .expansion-grid'); if (!grid) return;
+                var panel = document.getElementById('chat-expansion-panel');
+                var grid = panel ? panel.querySelector('.expansion-grid') : null;
+                if (!panel || !grid) return;
+
                 var oldPause = document.getElementById('pause-ai-btn'); if (oldPause) oldPause.remove();
                 var healthBtn = document.getElementById('health-btn');
                 if (healthBtn) { healthBtn.style.display = 'flex'; var hSvg = healthBtn.querySelector('svg'); if (hSvg) { hSvg.style.width = '24px'; hSvg.style.height = '24px'; } }
 
-                var fileBtn = Array.from(grid.querySelectorAll('.expansion-item')).find(function(el) { return (el.textContent || '').trim() === '文件'; });
+                var allExisting = Array.from(panel.querySelectorAll('.expansion-item'));
+                function findByText(txt) {
+                  return allExisting.find(function(el) { return (el.textContent || '').trim() === txt; });
+                }
+
+                var fileBtn = findByText('文件');
                 if (!fileBtn) {
                   fileBtn = document.createElement('div'); fileBtn.className = 'expansion-item'; fileBtn.id = 'send-file-btn';
                   fileBtn.innerHTML = '<div class="expansion-item-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm4 18H6V4h7v5h5v11z"/></svg></div><span class="expansion-item-name">文件</span>';
+                  grid.appendChild(fileBtn);
                 }
                 if (!fileBtn.dataset.boundTrueFile) { fileBtn.dataset.boundTrueFile = '1'; fileBtn.addEventListener('click', function(e) { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); triggerPickDeviceFile(); }, true); }
 
-                var locBtn = Array.from(grid.querySelectorAll('.expansion-item')).find(function(el) { return /定位|位置/.test((el.textContent || '').trim()); });
+                var locBtn = allExisting.find(function(el) { return /定位|位置/.test((el.textContent || '').trim()); });
                 if (!locBtn) {
                   locBtn = document.createElement('div'); locBtn.className = 'expansion-item'; locBtn.id = 'send-location-btn';
                   locBtn.innerHTML = '<div class="expansion-item-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 0 1 0-5 2.5 2.5 0 0 1 0 5z"/></svg></div><span class="expansion-item-name">发送定位</span>';
+                  grid.appendChild(locBtn);
                 }
                 if (!locBtn.dataset.boundTrueLoc) { locBtn.dataset.boundTrueLoc = '1'; locBtn.addEventListener('click', function(e) { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); openSendLocationModal(); }, true); }
 
-                var cardBtn = Array.from(grid.querySelectorAll('.expansion-item')).find(function(el) { return (el.textContent || '').trim() === '名片'; });
+                var cardBtn = findByText('名片');
                 if (!cardBtn) {
                   cardBtn = document.createElement('div'); cardBtn.className = 'expansion-item'; cardBtn.id = 'share-contact-btn';
                   cardBtn.innerHTML = '<div class="expansion-item-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm-11 4c1.38 0 2.5 1.12 2.5 2.5S10.38 13 9 13s-2.5-1.12-2.5-2.5S7.62 8 9 8zm5 8H4v-.75c0-1.66 3.33-2.5 5-2.5s5 .84 5 2.5V16zm6-3h-5v-1.5h5V13zm0-3h-5V8.5h5V10z"/></svg></div><span class="expansion-item-name">名片</span>';
+                  grid.appendChild(cardBtn);
                 }
                 if (!cardBtn.dataset.boundTrueCard) { cardBtn.dataset.boundTrueCard = '1'; cardBtn.addEventListener('click', function(e) { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); openShareContactModal(); }, true); }
 
-                var voteBtn = Array.from(grid.querySelectorAll('.expansion-item')).find(function(el) { return (el.textContent || '').trim() === '投票'; });
-                if (!voteBtn) { voteBtn = document.createElement('div'); voteBtn.className = 'expansion-item'; voteBtn.id = 'vote-btn'; voteBtn.innerHTML = '<div class="expansion-item-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M5 22q-.825 0-1.412-.587T3 20v-4.55l2.75-3.125l1.425 1.425l-2 2.25h13.65l-1.95-2.2l1.425-1.425L21 15.45V20q0 .825-.587 1.413T19 22zm5.6-7.6l-3.475-3.525Q6.55 10.3 6.55 9.45t.575-1.425l4.9-4.9q.575-.575 1.425-.575t1.425.575L18.4 6.6q.575.575.588 1.412t-.563 1.413l-5 5q-.575.575-1.412.563T10.6 14.4"/></svg></div><span class="expansion-item-name">投票</span>'; }
+                var voteBtn = findByText('投票');
+                if (!voteBtn) {
+                  voteBtn = document.createElement('div'); voteBtn.className = 'expansion-item'; voteBtn.id = 'vote-btn';
+                  voteBtn.innerHTML = '<div class="expansion-item-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M5 22q-.825 0-1.412-.587T3 20v-4.55l2.75-3.125l1.425 1.425l-2 2.25h13.65l-1.95-2.2l1.425-1.425L21 15.45V20q0 .825-.587 1.413T19 22zm5.6-7.6l-3.475-3.525Q6.55 10.3 6.55 9.45t.575-1.425l4.9-4.9q.575-.575 1.425-.575t1.425.575L18.4 6.6q.575.575.588 1.412t-.563 1.413l-5 5q-.575.575-1.412.563T10.6 14.4"/></svg></div><span class="expansion-item-name">投票</span>';
+                  grid.appendChild(voteBtn);
+                }
                 if (!voteBtn.dataset.boundTrueVote) { voteBtn.dataset.boundTrueVote = '1'; voteBtn.addEventListener('click', function(e) { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); openTrueVoteModal(); }, true); }
-                var qnBtn = Array.from(grid.querySelectorAll('.expansion-item')).find(function(el) { return (el.textContent || '').trim() === '问卷'; });
-                if (!qnBtn) { qnBtn = document.createElement('div'); qnBtn.className = 'expansion-item'; qnBtn.id = 'qn-btn'; qnBtn.innerHTML = '<div class="expansion-item-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M5 21q-.825 0-1.412-.587T3 19V5q0-.825.588-1.412T5 3h6.525q.5 0 .75.313t.25.687t-.262.688T11.5 5H5v14h14v-6.525q0-.5.313-.75t.687-.25t.688.25t.312.75V19q0 .825-.587 1.413T19 21zm4-7v-2.425q0-.4.15-.763t.425-.637l8.6-8.6q.3-.3.675-.45t.75-.15q.4 0 .763.15t.662.45L22.425 3q.275.3.425.663T23 4.4t-.137.738t-.438.662l-8.6 8.6q-.275.275-.637.438t-.763.162H10q-.425 0-.712-.288T9 14"/></svg></div><span class="expansion-item-name">问卷</span>'; }
+
+                var qnBtn = findByText('问卷');
+                if (!qnBtn) {
+                  qnBtn = document.createElement('div'); qnBtn.className = 'expansion-item'; qnBtn.id = 'qn-btn';
+                  qnBtn.innerHTML = '<div class="expansion-item-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M5 21q-.825 0-1.412-.587T3 19V5q0-.825.588-1.412T5 3h6.525q.5 0 .75.313t.25.687t-.262.688T11.5 5H5v14h14v-6.525q0-.5.313-.75t.687-.25t.688.25t.312.75V19q0 .825-.587 1.413T19 21zm4-7v-2.425q0-.4.15-.763t.425-.637l8.6-8.6q.3-.3.675-.45t.75-.15q.4 0 .763.15t.662.45L22.425 3q.275.3.425.663T23 4.4t-.137.738t-.438.662l-8.6 8.6q-.275.275-.637.438t-.763.162H10q-.425 0-.712-.288T9 14"/></svg></div><span class="expansion-item-name">问卷</span>';
+                  grid.appendChild(qnBtn);
+                }
                 if (!qnBtn.dataset.boundTrueQn) { qnBtn.dataset.boundTrueQn = '1'; qnBtn.addEventListener('click', function(e) { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); openTrueQnModal(); }, true); }
-                grid.appendChild(fileBtn); grid.appendChild(locBtn); grid.appendChild(cardBtn); grid.appendChild(voteBtn); grid.appendChild(qnBtn);
 
-                applyPanelMenuLayout(grid);
+                applyPanelMenuLayout(panel);
               }
-
-              // 音乐悬浮球自由拖动（收纳状态下也能上下拖动，点击展开后不自动缩回）
+                            // 音乐悬浮球自由拖动（收纳状态下也能上下拖动，点击展开后不自动缩回）
               function setupMusicFloatDocking() {
                 var dockTimer = null;
                 function dockBallToEdge(ball) {
@@ -5061,6 +5228,7 @@ jobs:
                 safeRun(setupTogetherLockAndExitSync);
                 safeRun(setupUserPlaybackSync);
                 safeRun(setupMomentsCoverCustomizer);
+                safeRun(setupTopMsgBannerGuard);
 
                 // 开机彻底隐藏任何残留黑条/空悬浮球
                 safeRun(function() {
