@@ -4316,7 +4316,7 @@ jobs:
                 return result;
               }
 
-                            // ============================================================
+                           // ============================================================
               // 2. 歌曲封面持久化缓存 + 底层数据注入 + 黑胶 / 悬浮球 / 最近收听 / 播放队列全同步
               // ============================================================
               function normalizeSongKey(title) {
@@ -4525,7 +4525,6 @@ jobs:
                       var r = row.getBoundingClientRect();
                       if (r.height < 46 || r.height > 92 || r.width < 220) return;
 
-                      // 找到行内歌名文本元素
                       var rowNormText = normalizeSongKey(row.textContent || '');
                       if (!rowNormText) return;
 
@@ -4538,7 +4537,6 @@ jobs:
                       }
                       if (!matchedCover) return;
 
-                      // 精准锁定最左侧封面框（宽 36~58px，高 36~58px，距离行左边缘 36px 以内）
                       var thumb = Array.from(row.querySelectorAll('div, img')).find(function(el) {
                         if (el === row) return false;
                         var tr = el.getBoundingClientRect();
@@ -4721,7 +4719,7 @@ jobs:
                   }
                   syncAllMusicCovers();
                 }
-                                new MutationObserver(function() {
+                new MutationObserver(function() {
                   if (!document.getElementById('ext-tutorial-banner-card') && typeof injectTutorialBannerSettings === 'function') {
                     injectTutorialBannerSettings();
                   }
@@ -4729,166 +4727,7 @@ jobs:
                     timer = setTimeout(runTasks, 250);
                   }
                 }).observe(document.body, { childList: true, subtree: true });
-                // 额外定时兜底，防止切歌或弹出播放队列弹窗未触发 DOM 增删时封面漏同步
                 setInterval(syncAllMusicCovers, 900);
-              }
-              initCharNetAvatarAndMusicEnrich();
-
-              function initCharNetAvatarAndMusicEnrich() {
-                if (window.__extCharNetAvatarInited) return;
-                window.__extCharNetAvatarInited = true;
-                var timer = null;
-                function runTasks() {
-                  timer = null;
-                  if (typeof injectTutorialBannerSettings === 'function') {
-                    injectTutorialBannerSettings();
-                  }
-                  var active = document.activeElement;
-                  if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.isContentEditable)) return;
-                  if (document.getElementById('ext-wc-img-viewer')) return;
-
-                  var settingsEl = document.getElementById('chat-settings-screen');
-                  if (settingsEl && settingsEl.offsetParent !== null) {
-                    injectNetAvatarSettingRow();
-                  }
-                  var chatEl = document.getElementById('chat-room-screen');
-                  if (chatEl && chatEl.offsetParent !== null) {
-                    tagGenuineChatPhotos();
-                    syncCharNetAvatarToMusicUI();
-                    enrichSharedMusicCards();
-                  }
-                  var musicEl = document.getElementById('music-standalone-screen');
-                  if (musicEl && musicEl.offsetParent !== null) {
-                    syncCharNetAvatarToMusicUI();
-                  }
-                  syncAllMusicCovers();
-                }
-                new MutationObserver(function() {
-                  if (!timer) {
-                    timer = setTimeout(runTasks, 300);
-                  }
-                }).observe(document.body, { childList: true, subtree: true });
-              }
-              initCharNetAvatarAndMusicEnrich();
-
-              function initCharNetAvatarAndMusicEnrich() {
-                if (window.__extCharNetAvatarInited) return;
-                window.__extCharNetAvatarInited = true;
-                var timer = null;
-                function runTasks() {
-                  timer = null;
-                  if (typeof injectTutorialBannerSettings === 'function') {
-                    injectTutorialBannerSettings();
-                  }
-                  var active = document.activeElement;
-                  if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.isContentEditable)) return;
-                  if (document.getElementById('ext-wc-img-viewer')) return;
-
-                  var settingsEl = document.getElementById('chat-settings-screen');
-                  if (settingsEl && settingsEl.offsetParent !== null) {
-                    injectNetAvatarSettingRow();
-                  }
-                  var chatEl = document.getElementById('chat-room-screen');
-                  if (chatEl && chatEl.offsetParent !== null) {
-                    tagGenuineChatPhotos();
-                    syncCharNetAvatarToMusicUI();
-                    enrichSharedMusicCards();
-                  }
-                  var musicEl = document.getElementById('music-standalone-screen');
-                  if (musicEl && musicEl.offsetParent !== null) {
-                    syncCharNetAvatarToMusicUI();
-                  }
-                  syncAllMusicCovers();
-                }
-                new MutationObserver(function() {
-                  if (!timer) {
-                    timer = setTimeout(runTasks, 300);
-                  }
-                }).observe(document.body, { childList: true, subtree: true });
-              }
-              initCharNetAvatarAndMusicEnrich();
-
-              function initCharNetAvatarAndMusicEnrich() {
-                if (window.__extCharNetAvatarInited) return;
-                window.__extCharNetAvatarInited = true;
-                var timer = null;
-                function runTasks() {
-                  timer = null;
-                  var active = document.activeElement;
-                  if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.isContentEditable)) return;
-                  if (document.getElementById('ext-wc-img-viewer')) return;
-
-                  var settingsEl = document.getElementById('chat-settings-screen');
-                  if (settingsEl && settingsEl.offsetParent !== null) {
-                    injectNetAvatarSettingRow();
-                  }
-                  var chatEl = document.getElementById('chat-room-screen');
-                  if (chatEl && chatEl.offsetParent !== null) {
-                    tagGenuineChatPhotos();
-                    syncCharNetAvatarToMusicUI();
-                    enrichSharedMusicCards();
-                  }
-                  var musicEl = document.getElementById('music-standalone-screen');
-                  if (musicEl && musicEl.offsetParent !== null) {
-                    syncCharNetAvatarToMusicUI();
-                  }
-                  var st = window.__extSharedTrackState;
-                  if (st && st.cover) {
-                    var curName = (window.currentSong && (window.currentSong.name || window.currentSong.title)) || '';
-                    if (!curName || (st.title && st.title.indexOf(curName) >= 0) || (curName.indexOf(st.title) >= 0)) {
-                      applyVinylCoverToPlayer(st.cover, st.title);
-                    } else {
-                      window.__extSharedTrackState = null;
-                    }
-                  }
-                }
-                new MutationObserver(function() {
-                  if (!timer) {
-                    timer = setTimeout(runTasks, 350);
-                  }
-                }).observe(document.body, { childList: true, subtree: true });
-              }
-              initCharNetAvatarAndMusicEnrich();
-
-              function initCharNetAvatarAndMusicEnrich() {
-                if (window.__extCharNetAvatarInited) return;
-                window.__extCharNetAvatarInited = true;
-                var timer = null;
-                function runTasks() {
-                  timer = null;
-                  // 键盘聚焦输入框或查看器打开期间，跳过 DOM 扫描以确保动画满帧不卡顿
-                  var active = document.activeElement;
-                  if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.isContentEditable)) return;
-                  if (document.getElementById('ext-wc-img-viewer')) return;
-
-                  var settingsEl = document.getElementById('chat-settings-screen');
-                  if (settingsEl && settingsEl.offsetParent !== null) {
-                    injectNetAvatarSettingRow();
-                  }
-                  var chatEl = document.getElementById('chat-room-screen');
-                  if (chatEl && chatEl.offsetParent !== null) {
-                    syncCharNetAvatarToMusicUI();
-                    enrichSharedMusicCards();
-                  }
-                  var musicEl = document.getElementById('music-standalone-screen');
-                  if (musicEl && musicEl.offsetParent !== null) {
-                    syncCharNetAvatarToMusicUI();
-                  }
-                  var st = window.__extSharedTrackState;
-                  if (st && st.cover) {
-                    var curName = (window.currentSong && (window.currentSong.name || window.currentSong.title)) || '';
-                    if (!curName || (st.title && st.title.indexOf(curName) >= 0) || (curName.indexOf(st.title) >= 0)) {
-                      applyVinylCoverToPlayer(st.cover);
-                    } else {
-                      window.__extSharedTrackState = null;
-                    }
-                  }
-                }
-                new MutationObserver(function() {
-                  if (!timer) {
-                    timer = setTimeout(runTasks, 350);
-                  }
-                }).observe(document.body, { childList: true, subtree: true });
               }
               initCharNetAvatarAndMusicEnrich();
 
