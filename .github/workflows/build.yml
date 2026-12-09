@@ -1197,19 +1197,29 @@ jobs:
             .ext-cm-pin.on { background: #e6f2ff; color: #1677ff; }
             .ext-cm-drag { width: 36px; height: 36px; border-radius: 9px; border: 0; background: #f3f4f6; color: #8c9398; display: flex; align-items: center; justify-content: center; flex: none; cursor: grab; touch-action: none; padding: 0; }
 
-                        /* 展开面板横向分页轨道（每页严格 8 个，左右滑动翻页，不露边缘） */
+                        /* 展开面板横向分页轨道（还原原版上下间距 + 表情包面板打开时自动隐藏 + 锁死末页边界） */
             #chat-expansion-panel {
               padding-left: 0 !important;
               padding-right: 0 !important;
               overflow-x: hidden !important;
             }
+            /* 当底包切到表情包模式（隐藏原生 .expansion-grid 或显示表情容器）时，同步隐藏分页轨道与圆点 */
+            #chat-expansion-panel:has(> .expansion-grid[style*="display: none"]) #ext-panel-pages-track,
+            #chat-expansion-panel:has(> .expansion-grid[style*="display: none"]) #ext-panel-dots,
+            #chat-expansion-panel:has(#sticker-panel:not([style*="display: none"])) #ext-panel-pages-track,
+            #chat-expansion-panel:has(#sticker-panel:not([style*="display: none"])) #ext-panel-dots,
+            #chat-expansion-panel.ext-hide-pages #ext-panel-pages-track,
+            #chat-expansion-panel.ext-hide-pages #ext-panel-dots {
+              display: none !important;
+            }
             #ext-panel-pages-track {
-              display: flex !important;
+              display: flex;
               flex-direction: row !important;
               flex-wrap: nowrap !important;
               width: 100% !important;
               overflow-x: auto !important;
               overflow-y: hidden !important;
+              overscroll-behavior-x: none !important;
               scroll-snap-type: x mandatory !important;
               touch-action: pan-x !important;
               -webkit-overflow-scrolling: touch !important;
@@ -1221,8 +1231,10 @@ jobs:
               width: 100% !important;
               min-width: 100% !important;
               max-width: 100% !important;
-              padding: 4px 12px !important;
+              padding: 16px 16px 10px !important;
               margin: 0 !important;
+              row-gap: 20px !important;
+              column-gap: 8px !important;
               scroll-snap-align: start !important;
               scroll-snap-stop: always !important;
               display: grid !important;
@@ -1232,11 +1244,11 @@ jobs:
               box-sizing: border-box !important;
             }
             #ext-panel-dots {
-              display: flex !important;
+              display: flex;
               align-items: center !important;
               justify-content: center !important;
               gap: 6px !important;
-              padding: 6px 0 4px !important;
+              padding: 6px 0 8px !important;
               width: 100% !important;
             }
             #ext-panel-dots .ext-pdot {
@@ -4843,17 +4855,52 @@ jobs:
                 });
               }
 
-              // 绑定轨道原生横向滑动翻页（阻止底包拦截手势）
+                            // 同步判断当前是否处于表情包面板（若是则隐藏功能分页轨道，避免把表情包压下去）
+              function syncPanelModeVisibility() {
+                var panel = document.getElementById('chat-expansion-panel');
+                if (!panel) return;
+                var origGrids = Array.from(panel.children).filter(function(el) {
+                  return el.classList && el.classList.contains('expansion-grid') && !el.classList.contains('ext-panel-page-grid');
+                });
+                var stickerBox = panel.querySelector('#sticker-panel, .sticker-panel, .sticker-tabs, [class*="sticker-container"]');
+                var isStickerActive = false;
+                if (stickerBox && stickerBox.offsetParent !== null && stickerBox.style.display !== 'none') {
+                  isStickerActive = true;
+                } else if (origGrids.length > 0 && origGrids.every(function(g) { return g.style.display === 'none'; })) {
+                  isStickerActive = true;
+                }
+                panel.classList.toggle('ext-hide-pages', isStickerActive);
+              }
+
+              if (!window.__extStickerModeHooked) {
+                window.__extStickerModeHooked = true;
+                document.addEventListener('click', function(e) {
+                  var btn = e.target && e.target.closest ? e.target.closest('button, [role="button"], .chat-input-btn, [id*="emoji"], [id*="sticker"], [id*="expand"], [id*="plus"], [id*="more"]') : null;
+                  if (btn) {
+                    setTimeout(syncPanelModeVisibility, 0);
+                    setTimeout(syncPanelModeVisibility, 40);
+                  }
+                }, true);
+              }
+
+              // 绑定轨道原生横向滑动翻页（严格锁死末页边界，防止滑出空白不回弹）
               function bindTrackHorizontalSwipe(track) {
                 if (!track || track.dataset.swipeBound === '1') return;
                 track.dataset.swipeBound = '1';
                 var startX = 0, startY = 0, startScroll = 0, swiping = false;
 
+                function clampScroll(val) {
+                  var w = track.clientWidth || 1;
+                  var total = Math.max(1, track.children.length);
+                  var maxScroll = Math.max(0, (total - 1) * w);
+                  return Math.max(0, Math.min(maxScroll, val));
+                }
+
                 track.addEventListener('touchstart', function(e) {
                   if (!e.touches || e.touches.length !== 1) return;
                   startX = e.touches[0].clientX;
                   startY = e.touches[0].clientY;
-                  startScroll = track.scrollLeft;
+                  startScroll = clampScroll(track.scrollLeft);
                   swiping = false;
                 }, { passive: true });
 
@@ -4865,19 +4912,23 @@ jobs:
                     swiping = true;
                   }
                   if (swiping) {
+                    if (e.cancelable) e.preventDefault();
                     e.stopPropagation();
-                    track.scrollLeft = startScroll - dx;
+                    track.scrollLeft = clampScroll(startScroll - dx);
                   }
-                }, { passive: true });
+                }, { passive: false });
 
                 track.addEventListener('touchend', function(e) {
-                  if (!swiping) return;
+                  var w = track.clientWidth || 1;
+                  var total = Math.max(1, track.children.length);
+                  if (!swiping) {
+                    track.scrollTo({ left: clampScroll(track.scrollLeft), behavior: 'smooth' });
+                    return;
+                  }
                   e.stopPropagation();
                   swiping = false;
-                  var w = track.clientWidth || 1;
                   var dx = (e.changedTouches && e.changedTouches[0]) ? (e.changedTouches[0].clientX - startX) : 0;
                   var basePage = Math.round(startScroll / w);
-                  var total = Math.max(1, track.children.length);
                   var nextPage = basePage;
                   if (dx < -36 && basePage < total - 1) nextPage = basePage + 1;
                   else if (dx > 36 && basePage > 0) nextPage = basePage - 1;
@@ -4886,7 +4937,12 @@ jobs:
 
                 track.addEventListener('scroll', function() {
                   var w = track.clientWidth || 1;
-                  var curPage = Math.round(track.scrollLeft / w);
+                  var total = Math.max(1, track.children.length);
+                  var maxScroll = Math.max(0, (total - 1) * w);
+                  if (track.scrollLeft > maxScroll) {
+                    track.scrollLeft = maxScroll;
+                  }
+                  var curPage = Math.min(total - 1, Math.max(0, Math.round(track.scrollLeft / w)));
                   var dbEl = document.getElementById('ext-panel-dots');
                   if (dbEl) {
                     Array.from(dbEl.children).forEach(function(el, i) {
@@ -4934,6 +4990,7 @@ jobs:
                 var track = document.getElementById('ext-panel-pages-track');
                 if (!forceRebuild && track && track.parentElement === panel && __lastPanelLayoutSig === sig) {
                   renderPinnedInputBar();
+                  syncPanelModeVisibility();
                   return;
                 }
                 __lastPanelLayoutSig = sig;
@@ -4990,6 +5047,7 @@ jobs:
                 }
 
                 renderPinnedInputBar();
+                syncPanelModeVisibility();
               }
 
               // 绑定「自定义菜单」点击
