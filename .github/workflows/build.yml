@@ -29,13 +29,8 @@ jobs:
                     cp -r "$WEB_ROOT"/* www/
           rm -f www/sw.js www/_redirects www/manifest.json
           sed -i '' 's/serviceWorker/disabledServiceWorker/g' www/index.html
-                    cp -r "$WEB_ROOT"/* www/
-          rm -f www/sw.js www/_redirects www/manifest.json
-          sed -i '' 's/serviceWorker/disabledServiceWorker/g' www/index.html
           node -e '
             const fs = require("fs");
-            const path = require("path");
-            // 1. 屏蔽底包原生单人听歌状态泄露给 AI
             const p = "www/js/modules/chat_ai_prompt.js";
             if (fs.existsSync(p)) {
               let s = fs.readFileSync(p, "utf8");
@@ -43,22 +38,6 @@ jobs:
               s = s.replace(/db\.musicProfile/g, "(window.__extTogetherState?.status===\"active\"?db.musicProfile:null)");
               fs.writeFileSync(p, s, "utf8");
             }
-            // 2. 给桌面 allItems 注入 app-ohni 和 app-music，接入原生 Sortable 拖动与 homeLayoutPages 持久化
-            function walk(dir) {
-              for (const f of fs.readdirSync(dir, { withFileTypes: true })) {
-                const full = path.join(dir, f.name);
-                if (f.isDirectory()) walk(full);
-                else if (f.name.endsWith(".js")) {
-                  let code = fs.readFileSync(full, "utf8");
-                  if (code.includes("allItems") && code.includes("homeLayoutPages")) {
-                    code = code.replace(/(const|let|var)\s+allItems\s*=\s*\[/, "$1 allItems = [\"app-ohni\", \"app-music\", ");
-                    code = code.replace(/(allItems\s*=\s*\{)/, "$1 \"app-ohni\": { id: \"app-ohni\", name: \"匿名信\" }, \"app-music\": { id: \"app-music\", name: \"音乐\" }, ");
-                    fs.writeFileSync(full, code, "utf8");
-                  }
-                }
-              }
-            }
-            if (fs.existsSync("www/js")) walk("www/js");
           '
 
           # 2. 解压 qqdffumu 功能包（自动处理套娃 zip）
@@ -2720,7 +2699,7 @@ jobs:
                 var myMusicAv = (typeof db !== 'undefined' && db.musicProfile && db.musicProfile.userAvatar) || (chat && chat.myAvatar) || DEFAULT_AVATAR;
                 var isUser = msg.role === 'user' || inv.inviterId === 'user';
                 var byName = inv.inviterName || (isUser ? myMusicNick : ((chat && (chat.charNickname || chat.realName || chat.name)) || '好友'));
-                var av = inv.inviterAvatar || (isUser ? myMusicAv : ((chat && chat.avatar) || DEFAULT_AVATAR));
+                var av = isUser ? (inv.inviterAvatar || myMusicAv) : (chat && typeof chat.netAvatar === 'string' ? (chat.netAvatar || DEFAULT_AVATAR) : (inv.inviterAvatar || (chat && chat.avatar) || DEFAULT_AVATAR));
                 var cancelledTag = inv.responded === 'cancelled' ? '<span style="margin-left:auto;font-size:10px;opacity:0.7;">已取消</span>' : '';
                 return '<div class="wx-tog-invite-card" data-music-together="1"><div class="wx-tog-invite-body"><div class="wx-tog-invite-txt"><div class="wx-tog-invite-title">我的耳机分你一半，和我一起听歌吧~</div><div class="wx-tog-invite-by">by ' + escHtml(byName) + '</div></div><img class="wx-tog-invite-ava" src="' + escHtml(av) + '" referrerpolicy="no-referrer"></div><div class="wx-tog-invite-foot">' + APPLE_MUSIC_BADGE_SVG + '<span>Music</span>' + cancelledTag + '</div></div>';
               }
@@ -4341,7 +4320,7 @@ jobs:
 
                   var chatScreen = document.getElementById('chat-room-screen');
                   if (!chatScreen || !chatScreen.contains(e.target)) return;
-                  if (e.target.closest('[class*="input"], [class*="footer"], [class*="header"], [class*="music-card"], [class*="song-card"], button')) return;
+                  if (e.target.closest('[class*="input"], [class*="footer"], [class*="header"], [class*="music-card"], [class*="song-card"], [class*="tog-invite"], button')) return;
 
                   var hitImg = e.target.tagName === 'IMG' ? e.target : null;
                   if (!hitImg && typeof e.clientX === 'number') {
@@ -6226,7 +6205,6 @@ jobs:
                     }
                     if (existingEl) {
                       if (!existingEl.dataset.ohniBound) { existingEl.dataset.ohniBound = '1'; var imgEl = existingEl.querySelector('img'); if (imgEl) imgEl.src = customSrc; existingEl.addEventListener('click', openOhniApp); }
-                      bindFreeDrag(existingEl);
                     }
                   }
                   ensureOhniIcon();
@@ -6487,6 +6465,9 @@ jobs:
           html = /<\/body>/i.test(html) ? html.replace(/<\/body>/i, bodyInject + '</body>') : (html + bodyInject);
           fs.writeFileSync('www/index.html', html, 'utf8');
           NODE_INJECT
+
+      - name: Apply bug fixes
+        run: node fix_patch.js
 
       - name: Initialize Capacitor iOS Project
         run: |
