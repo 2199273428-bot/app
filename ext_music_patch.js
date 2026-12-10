@@ -304,7 +304,6 @@
     if (!k1) return;
     var changed = false;
     if (coverMap[k1] !== url) { coverMap[k1] = url; changed = true; }
-    if (kLoose && !coverMap[kLoose]) { coverMap[kLoose] = url; changed = true; }
     if (changed) {
       try {
         var keys = Object.keys(coverMap);
@@ -319,8 +318,6 @@
   function getCoverCache(name, artist) {
     var k1 = songCacheKey(name, artist);
     if (k1 && isDirectImageUrl(coverMap[k1])) return coverMap[k1];
-    var kLoose = norm(name) ? (norm(name) + '||_') : '';
-    if (kLoose && isDirectImageUrl(coverMap[kLoose])) return coverMap[kLoose];
     return '';
   }
 
@@ -805,7 +802,7 @@
 
   // 键盘弹出时把聊天设置里的输入框顶上来
   document.addEventListener('focusin', function (e) {
-    var t = e.target, scr = t.closest && t.closest('#chat-settings-screen');
+    var t = e.target, scr = t.closest && t.closest('#chat-settings-screen, #group-settings-screen, .screen.active');
     if (!scr || !t.matches('textarea, input[type="text"]')) return;
     var box = t.parentElement;
     while (box && box !== scr && !/auto|scroll/.test(getComputedStyle(box).overflowY)) box = box.parentElement;
@@ -837,7 +834,7 @@
       var res = await origRun.apply(this, arguments);
       if (op === 'search' && res && res.tracks) {
         var list = res.tracks.filter(function (t) { return t.platform === 'netease' && /^\d+$/.test(String(t.id)); });
-        var d = list.length && await netease('/api/song/detail?ids=[' + list.map(function (t) { return t.id; }).join(',') + ']');
+        var d = list.length && await Promise.race([netease('/api/song/detail?ids=[' + list.map(function (t) { return t.id; }).join(',') + ']'), new Promise(function (ok) { setTimeout(ok, 700, null); })]);
         ((d && d.songs) || []).forEach(function (s) {
           list.forEach(function (t) { if (String(t.id) === String(s.id) && s.album && s.album.picUrl) t.cover = s.album.picUrl.replace(/^http:/, 'https:') + '?param=300y300'; });
         });
