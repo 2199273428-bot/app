@@ -65,269 +65,6 @@ jobs:
             [ -f "music.js" ] && cp "music.js" "www/ext/music.js"
             [ -f "music.css" ] && cp "music.css" "www/ext/music.css"
 
-            # 直接在打包阶段修补 www/ext/music.js：移除分享到动态按钮 + 升级一起听多条分开发送、世界书与思维链注入、隐形记忆
-            if [ -f "www/ext/music.js" ]; then
-              node << 'NODE_PATCH_MUSIC'
-              const fs = require('fs');
-              let code = fs.readFileSync('www/ext/music.js', 'utf8');
-
-              // 1. 移除音乐分享面板里的「分享到朋友圈动态」按钮
-              code = code.replace(/<button[^>]*data-share-to-mom=[\s\S]*?<\/button>/g, '');
-
-              // 2. 替换 appendUserTogetherMessage，确保写入 404 的一起听记忆标记为隐藏
-              const userMsgStart = 'async function appendUserTogetherMessage(textVal, stickerUrl = \'\') {';
-              const userMsgEnd = '// ── 点击「回复」直接调用 API';
-              const uIdx1 = code.indexOf(userMsgStart);
-              const uIdx2 = code.indexOf(userMsgEnd);
-              if (uIdx1 !== -1 && uIdx2 !== -1 && uIdx2 > uIdx1) {
-                const patchedUserMsgFn = `async function appendUserTogetherMessage(textVal, stickerUrl = '') {
-                  const session = ui.together;
-                  const c = (db.characters || []).find(x => x.id === session?.charId);
-                  if (!c) return;
-                  const cleanText = String(textVal || '').trim();
-                  const rawSt = String(stickerUrl || '').trim();
-                  const cleanSticker = /^data:image\\//i.test(rawSt) ? rawSt : mediaUrl(rawSt);
-                  if (!cleanText && !cleanSticker) return;
-
-                  const now = Date.now();
-                  const msgObj = {
-                    id: uid(),
-                    role: 'user',
-                    content: cleanText || '[表情包]',
-                    stickerUrl: cleanSticker || '',
-                    time: now
-                  };
-                  session.sessionMessages ||= [];
-                  session.sessionMessages.push(msgObj);
-                  db.musicProfile.togetherChats ||= {};
-                  db.musicProfile.togetherChats[c.id] ||= [];
-                  db.musicProfile.togetherChats[c.id].push(msgObj);
-
-                  c.history ||= [];
-                  const sysMem = \`[system: （Music一起听记忆）\${c.myName || '我'}在一起听时说：\${cleanText || '[表情包]'}]\`;
-                  c.history.push({
-                    id: 'msg_tog_mem_' + now + '_' + Math.random().toString(36).slice(2, 5),
-                    role: 'user',
-                    content: sysMem,
-                    parts: [{ type: 'text', text: sysMem }],
-                    timestamp: now,
-                    hidden: true,
-                    isHidden: true,
-                    hideInChat: true,
-                    isMusicMemory: true
-                  });
-
-                  pushFloatingBubble(msgObj);
-                  await saveLibrary();
-                  renderApp();
-                }
-
-                `;
-                code = code.slice(0, uIdx1) + patchedUserMsgFn + code.slice(uIdx2);
-              }
-
-              // 3. 替换 triggerTogetherAiReply：注入世界书 + 思维链 + 多条分开发送 + 表情包 + 隐形记忆
-              const startAnchor = 'async function triggerTogetherAiReply() {';
-              const endAnchor = 'function formatHistoryDateGroup(ts) {';
-              const sIdx = code.indexOf(startAnchor);
-              const eIdx = code.indexOf(endAnchor);
-              if (sIdx !== -1 && eIdx !== -1 && eIdx > sIdx) {
-                const upgradedFn = `async function triggerTogetherAiReply() {
-                  const session = ui.together;
-                  const c = (db.characters || []).find(x => x.id === session?.charId);
-                  if (!c || session.busy) return;
-
-                  session.busy = true;
-                  ui.stickerOpen = false;
-                  ui.quickStickerOpen = false;
-                  renderApp();
-
-                  try {
-                    const cur = MusicPlayer.current();
-                    const chN = c.realName || c.name || 'TA';
-                    const myN = c.myName || '我';
-                    const mem404 = getChar404MemorySnippet(c);
-                    const allTogHistory = (db.musicProfile.togetherChats && db.musicProfile.togetherChats[c.id]) || [];
-                    const rc = (typeof window.__extGetTogetherReplyCount === 'function')
-                      ? window.__extGetTogetherReplyCount(c)
-                      : { count: 2 + Math.floor(Math.random() * 2) };
-                    const targetCount = Math.max(1, Number(rc?.count) || 2);
-
-                    // 提取聊天区域的世界书（绑定世界书 + 全局世界书）
-                    let wbSnippet = '';
-                    try {
-                      const wbPool = Array.isArray(db.worldBooks) ? db.worldBooks : [];
-                      const boundIds = Array.isArray(c.worldBookIds) ? c.worldBookIds : [];
-                      const recentCtxText = (allTogHistory.slice(-6).map(m => m.content).join(' ') + ' ' + mem404).toLowerCase();
-                      const wbLines = [];
-                      wbPool.forEach(book => {
-                        if (!book) return;
-                        const isMatchedBook = boundIds.includes(book.id) || book.global || book.isGlobal;
-                        if (!isMatchedBook) return;
-                        const entries = Array.isArray(book.entries) ? book.entries : (book.content ? [{ content: book.content, enabled: true }] : []);
-                        entries.forEach(ent => {
-                          if (!ent || ent.enabled === false || !ent.content) return;
-                          const keys = Array.isArray(ent.keys) ? ent.keys : (typeof ent.keywords === 'string' ? ent.keywords.split(/[,，|]/).map(s => s.trim()).filter(Boolean) : []);
-                          const alwaysOn = ent.constant || ent.alwaysActive || !keys.length;
-                          const hit = alwaysOn || keys.some(k => k && recentCtxText.includes(String(k).toLowerCase()));
-                          if (hit) wbLines.push(\`• \${ent.title || ent.name ? '[' + (ent.title || ent.name) + '] ' : ''}\${String(ent.content).trim()}\`);
-                        });
-                      });
-                      if (wbLines.length) {
-                        wbSnippet = \`\\n【世界书与背景设定】：\\n\${OVOMusicCore.text(wbLines.join('\\n'), 3500)}\\n\`;
-                      }
-                    } catch (_) {}
-
-                    // 提取聊天区域的思维链（CoT）配置
-                    let cotSnippet = '';
-                    try {
-                      const cotCfg = (db && db.cotSettings) || {};
-                      const cotEnabled = cotCfg.enabled !== false && (c.cotEnabled !== false);
-                      if (cotEnabled) {
-                        const activePreset = Array.isArray(cotCfg.presets) ? cotCfg.presets.find(p => p && p.id === (c.cotPresetId || cotCfg.activePresetId)) : null;
-                        const rawCot = c.cotPrompt || (activePreset && (activePreset.prompt || activePreset.content)) || cotCfg.customPrompt || cotCfg.prompt || '';
-                        if (String(rawCot).trim()) {
-                          cotSnippet = \`\\n【思维链与思考规范（思考过程请包裹在 <think>...</think> 中，勿直接输出给用户）】：\\n\${OVOMusicCore.text(String(rawCot).trim(), 2500)}\\n\`;
-                        }
-                      }
-                    } catch (_) {}
-
-                    const sysPrompt = \`你是\${chN}，正在与\${myN}开启“一起听”并实时聊天。
-                    角色设定：\${OVOMusicCore.text(c.persona, 4000)}
-                    \${wbSnippet}\${cotSnippet}\${mem404 ? \`【你们在微信(404)近期的聊天记忆参考】：\\n\${mem404}\\n\` : ''}当前播放歌曲：\${cur ? \`《\${cur.name}》- \${cur.artist}\` : '暂无'}。\${MusicPlayer.state.lyricText ? \`当前歌词参考：\${OVOMusicCore.text(MusicPlayer.state.lyricText, 1200)}\` : ''}
-                    请完全贴合你的人设、世界书设定、思维链规范和共同记忆自然聊天。
-                    【重要分条回复规则】：本次请分成 \${targetCount} 条独立短消息回复，每条之间必须用 ||| 分隔（例如：第一句|||第二句），每条简短口语化，不要合并成一大段，不要输出系统前缀。\`;
-
-                    const historyPayload = allTogHistory.slice(-16).map(m => ({
-                      role: m.role === 'assistant' ? 'assistant' : 'user',
-                      content: m.content
-                    }));
-                    if (!historyPayload.length) {
-                      historyPayload.push({ role: 'user', content: \`（我们正在一起听\${cur ? \`《\${cur.name}》\` : '歌'}）\` });
-                    }
-
-                    const rawReply = await requestCharacterApiReply(c, [
-                      { role: 'system', content: sysPrompt },
-                      ...historyPayload
-                    ]);
-                    let clean = String(rawReply || '').replace(/<think(?:ing)?>[\\s\\S]*?<\\/think(?:ing)?>/gi, '').trim();
-                    clean = clean.replace(/^\\[[^\\[\\]：:]+?的消息[：:]\\s*([\\s\\S]+?)\\]$/, '$1').trim();
-
-                    if (clean) {
-                      if (typeof window.__extRouteTogetherCard === 'function') {
-                        clean = clean.replace(/\\[[^\\[\\]]+?(?:为[^\\[\\]]+?下单了|向[^\\[\\]]+?发起了代付请求|送给[^\\[\\]]+?礼物|赠送了礼物)[：:][^\\[\\]]+\\]/g, full => {
-                          window.__extRouteTogetherCard(c, full, /礼物/.test(full) ? '礼物' : '商店订单');
-                          return '';
-                        });
-                      }
-                      clean = clean.replace(/@@([A-Z_]+)(?:\\|([^@]*))?@@/gi, (full, cmd, param) => {
-                        const up = String(cmd || '').toUpperCase();
-                        if (['MUSIC_TOGETHER_END', 'MUSIC_NEXT', 'MUSIC_PREV', 'MUSIC_PAUSE', 'MUSIC_PLAY', 'MUSIC_RESUME', 'MUSIC_ADD', 'MUSIC_PLAY_SONG'].includes(up)) {
-                          if (typeof window.__extExecMusicCmd === 'function') window.__extExecMusicCmd(up, param, c);
-                        } else if (typeof window.__extRouteTogetherCard === 'function') {
-                          if (up === 'LOC' || up === 'LOCATION') window.__extRouteTogetherCard(c, full, '位置');
-                          else if (up === 'CARD' || up === 'CONTACT') window.__extRouteTogetherCard(c, full, '名片');
-                          else if (up === 'FILE') window.__extRouteTogetherCard(c, full, '文件');
-                          else if (up === 'MUSIC_SHARE') window.__extRouteTogetherCard(c, full, '音乐卡片');
-                          else if (up === 'GIFT') window.__extRouteTogetherCard(c, \`[\${chN}送给\${myN}礼物：\${String(param || '小礼物').trim()}]\`, '礼物');
-                        }
-                        return '';
-                      });
-                      clean = clean.replace(/[\\[【［]\\s*FAMILY_[A-Z_]+[^\\]】］]*[\\]】］]/gi, '').trim();
-
-                      let chunks = clean.split(/\\s*\\|\\|\\|\\s*|\\r?\\n+/).map(s => s.trim()).filter(Boolean);
-                      if (chunks.length === 1 && targetCount > 1 && chunks[0].length > 22) {
-                        const sents = chunks[0].split(/(?<=[。！？!?~～])\\s*/).map(s => s.trim()).filter(Boolean);
-                        if (sents.length > 1) {
-                          chunks = [];
-                          const per = Math.ceil(sents.length / targetCount);
-                          for (let i = 0; i < sents.length; i += per) {
-                            chunks.push(sents.slice(i, i + per).join(''));
-                          }
-                        }
-                      }
-
-                      const allStks = (typeof window.__extGetStickersForChar === 'function') ? window.__extGetStickersForChar(c) : [];
-                      const finalMsgs = [];
-                      const baseNow = Date.now();
-
-                      chunks.forEach((line, idx) => {
-                        let stkUrl = '';
-                        const txtPart = line.replace(/[\\[【［]\\s*(?:[^\\]】］:：]{0,24}?的)?表情包\\s*[:：]\\s*([^\\]】］]+?)\\s*[\\]】］]/g, (_, nm) => {
-                          const tName = String(nm || '').trim();
-                          if (tName && allStks.length) {
-                            const hit = allStks.find(s => s.name === tName) || allStks.find(s => s.name.includes(tName) || tName.includes(s.name));
-                            if (hit && hit.url) stkUrl = hit.url;
-                          }
-                          return '';
-                        }).trim();
-
-                        if (txtPart) {
-                          finalMsgs.push({ id: uid(), role: 'assistant', content: txtPart, time: baseNow + idx * 10 });
-                        }
-                        if (stkUrl) {
-                          finalMsgs.push({ id: uid(), role: 'assistant', content: '[表情包]', stickerUrl: stkUrl, time: baseNow + idx * 10 + 5 });
-                        }
-                      });
-
-                      if (!finalMsgs.length) {
-                        finalMsgs.push({ id: uid(), role: 'assistant', content: '（已操作）', time: baseNow });
-                      }
-
-                      session.sessionMessages ||= [];
-                      db.musicProfile.togetherChats ||= {};
-                      db.musicProfile.togetherChats[c.id] ||= [];
-                      c.history ||= [];
-
-                      const deliverOne = async (msgObj) => {
-                        if (!ui.together || ui.together.charId !== c.id) return;
-                        session.sessionMessages.push(msgObj);
-                        db.musicProfile.togetherChats[c.id].push(msgObj);
-                        const sysMem = \`[system: （Music一起听记忆）你在一起听时回复\${myN}：\${msgObj.content}]\`;
-                        c.history.push({
-                          id: 'msg_tog_mem_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
-                          role: 'user',
-                          content: sysMem,
-                          parts: [{ type: 'text', text: sysMem }],
-                          timestamp: Date.now(),
-                          hidden: true,
-                          isHidden: true,
-                          hideInChat: true,
-                          isMusicMemory: true
-                        });
-                        pushFloatingBubble(msgObj);
-                        await saveLibrary();
-                        if (screenEl?.classList.contains('active') && ui.playerOpen) {
-                          if (ui.together.subTab === 'music') updateTogetherBubblesInPlace();
-                          else renderApp();
-                        }
-                      };
-
-                      session.busy = false;
-                      renderApp();
-                      await deliverOne(finalMsgs[0]);
-                      for (let i = 1; i < finalMsgs.length; i++) {
-                        await new Promise(r => setTimeout(r, 1650));
-                        await deliverOne(finalMsgs[i]);
-                      }
-                      return;
-                    } else {
-                      showToastMsg('API 返回为空，请重试');
-                    }
-                  } catch (err) {
-                    showToastMsg(err.message || 'API 调用失败');
-                  } finally {
-                    if (session) session.busy = false;
-                    await saveLibrary();
-                    renderApp();
-                  }
-                }
-                `;
-                code = code.slice(0, sIdx) + upgradedFn + code.slice(eIdx);
-              }
-              fs.writeFileSync('www/ext/music.js', code, 'utf8');
-          NODE_PATCH_MUSIC
-            fi
                         # 完整覆盖单文件
             find "$QQ_ROOT" -type f \( \
               -name "*shop*.js" -o -name "*shop*.css" \
@@ -563,6 +300,12 @@ jobs:
             .wl-deck-wrap, .wl-deck, .wl-card { touch-action: pan-y !important; }
             #cal-modal.visible, #health-modal.visible { display: flex !important; z-index: 9995 !important; }
             #ohni-standalone-screen, #music-standalone-screen { position: fixed !important; inset: 0 !important; width: 100% !important; height: 100% !important; z-index: 9500 !important; background: var(--bg-color, #f8f9fa) !important; display: none !important; flex-direction: column !important; overflow: hidden !important; }
+            #ohni-standalone-screen > div {
+            flex: 1 !important;
+            min-height: 0 !important;
+            overflow-y: auto !important;
+            -webkit-overflow-scrolling: touch !important;
+            }
             #ohni-standalone-screen.active, #music-standalone-screen.active { display: flex !important; }
             html[data-ui="dark"] #ohni-standalone-screen { background: #141516 !important; }
 
@@ -2711,7 +2454,7 @@ jobs:
                       var st = getExtTogetherState();
                       var chat = getCurrentPrivateChat() || (st ? findCharById(st.charId) : null);
                       var isInTogetherWithThisChar = !!(st && st.status === 'active' && chat && st.charId === chat.id);
-
+                     if (!isInTogetherWithThisChar) return prevStringify.apply(this, arguments);
                       var curTrack = window.MusicPlayer && typeof window.MusicPlayer.current === 'function' ? window.MusicPlayer.current() : null;
                       var playStatus = (window.MusicPlayer && window.MusicPlayer.state && window.MusicPlayer.state.status) || '';
                       var liveStateLine = '';
@@ -2873,6 +2616,8 @@ jobs:
                 }
 
                 function recordUserPlaybackAction(text) {
+                  var stNow = getExtTogetherState();
+                  if (!stNow || stNow.status !== 'active') return;
                   var ch = getSyncTargetChat();
                   if (!ch || !Array.isArray(ch.history)) return;
                   var myN = ch.myName || '我';
@@ -3313,8 +3058,31 @@ jobs:
                 var raw = msg.content.trim(), inner = raw.replace(/^\[[^\[\]：:]+?的消息[：:]\s*([\s\S]+?)\]$/, '$1').trim();
                 var charName = chat.remarkName || chat.realName || chat.name || 'TA';
                 if (raw === '[unknown的消息：]' || inner === ']') { msg.__actConvertedV16 = true; msg.role = 'system'; msg.content = '[system: ignored_fragment]'; msg.parts = []; return true; }
-                var shopOrderInWrap = inner.match(/^(\[[^\[\]]+?为[^\[\]]+?下单了[：:][^\[\]]+\]|\[[^\[\]]+?向[^\[\]]+?发起了代付请求[：:][^\[\]]+\])$/);
-                if (shopOrderInWrap && raw !== shopOrderInWrap[1]) { msg.__actConvertedV16 = true; msg.content = shopOrderInWrap[1]; if (msg.parts) msg.parts = [{ type: 'text', text: msg.content }]; return true; }
+                var shopOrderInWrap = inner.match(/(\[[^\[\]]+?为[^\[\]]+?下单了[：:][^\[\]]+\]|\[[^\[\]]+?向[^\[\]]+?发起了代付请求[：:][^\[\]]+\])/);
+if (shopOrderInWrap) {
+  var ordTag = shopOrderInWrap[1];
+  var restTxt = inner.replace(ordTag, '').trim();
+  msg.__actConvertedV16 = true;
+  if (restTxt) {
+    msg.content = '[' + (chat.realName || charName) + '的消息：' + restTxt + ']';
+    if (msg.parts) msg.parts = [{ type: 'text', text: msg.content }];
+    var idx0 = chat.history.indexOf(msg);
+    if (idx0 >= 0) {
+      chat.history.splice(idx0 + 1, 0, {
+        id: 'msg_ord_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+        role: 'assistant',
+        content: ordTag,
+        parts: [{ type: 'text', text: ordTag }],
+        timestamp: (msg.timestamp || Date.now()) + 1,
+        __actConvertedV16: true
+      });
+    }
+  } else {
+    msg.content = ordTag;
+    if (msg.parts) msg.parts = [{ type: 'text', text: ordTag }];
+  }
+  return true;
+}
 
                 var locBracketMatch = inner.match(/^\[?[^\[\]：:]{1,40}?(?:发送了位置|分享了位置|发送了定位)[：:]\s*([^\[\]]+?)\]?$/);
                 if (locBracketMatch) {
@@ -4913,12 +4681,7 @@ jobs:
                   }
                 });
 
-                new MutationObserver(checkAndMuteTopBanners).observe(document.body, {
-                  childList: true,
-                  subtree: true,
-                  attributes: true,
-                  attributeFilter: ['class', 'style']
-                });
+                                                       setInterval(checkAndMuteTopBanners, 1200);
               }
 
               // 聊天设置顶部角色头像直接点击上传修改
