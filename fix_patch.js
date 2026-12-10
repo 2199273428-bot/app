@@ -47,11 +47,29 @@ edit('www/js/modules/chat_ai.js', /const originalContent = withdrawMatch\[2\]\.t
                     continue;
                 }`);
 
-// 下单卡片：使用你的美化文件
-add('www/css/modules/shop.css', fs.readFileSync('receipt_card.css', 'utf8').replace("url('shturl.cc/", "url('https://shturl.cc/"));
-// 同一份样式再以 <style> 放到 <head> 最末尾：不依赖 shop.css 是否被别的包覆盖，也保证加载顺序最靠后
+// 下单卡片：使用你的美化文件（去掉小尖尖 + 夜间提示文字改白色）
 {
-  const css = fs.readFileSync('receipt_card.css', 'utf8').replace("url('shturl.cc/", "url('https://shturl.cc/");
+  const extraCardCss = `
+/* 去掉外卖/订单卡片外层气泡的小尖尖 */
+.message-bubble:has([class*="order"], [class*="receipt"], [class*="shop"], [class*="takeout"])::before,
+.message-bubble:has([class*="order"], [class*="receipt"], [class*="shop"], [class*="takeout"])::after,
+[class*="order-card"]::before,
+[class*="order-card"]::after,
+[class*="receipt-card"]::before,
+[class*="receipt-card"]::after {
+  display: none !important;
+  content: none !important;
+}
+
+/* 夜间模式下“为你下单了什么，来看看吧~”改为白色 */
+:is(body.dark-mode, body.night-mode, body.dark, html.dark, [data-theme="dark"]) .message-bubble:has([class*="order"], [class*="receipt"], [class*="shop"], [class*="takeout"]),
+:is(body.dark-mode, body.night-mode, body.dark, html.dark, [data-theme="dark"]) .message-bubble:has([class*="order"], [class*="receipt"], [class*="shop"], [class*="takeout"]) > *:not([class*="card"]):not([class*="receipt"]):not([class*="order"]) {
+  color: #ffffff !important;
+}
+`;
+  const css = fs.readFileSync('receipt_card.css', 'utf8').replace("url('shturl.cc/", "url('https://shturl.cc/") + '\n' + extraCardCss;
+  add('www/css/modules/shop.css', css);
+  // 同一份样式再以 <style> 放到 <head> 最末尾：不依赖 shop.css 是否被别的包覆盖，也保证加载顺序最靠后
   edit('www/index.html', /<\/head>/i, () => '<style id="ext-receipt-card">\n' + css + '\n</style>\n</head>');
 }
 
