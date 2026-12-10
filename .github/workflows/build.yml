@@ -3059,30 +3059,30 @@ jobs:
                 var charName = chat.remarkName || chat.realName || chat.name || 'TA';
                 if (raw === '[unknown的消息：]' || inner === ']') { msg.__actConvertedV16 = true; msg.role = 'system'; msg.content = '[system: ignored_fragment]'; msg.parts = []; return true; }
                 var shopOrderInWrap = inner.match(/(\[[^\[\]]+?为[^\[\]]+?下单了[：:][^\[\]]+\]|\[[^\[\]]+?向[^\[\]]+?发起了代付请求[：:][^\[\]]+\])/);
-if (shopOrderInWrap) {
-  var ordTag = shopOrderInWrap[1];
-  var restTxt = inner.replace(ordTag, '').trim();
-  msg.__actConvertedV16 = true;
-  if (restTxt) {
-    msg.content = '[' + (chat.realName || charName) + '的消息：' + restTxt + ']';
-    if (msg.parts) msg.parts = [{ type: 'text', text: msg.content }];
-    var idx0 = chat.history.indexOf(msg);
-    if (idx0 >= 0) {
-      chat.history.splice(idx0 + 1, 0, {
-        id: 'msg_ord_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
-        role: 'assistant',
-        content: ordTag,
-        parts: [{ type: 'text', text: ordTag }],
-        timestamp: (msg.timestamp || Date.now()) + 1,
-        __actConvertedV16: true
-      });
-    }
-  } else {
-    msg.content = ordTag;
-    if (msg.parts) msg.parts = [{ type: 'text', text: ordTag }];
-  }
-  return true;
-}
+                if (shopOrderInWrap) {
+                var ordTag = shopOrderInWrap[1];
+                var restTxt = inner.replace(ordTag, '').trim();
+                msg.__actConvertedV16 = true;
+                if (restTxt) {
+                msg.content = '[' + (chat.realName || charName) + '的消息：' + restTxt + ']';
+                if (msg.parts) msg.parts = [{ type: 'text', text: msg.content }];
+                var idx0 = chat.history.indexOf(msg);
+                if (idx0 >= 0) {
+                chat.history.splice(idx0 + 1, 0, {
+                id: 'msg_ord_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+                role: 'assistant',
+                content: ordTag,
+                parts: [{ type: 'text', text: ordTag }],
+                timestamp: (msg.timestamp || Date.now()) + 1,
+                __actConvertedV16: true
+                  });
+                 }
+                } else {
+               msg.content = ordTag;
+               if (msg.parts) msg.parts = [{ type: 'text', text: ordTag }];
+               }
+               return true;
+               }
 
                 var locBracketMatch = inner.match(/^\[?[^\[\]：:]{1,40}?(?:发送了位置|分享了位置|发送了定位)[：:]\s*([^\[\]]+?)\]?$/);
                 if (locBracketMatch) {
