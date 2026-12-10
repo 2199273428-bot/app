@@ -47,13 +47,26 @@ edit('www/js/modules/chat_ai.js', /const originalContent = withdrawMatch\[2\]\.t
                     continue;
                 }`);
 
-// 下单小票：加宽，长商品名换行
-add('www/css/modules/shop.css', `.receipt-bubble { width: 240px !important; max-width: 72vw !important; max-height: none !important; height: auto !important; flex-shrink: 0; }
-.receipt-item-name { white-space: normal !important; overflow: visible !important; min-width: 0; word-break: break-word; }
-.receipt-item-qty { flex-shrink: 0; white-space: nowrap; }
-.receipt-delivery-info { flex-wrap: wrap; gap: 4px; }
-/* 文字不显示：去掉 iOS 上容易漏画的 drop-shadow 滤镜，并锁定颜色，防止气泡美化样式串进来 */
-#chat-room-screen .message-wrapper .receipt-bubble { filter: none !important; background: #fff !important; border: 1px solid #e8e8e8 !important; box-shadow: 0 2px 8px rgba(0,0,0,0.08) !important; opacity: 1 !important; }
-#chat-room-screen .message-wrapper .receipt-bubble *:not(button) { color: #333 !important; -webkit-text-fill-color: #333 !important; visibility: visible !important; text-shadow: none !important; }
-#chat-room-screen .message-wrapper .receipt-bubble :is(.receipt-header, .receipt-items, .receipt-item-row, .receipt-footer) { opacity: 1 !important; }`);
+// 下单卡片：使用你的美化文件
+add('www/css/modules/shop.css', fs.readFileSync('receipt_card.css', 'utf8').replace("url('shturl.cc/", "url('https://shturl.cc/"));
+
+// 多选删除时，连同对应的隐藏调试内容一起删
+edit('www/js/modules/chat_ops.js', /chat\.history = chat\.history\.filter\(m => !selectedMessageIds\.has\(m\.id\)\);/, m => `{
+        const hidden = x => x && (x.isThinking || x.isStatusUpdate || /^\\s*\\[system[:：]/.test(x.content || ''));
+        const h = chat.history;
+        h.forEach((x, i) => {
+            if (!hidden(x)) return;
+            let a = i - 1, b = i + 1;
+            while (hidden(h[a])) a--;
+            while (hidden(h[b])) b++;
+            const pa = h[a] && selectedMessageIds.has(h[a].id), pb = h[b] && selectedMessageIds.has(h[b].id);
+            if ((x.isThinking || x.isStatusUpdate) ? (pa || pb) : (pb && (pa || !h[a]))) selectedMessageIds.add(x.id);
+        });
+    }
+    ` + m);
+
+// 为你推荐：从网易云随机取歌单，取不到就用原来的
+edit('www/ext/music.js', /await Promise\.allSettled\(\[(?=\s*\.\.\.REC_CARDS)/, m => `const fresh = await window.__neteaseRandomPlaylists?.();
+        if (fresh?.length) REC_CARDS = fresh.map(x => ({ id: 'rec_' + x.id, plId: String(x.id), name: x.name, count: x.trackCount || '', cover: x.picUrl || DEFAULT_COVER, tracks: [] }));
+        ` + m);
 console.log('修补完成');
