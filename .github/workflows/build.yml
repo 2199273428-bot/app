@@ -29,8 +29,13 @@ jobs:
                     cp -r "$WEB_ROOT"/* www/
           rm -f www/sw.js www/_redirects www/manifest.json
           sed -i '' 's/serviceWorker/disabledServiceWorker/g' www/index.html
+                    cp -r "$WEB_ROOT"/* www/
+          rm -f www/sw.js www/_redirects www/manifest.json
+          sed -i '' 's/serviceWorker/disabledServiceWorker/g' www/index.html
           node -e '
             const fs = require("fs");
+            const path = require("path");
+            // 1. 屏蔽底包原生单人听歌状态泄露给 AI
             const p = "www/js/modules/chat_ai_prompt.js";
             if (fs.existsSync(p)) {
               let s = fs.readFileSync(p, "utf8");
@@ -38,6 +43,22 @@ jobs:
               s = s.replace(/db\.musicProfile/g, "(window.__extTogetherState?.status===\"active\"?db.musicProfile:null)");
               fs.writeFileSync(p, s, "utf8");
             }
+            // 2. 给桌面 allItems 注入 app-ohni 和 app-music，接入原生 Sortable 拖动与 homeLayoutPages 持久化
+            function walk(dir) {
+              for (const f of fs.readdirSync(dir, { withFileTypes: true })) {
+                const full = path.join(dir, f.name);
+                if (f.isDirectory()) walk(full);
+                else if (f.name.endsWith(".js")) {
+                  let code = fs.readFileSync(full, "utf8");
+                  if (code.includes("allItems") && code.includes("homeLayoutPages")) {
+                    code = code.replace(/(const|let|var)\s+allItems\s*=\s*\[/, "$1 allItems = [\"app-ohni\", \"app-music\", ");
+                    code = code.replace(/(allItems\s*=\s*\{)/, "$1 \"app-ohni\": { id: \"app-ohni\", name: \"匿名信\" }, \"app-music\": { id: \"app-music\", name: \"音乐\" }, ");
+                    fs.writeFileSync(full, code, "utf8");
+                  }
+                }
+              }
+            }
+            if (fs.existsSync("www/js")) walk("www/js");
           '
 
           # 2. 解压 qqdffumu 功能包（自动处理套娃 zip）
