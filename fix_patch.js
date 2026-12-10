@@ -156,4 +156,20 @@ add('www/js/modules/chat_render.js', `(function () {
 // ---------- 音乐：去掉歌曲时长（直接从模板里删） ----------
 edit('www/ext/music.js', /\$\{t\.duration \? `<span class="music-song-duration">\$\{fmtDuration\(t\.duration\)\}<\/span>` : ''\}/, () => '');
 
+// ---------- 语音 / 视频通话 ----------
+const VC = 'www/js/modules/video_call.js';
+// 拨出时先抽结果，接通了才请求 AI
+edit(VC, /const aiPromise = this\.fetchInitialAiResponse\(chat, type, isIncoming\);\s*await this\.runConnectionSequence\(aiPromise, isIncoming\);/, () => 'await this.runConnectionSequence(chat, type, isIncoming);');
+// 超时未接 / 拒绝 / 忙线按实际结果记录
+edit(VC, /reason === 'noanswer' \? 'noanswer' : 'cancelled'/, () => "reason || 'cancelled'");
+// 只要接通过就记录时长，即使一句话都没说
+edit(VC, /if \(this\.state\.currentCallContext\.length > 0\) \{(?=\s*await this\.saveCallRecord)/, () => 'if (this.state.currentCallContext.length > 0 || (!isLoading && wasCalling)) {');
+edit(VC, /if \(typeof generateCallSummary === 'function'\) \{/, () => "if (typeof generateCallSummary === 'function' && o.context.length) {");
+edit(VC, /'通话结束，正在生成总结\.\.\.'/, () => "(o.context.length ? '通话结束，正在生成总结...' : '通话结束')");
+// 缩小按钮图标：两个朝内的箭头
+edit(VC, /minBtn\.innerHTML = `[^`]*`;[^\r\n]*/, () => `minBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 3.5l7 7M10.5 4.5v6h-6M20.5 20.5l-7-7M13.5 19.5v-6h6"/></svg>';`);
+add(VC, fs.readFileSync('call_ext.js', 'utf8'));
+add('www/css/modules/video_call.css', fs.readFileSync('call_ext.css', 'utf8'));
+edit('www/js/modules/chat_ai_call.js', /const messages = \[\];/, m => `systemPrompt += '\\n【挂断】你可以按角色性格和剧情自行决定结束这通电话（例如生气、有急事、道别完了）。要挂断时，先说完要说的话，再单独一行输出：[' + chat.realName + '挂断了通话]。没有理由时不要挂断。\\n';\n    ` + m);
+
 console.log('修补完成');
