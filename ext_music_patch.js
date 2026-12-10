@@ -1,10 +1,9 @@
 // ============================================================
-// MiniPhone 扩展补丁 
-// 修复：表情包仅从表情库查原名（不再扫描气泡） / 输入栏层级穿过弹窗问题
+// MiniPhone 完整整合扩展补丁 (ext_music_patch.js)
 // ============================================================
 (function () {
-  if (window.__extMusicPatchV16Loaded) return;
-  window.__extMusicPatchV16Loaded = true;
+  if (window.__extMusicPatchV17Loaded) return;
+  window.__extMusicPatchV17Loaded = true;
 
   var DEFAULT_SVG_PREFIX = 'data:image/svg+xml';
   var IDLE_LOCKSCREEN_ICON = 'https://i.postimg.cc/WbKN356r/IMG-9990.jpg';
@@ -19,19 +18,19 @@
   );
 
   // ------------------------------------------------------------
-  // 1. 样式补丁（修正输入栏 z-index 穿过弹窗遮罩的问题）
+  // 1. 样式补丁（输入栏层级、匿名箱滚动、双语歌词、悬浮球轮播、队列高亮）
   // ------------------------------------------------------------
   function injectPatchStyles() {
-    if (document.getElementById('ext-music-patch-v16-style')) return;
+    if (document.getElementById('ext-music-patch-v17-style')) return;
     var style = document.createElement('style');
-    style.id = 'ext-music-patch-v16-style';
+    style.id = 'ext-music-patch-v17-style';
     style.textContent = [
       '#chat-room-screen, #chat-screen, #message-area {',
       '  overflow-x: hidden !important;',
       '  max-width: 100vw !important;',
       '}',
 
-      /* 修正输入栏层级：高于消息列表(1)，但低于弹窗遮罩与底部菜单，防止浮在弹窗上方 */
+      /* 输入栏层级：高于消息列表(1)，低于弹窗遮罩 */
       '#chat-room-screen .chat-input-area,',
       '#chat-room-screen .chat-input-bar,',
       '#chat-room-screen .chat-footer,',
@@ -45,6 +44,21 @@
       '#chat-room-screen [id*="input-area"],',
       '#chat-room-screen [id*="chat-input"] {',
       '  z-index: 20 !important;',
+      '}',
+
+      /* 修复匿名箱（Oh!匿）无法下滑滚动 */
+      '#ohni-standalone-screen {',
+      '  overflow-y: auto !important;',
+      '  -webkit-overflow-scrolling: touch !important;',
+      '}',
+      '#ohni-standalone-screen > div,',
+      '#ohni-standalone-screen .ohni-app,',
+      '#ohni-standalone-screen .ohni-body,',
+      '#ohni-standalone-screen .ohni-scroll {',
+      '  flex: 1 !important;',
+      '  min-height: 0 !important;',
+      '  overflow-y: auto !important;',
+      '  -webkit-overflow-scrolling: touch !important;',
       '}',
 
       /* 单人听歌切到歌词页时，隐藏进度条上方的歌名、歌手与右侧小封面 */
@@ -130,9 +144,9 @@
   }
 
   // ------------------------------------------------------------
-  // 2. 封面真实地址解包 + 缓存 + 多路抓取
+  // 2. 封面真实地址解包 + 精确双键缓存 + 4路并发抓取
   // ------------------------------------------------------------
-  var COVER_CACHE_KEY = 'ext_ovo_cover_map_v16';
+  var COVER_CACHE_KEY = 'ext_ovo_cover_map_v17';
   var coverMap = {};
   try {
     coverMap = JSON.parse(localStorage.getItem(COVER_CACHE_KEY) || '{}') || {};
@@ -148,7 +162,7 @@
     var n = norm(name);
     var a = norm(artist).split(/[\/·•,|]/)[0].trim();
     if (!n) return '';
-    return a ? (n + '||' + a) : n;
+    return a ? (n + '||' + a) : (n + '||_');
   }
 
   function isDirectImageUrl(url) {
@@ -162,16 +176,13 @@
   function putCoverCache(name, artist, url) {
     if (!isDirectImageUrl(url)) return;
     var k1 = songCacheKey(name, artist);
-    var k2 = norm(name);
     if (!k1) return;
-    var dirty = false;
-    if (coverMap[k1] !== url) { coverMap[k1] = url; dirty = true; }
-    if (k2 && !coverMap[k2]) { coverMap[k2] = url; dirty = true; }
-    if (dirty) {
+    if (coverMap[k1] !== url) {
+      coverMap[k1] = url;
       try {
         var keys = Object.keys(coverMap);
-        if (keys.length > 450) {
-          for (var i = 0; i < 90; i++) delete coverMap[keys[i]];
+        if (keys.length > 500) {
+          for (var i = 0; i < 100; i++) delete coverMap[keys[i]];
         }
         localStorage.setItem(COVER_CACHE_KEY, JSON.stringify(coverMap));
       } catch (e) {}
@@ -181,10 +192,6 @@
   function getCoverCache(name, artist) {
     var k1 = songCacheKey(name, artist);
     if (k1 && isDirectImageUrl(coverMap[k1])) return coverMap[k1];
-    if (!artist) {
-      var k2 = norm(name);
-      if (k2 && isDirectImageUrl(coverMap[k2])) return coverMap[k2];
-    }
     return '';
   }
 
@@ -204,23 +211,31 @@
     if (existingCover && /gdstudio\.xyz\/api\.php\?.*types=pic/i.test(existingCover)) {
       tasks.push(resolveGdPicJson(existingCover));
     }
-    var q = (String(name || '') + ' ' + String(artist || '')).trim();
+    var cleanArtist = String(artist || '').split(/[\/·•,|]/)[0].trim();
+    var q = (String(name || '') + ' ' + cleanArtist).trim();
     if (q) {
       tasks.push(
-        fetch('https://itunes.apple.com/search?term=' + encodeURIComponent(q) + '&entity=song&limit=1')
+        fetch('https://itunes.apple.com/search?term=' + encodeURIComponent(q) + '&entity=song&limit=2&country=CN')
           .then(function (r) { return r.ok ? r.json() : null; })
           .then(function (d) {
-            var art = d && d.results && d.results[0] && d.results[0].artworkUrl100;
+            var res = d && d.results;
+            if (!Array.isArray(res) || !res.length) return '';
+            var targetN = norm(name);
+            var hit = res.find(function (it) { return norm(it.trackName) === targetN; }) || res[0];
+            var art = hit && hit.artworkUrl100;
             return isDirectImageUrl(art) ? art.replace('100x100bb', '400x400bb') : '';
           })
           .catch(function () { return ''; })
       );
       tasks.push(
-        fetch('https://music.163.com/api/search/get/web?s=' + encodeURIComponent(q) + '&type=1&limit=2')
+        fetch('https://music.163.com/api/search/get/web?s=' + encodeURIComponent(q) + '&type=1&limit=3')
           .then(function (r) { return r.ok ? r.json() : null; })
           .then(function (d) {
             var songs = d && d.result && d.result.songs;
-            var pic = songs && songs[0] && songs[0].album && songs[0].album.picUrl;
+            if (!Array.isArray(songs) || !songs.length) return '';
+            var targetN = norm(name);
+            var hit = songs.find(function (s) { return norm(s.name) === targetN; }) || songs[0];
+            var pic = hit && hit.album && hit.album.picUrl;
             return isDirectImageUrl(pic) ? pic.replace(/^http:/, 'https:') + '?param=300y300' : '';
           })
           .catch(function () { return ''; })
@@ -229,7 +244,7 @@
     if (!tasks.length) return Promise.resolve('');
     return new Promise(function (resolve) {
       var settled = 0, done = false;
-      var timer = setTimeout(function () { if (!done) { done = true; resolve(''); } }, 3200);
+      var timer = setTimeout(function () { if (!done) { done = true; resolve(''); } }, 3000);
       tasks.forEach(function (p) {
         p.then(function (url) {
           if (!done && isDirectImageUrl(url)) { done = true; clearTimeout(timer); resolve(url); }
@@ -241,38 +256,48 @@
     });
   }
 
-  var pendingCoverTasks = [], inflightCover = {}, noCoverSet = {}, coverWorkerBusy = false;
+  var pendingCoverTasks = [], inflightCover = {}, noCoverSet = {}, activeCoverWorkers = 0;
 
   function requestTrackCover(name, artist, existingCover, callback) {
     var key = songCacheKey(name, artist);
     if (!key) return;
     var hit = getCoverCache(name, artist);
     if (hit) { if (callback) callback(hit); return; }
-    if (inflightCover[key] || noCoverSet[key]) return;
-    inflightCover[key] = true;
-    pendingCoverTasks.push({ name: name, artist: artist, existingCover: existingCover || '', key: key, callback: callback });
+    if (inflightCover[key]) {
+      if (callback) inflightCover[key].push(callback);
+      return;
+    }
+    if (noCoverSet[key]) return;
+    inflightCover[key] = callback ? [callback] : [];
+    pendingCoverTasks.push({ name: name, artist: artist, existingCover: existingCover || '', key: key });
     processNextCoverTask();
   }
 
   function processNextCoverTask() {
-    if (coverWorkerBusy || pendingCoverTasks.length === 0) return;
-    var task = pendingCoverTasks.shift();
-    coverWorkerBusy = true;
-    fetchRealCoverFast(task.name, task.artist, task.existingCover)
-      .then(function (url) {
-        if (isDirectImageUrl(url)) {
-          putCoverCache(task.name, task.artist, url);
-          syncCoverIntoLibrary(task.name, task.artist, url);
-          if (task.callback) task.callback(url);
-        } else {
-          noCoverSet[task.key] = true;
-        }
-      })
-      .finally(function () {
-        delete inflightCover[task.key];
-        coverWorkerBusy = false;
-        setTimeout(processNextCoverTask, 220);
-      });
+    while (activeCoverWorkers < 4 && pendingCoverTasks.length > 0) {
+      var task = pendingCoverTasks.shift();
+      activeCoverWorkers++;
+      (function (tk) {
+        fetchRealCoverFast(tk.name, tk.artist, tk.existingCover)
+          .then(function (url) {
+            var cbs = inflightCover[tk.key] || [];
+            if (isDirectImageUrl(url)) {
+              putCoverCache(tk.name, tk.artist, url);
+              syncCoverIntoLibrary(tk.name, tk.artist, url);
+              for (var i = 0; i < cbs.length; i++) {
+                try { cbs[i](url); } catch (e) {}
+              }
+            } else {
+              noCoverSet[tk.key] = true;
+            }
+          })
+          .finally(function () {
+            delete inflightCover[tk.key];
+            activeCoverWorkers--;
+            processNextCoverTask();
+          });
+      })(task);
+    }
   }
 
   function syncCoverIntoLibrary(name, artist, url) {
@@ -283,7 +308,7 @@
       for (var i = 0; i < list.length; i++) {
         var t = list[i];
         if (!t || isDirectImageUrl(t.cover)) continue;
-        if (songCacheKey(t.name, t.artist) === targetKey || (!artist && norm(t.name) === norm(name))) {
+        if (songCacheKey(t.name, t.artist) === targetKey) {
           t.cover = url;
           updated = true;
         }
@@ -362,7 +387,7 @@
   }
 
   // ------------------------------------------------------------
-  // 3. 锁屏媒体控件：播歌显示真实封面，待机保活改为「Morri：」+ 指定图标
+  // 3. 锁屏媒体控件：播歌显示真实封面，待机保活显示「Morri：」+ 指定图标
   // ------------------------------------------------------------
   function syncLockscreenMediaSession() {
     if (!navigator.mediaSession || typeof MediaMetadata === 'undefined') return;
@@ -404,7 +429,8 @@
   }
 
   // ------------------------------------------------------------
-  // 4. 严格隔离：非“一起听”状态下彻底禁止 AI 感知听歌、卡片点击与控制播放器
+  // 4. 严格隔离：非“一起听”状态下彻底禁止 AI 感知听歌与控制播放器
+  //    并自动清理历史中残留的未一起听状态污染
   // ------------------------------------------------------------
   function isInActiveTogether() {
     return !!(window.__extTogetherState && window.__extTogetherState.status === 'active' && window.__extTogetherState.charId);
@@ -422,6 +448,15 @@
       window.__extExecMusicCmd.__soloLocked = true;
     }
 
+    if (typeof window.getPublicMusicSummaryForAI === 'function' && !window.getPublicMusicSummaryForAI.__soloLocked) {
+      var origPub = window.getPublicMusicSummaryForAI;
+      window.getPublicMusicSummaryForAI = function () {
+        if (!isInActiveTogether()) return '';
+        return origPub.apply(this, arguments);
+      };
+      window.getPublicMusicSummaryForAI.__soloLocked = true;
+    }
+
     if (!window.__extSoloPrivacyStringifyHooked) {
       window.__extSoloPrivacyStringifyHooked = true;
       var prevStringify = JSON.stringify;
@@ -434,6 +469,7 @@
               var cleanedMsgs = val.messages.filter(function (m) {
                 if (!m || typeof m.content !== 'string') return true;
                 if (m.content.indexOf('【Music 控歌与一起听实时指令】') >= 0) return false;
+                if (m.content.indexOf('【对方音乐主页与听歌品味】') >= 0) return false;
                 if (m.content.indexOf('（Music听歌动态）') >= 0) return false;
                 if (m.content.indexOf('（Music互动记录）') >= 0) return false;
                 return true;
@@ -452,7 +488,7 @@
   }
 
   // ------------------------------------------------------------
-  // 5. AI 分享卡片封面 + 队列切歌不丢列表 + 歌单添加到播放列表
+  // 5. AI 分享卡片点击跳转确认 + 封面 + 队列切歌不丢列表 + 歌单添加
   // ------------------------------------------------------------
   function enhanceMusicCardsAndQueue() {
     var msgArea = document.getElementById('message-area');
@@ -491,6 +527,31 @@
       }
     }
 
+    // 拦截点击聊天里的音乐分享卡片：弹出确认后再跳转播放
+    if (!window.__extMusicCardClickConfirmBound) {
+      window.__extMusicCardClickConfirmBound = true;
+      document.addEventListener('click', function (e) {
+        var card = e.target && e.target.closest ? e.target.closest('#message-area .wx-music-card') : null;
+        if (!card) return;
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+
+        var titleEl = card.querySelector('.wx-music-title');
+        var rawTitle = titleEl ? titleEl.textContent.trim() : '这首歌曲';
+        var sp = rawTitle.split(/\s*[-–—]\s*/);
+        var tName = sp[0].trim();
+        var tArt = (sp[1] || '').trim();
+        var covImg = card.querySelector('.wx-music-cover');
+        var covSrc = covImg ? covImg.src : '';
+
+        if (!confirm('是否跳转到音乐播放《' + tName + '》？')) return;
+        if (typeof window.__playMusicByMeta === 'function') {
+          window.__playMusicByMeta({ name: tName, artist: tArt, cover: covSrc });
+        }
+      }, true);
+    }
+
     if (!window.__extQueuePreserveBound) {
       window.__extQueuePreserveBound = true;
       document.addEventListener('click', function (e) {
@@ -517,41 +578,6 @@
           void window.MusicPlayer.play(key, { queue: fullQueue, index: fullQueue.indexOf(key) });
         }
       }, true);
-    }
-
-    if (typeof window.__playMusicByMeta === 'function' && !window.__playMusicByMeta.__v16Patched) {
-      window.__playMusicByMeta = async function (meta) {
-        if (!meta) return;
-        if (typeof window.openMusicStandaloneApp === 'function') {
-          window.openMusicStandaloneApp();
-        }
-        var lib = (typeof db !== 'undefined' && db && db.musicLibrary) ? db.musicLibrary : null;
-        var targetKey = '';
-
-        if (meta.platform && meta.trackId && window.MusicLibrary && window.MusicLibrary.find(meta.platform + ':' + meta.trackId)) {
-          targetKey = meta.platform + ':' + meta.trackId;
-        } else if (typeof window.__searchOnlineMusicFn === 'function') {
-          var found = await window.__searchOnlineMusicFn(((meta.name || '') + ' ' + (meta.artist || '')).trim());
-          if (Array.isArray(found) && found[0]) {
-            targetKey = found[0].key;
-            if (isDirectImageUrl(meta.cover) && !isDirectImageUrl(found[0].cover)) {
-              found[0].cover = meta.cover;
-            }
-          }
-        }
-
-        if (targetKey && window.MusicPlayer && typeof window.MusicPlayer.play === 'function') {
-          var existingQueue = (lib && Array.isArray(lib.queue)) ? lib.queue.slice() : [];
-          if (existingQueue.indexOf(targetKey) < 0) {
-            existingQueue.unshift(targetKey);
-          }
-          void window.MusicPlayer.play(targetKey, { queue: existingQueue, index: existingQueue.indexOf(targetKey) });
-          window.dispatchEvent(new CustomEvent('ovo-music-change', { detail: { structural: true } }));
-        } else if (typeof showToast === 'function') {
-          showToast('暂未找到可播放音源');
-        }
-      };
-      window.__playMusicByMeta.__v16Patched = true;
     }
 
     var detailRows = document.querySelectorAll('#music-standalone-screen .sp-detail-row[data-play-key]');
@@ -667,7 +693,7 @@
   }
 
   // ------------------------------------------------------------
-  // 6. 下单卡片还原（兼容编辑保存后及 AI 漏写外层括号的情况）
+  // 6. 下单卡片修复：兼容正文+下单标签混写自动拆分成两条气泡，杜绝空白气泡
   // ------------------------------------------------------------
   function repairEditedOrderCards() {
     if (typeof db === 'undefined' || !db || !Array.isArray(db.characters)) return;
@@ -678,15 +704,44 @@
     var repaired = false;
     var charName = chat.remarkName || chat.realName || chat.name || 'TA';
     var myName = chat.myName || '我';
+    var orderTagRe = /[\[【［]\s*[^\[\]】］]+?(?:为[^\[\]】］]+?下单了|向[^\[\]】］]+?发起了代付请求)\s*[:：]\s*[^\[\]】］]+?[\]】］]/;
 
     for (var i = chat.history.length - 1; i >= Math.max(0, chat.history.length - 30); i--) {
       var m = chat.history[i];
-      if (!m || typeof m.content !== 'string') continue;
+      if (!m || typeof m.content !== 'string' || m.role === 'system') continue;
       var txt = m.content.trim();
+
+      // 情况 A：编辑保存后外层括号丢失的纯参数行
       if (/^(?:即时送达|30分钟后送达|普通快递[^|]*|自提口令[^|]*)\s*\|\s*\d+(?:\.\d+)?\s*\|\s*.+$/.test(txt)) {
         m.content = '[' + charName + '为' + myName + '下单了：' + txt + ']';
         if (Array.isArray(m.parts)) m.parts = [{ type: 'text', text: m.content }];
         repaired = true;
+        continue;
+      }
+
+      // 情况 B：AI 把聊天气泡前缀和下单卡片合并在了一条消息里（会导致渲染出空气泡）
+      var inner = txt.replace(/^\[[^\[\]：:]+?的消息[：:]\s*([\s\S]+?)\]$/, '$1').trim();
+      var match = inner.match(orderTagRe);
+      if (match) {
+        var orderTag = match[0].replace(/^[\[【［]/, '[').replace(/[\]】］]$/, ']');
+        var restText = inner.replace(match[0], '').trim();
+        if (restText) {
+          m.content = '[' + (chat.realName || charName) + '的消息：' + restText + ']';
+          if (Array.isArray(m.parts)) m.parts = [{ type: 'text', text: m.content }];
+          var newOrderMsg = {
+            id: 'msg_ord_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+            role: m.role,
+            content: orderTag,
+            parts: [{ type: 'text', text: orderTag }],
+            timestamp: (m.timestamp || Date.now()) + 1
+          };
+          chat.history.splice(i + 1, 0, newOrderMsg);
+          repaired = true;
+        } else if (txt !== orderTag) {
+          m.content = orderTag;
+          if (Array.isArray(m.parts)) m.parts = [{ type: 'text', text: orderTag }];
+          repaired = true;
+        }
       }
     }
 
@@ -752,7 +807,7 @@
   var notifSeq = 1;
   function patchNotifications() {
     var ln = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications;
-    if (ln && typeof ln.schedule === 'function' && !ln.__extPatchedV16) {
+    if (ln && typeof ln.schedule === 'function' && !ln.__extPatchedV17) {
       var origSchedule = ln.schedule.bind(ln);
       ln.schedule = function (options) {
         if (options && Array.isArray(options.notifications)) {
@@ -772,7 +827,7 @@
         }
         return origSchedule(options);
       };
-      ln.__extPatchedV16 = true;
+      ln.__extPatchedV17 = true;
     }
   }
 
@@ -966,12 +1021,10 @@
     }
   }
 
-  // 直接从表情包库（含 IndexedDB 全量表情列表）提取名称，不扫描气泡
   function lookupStickerInLibrary(url) {
     if (!url) return null;
     var clean = String(url).trim();
 
-    // 1. 优先调用底包聚合的全量表情库（含 IndexedDB 分组表情）
     if (typeof window.__extGetStickersForChar === 'function') {
       try {
         var curId = String((typeof currentChatId !== 'undefined' && currentChatId) || window.currentChatId || '');
@@ -987,7 +1040,6 @@
       } catch (e) {}
     }
 
-    // 2. 检索内存 db 表情分组
     if (typeof db !== 'undefined' && db) {
       var foundName = '';
       function scanLib(arr) {
@@ -1039,8 +1091,8 @@
   }
 
   function bindForwardUnifiedInterceptor() {
-    if (window.__extFwdUnifiedV16Bound) return;
-    window.__extFwdUnifiedV16Bound = true;
+    if (window.__extFwdUnifiedV17Bound) return;
+    window.__extFwdUnifiedV17Bound = true;
 
     document.addEventListener('click', function (e) {
       var item = e.target && e.target.closest ? e.target.closest('#ext-wc-forward-sheet .ext-fwd-char-item') : null;
@@ -1061,7 +1113,6 @@
 
       if (!Array.isArray(targetChar.history)) targetChar.history = [];
       var myN = targetChar.myName || '我';
-      // 直接从表情包库查询是否存在，不扫描气泡
       var stkInfo = lookupStickerInLibrary(imgSrc);
       var msgId = 'msg_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
       var previewLabel = stkInfo ? '[表情包]' : '[图片]';
@@ -1178,8 +1229,8 @@
   }
 
   function setupIosBackupAndStoragePersist() {
-    if (window.__extBackupAndPersistV16Bound) return;
-    window.__extBackupAndPersistV16Bound = true;
+    if (window.__extBackupAndPersistV17Bound) return;
+    window.__extBackupAndPersistV17Bound = true;
 
     var blobRegistry = {};
     if (typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function' && !URL.createObjectURL.__extTracked) {
@@ -1270,20 +1321,234 @@
   }
 
   // ------------------------------------------------------------
-  // 11. 异步延迟启动
+  // 11. 桌面图标排序持久化 + 切后台黑屏恢复 + 教程秒注入 + 自定义菜单刷新 + 匿名箱收提问API
+  // ------------------------------------------------------------
+  function setupHomeIconPersistence() {
+    if (window.__extHomeIconOrderV17Bound) return;
+    window.__extHomeIconOrderV17Bound = true;
+
+    function getIconKey(el) {
+      if (!el) return '';
+      if (el.id) return el.id;
+      if (el.dataset && el.dataset.id) return 'did:' + el.dataset.id;
+      var nm = el.querySelector('.app-name');
+      return nm ? ('name:' + nm.textContent.trim()) : '';
+    }
+
+    function applySavedHomeOrder() {
+      try {
+        var saved = JSON.parse(localStorage.getItem('ext_home_icon_order_v17') || 'null');
+        if (!Array.isArray(saved) || !saved.length) return;
+        var grids = document.querySelectorAll('#home-screen .app-grid, #home-screen .desktop-grid, .home-grid');
+        grids.forEach(function (grid) {
+          var children = Array.from(grid.children);
+          if (children.length < 2) return;
+          var map = {};
+          children.forEach(function (ch) {
+            var k = getIconKey(ch);
+            if (k) map[k] = ch;
+          });
+          saved.forEach(function (k) {
+            if (map[k] && map[k].parentElement === grid) {
+              grid.appendChild(map[k]);
+            }
+          });
+        });
+      } catch (e) {}
+    }
+
+    function saveCurrentHomeOrder() {
+      try {
+        var grid = document.querySelector('#home-screen .app-grid, #home-screen .desktop-grid, .home-grid');
+        if (!grid) return;
+        var keys = Array.from(grid.children).map(getIconKey).filter(Boolean);
+        if (keys.length >= 2) {
+          localStorage.setItem('ext_home_icon_order_v17', JSON.stringify(keys));
+        }
+      } catch (e) {}
+    }
+
+    document.addEventListener('touchend', function (e) {
+      if (e.target && e.target.closest && e.target.closest('#home-screen')) {
+        setTimeout(saveCurrentHomeOrder, 120);
+        setTimeout(saveCurrentHomeOrder, 450);
+      }
+    }, true);
+
+    setTimeout(applySavedHomeOrder, 300);
+    setTimeout(applySavedHomeOrder, 1000);
+    window.__extApplySavedHomeOrder = applySavedHomeOrder;
+  }
+
+  function setupResumeRecoveryAndUiTriggers() {
+    if (window.__extResumeAndTriggersV17Bound) return;
+    window.__extResumeAndTriggersV17Bound = true;
+
+    // 切后台切回防黑屏恢复
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'visible') {
+        setTimeout(function () {
+          var hasVisibleScreen = !!document.querySelector('.screen.active, #home-screen, #chat-list-screen');
+          if (!hasVisibleScreen || (document.body && document.body.innerText.trim().length === 0)) {
+            location.reload();
+          }
+        }, 250);
+      }
+    });
+
+    // 教程页点击零延迟注入 + 自定义菜单「完成」立即刷新面板 + 匿名箱「收提问」调用 API
+    document.addEventListener('click', function (e) {
+      var target = e.target;
+      if (!target || !target.closest) return;
+
+      // 教程按钮秒触发系统通知卡片注入
+      var navBtn = target.closest('button, [role="tab"], [data-screen], .nav-item, .tab-item');
+      if (navBtn && /教程/.test(navBtn.textContent || '')) {
+        requestAnimationFrame(function () {
+          if (typeof injectTutorialBannerSettings === 'function') injectTutorialBannerSettings();
+        });
+      }
+
+      // 自定义菜单点「完成」立即取消隐藏并重绘扩展面板
+      var cmDone = target.closest('.ext-cm-done');
+      if (cmDone) {
+        setTimeout(function () {
+          var panel = document.getElementById('chat-expansion-panel');
+          if (panel) {
+            panel.classList.remove('ext-hide-pages');
+            panel.style.display = '';
+          }
+          if (typeof window.__extRenderCustomPanelPages === 'function') {
+            window.__extRenderCustomPanelPages();
+          }
+        }, 30);
+      }
+
+      // 匿名箱（Oh!匿）点击「收提问」直接调用 API 生成提问（支持 user 与 AI 箱子）
+      var ohniBtn = target.closest('#ohni-standalone-screen button, #ohni-standalone-screen [role="button"]');
+      if (ohniBtn && /收提问/.test((ohniBtn.textContent || '').trim())) {
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        void triggerOhniReceiveQuestionsApi(ohniBtn);
+      }
+    }, true);
+  }
+
+  async function triggerOhniReceiveQuestionsApi(btnEl) {
+    if (window.__ohniApiBusy) return;
+    window.__ohniApiBusy = true;
+    var origText = btnEl.textContent;
+    btnEl.textContent = '接收中…';
+
+    try {
+      var ohniScr = document.getElementById('ohni-standalone-screen');
+      var headerText = ohniScr ? (ohniScr.textContent || '') : '';
+      var chars = (typeof db !== 'undefined' && Array.isArray(db.characters)) ? db.characters : [];
+      var targetChar = chars.find(function (c) {
+        return c && [c.remarkName, c.realName, c.name, c.charNickname].filter(Boolean).some(function (n) {
+          return headerText.indexOf(n) >= 0;
+        });
+      }) || chars[0] || null;
+
+      var isUserBox = !targetChar || /我的提问箱|user/i.test(headerText) ||
+        (db && db.userProfile && db.userProfile.name && headerText.indexOf(db.userProfile.name + ' 的提问箱') >= 0);
+
+      var ownerName = isUserBox
+        ? ((db && db.userProfile && db.userProfile.name) || (targetChar && targetChar.myName) || '我')
+        : (targetChar.realName || targetChar.name || 'TA');
+
+      var charContext = chars.slice(0, 5).map(function (c) {
+        return (c.realName || c.name) + '（' + String(c.persona || '').slice(0, 120) + '）';
+      }).join('；');
+
+      var prompt = isUserBox
+        ? '你是匿名提问箱（Oh!匿）的访客生成器。当前提问箱主人是「' + ownerName + '」，她认识的朋友有：' + (charContext || '几位神秘好友') + '。\n请模拟2个不同的路人网友或暗中关注她的熟人，向「' + ownerName + '」的提问箱投递2条匿名提问（口语化、有好奇心或八卦感，每条25字以内）。\n严格只返回JSON数组格式，例如：[{"sender":"匿名网友#1024","question":"最近有没有偷偷心动的人呀？"},{"sender":"路过的猫","question":"熬夜的时候一般都在干嘛？"}]'
+        : '你是匿名提问箱（Oh!匿）的访客生成器。当前提问箱主人是角色「' + ownerName + '」（人设：' + String(targetChar.persona || '').slice(0, 300) + '）。\n请模拟2个不同的粉丝或网友向「' + ownerName + '」的提问箱投递2条匿名提问（贴合角色身份，每条25字以内）。\n严格只返回JSON数组格式，例如：[{"sender":"匿名网友#2048","question":"平时休息日最喜欢去哪里？"},{"sender":"神秘访客","question":"可以分享一下最近的歌单吗？"}]';
+
+      var globalApi = (typeof db !== 'undefined' && db.apiSettings) ? db.apiSettings : {};
+      var baseUrl = String(globalApi.url || globalApi.apiUrl || globalApi.endpoint || localStorage.getItem('apiUrl') || '').trim();
+      var apiKey = String(globalApi.key || globalApi.apiKey || globalApi.token || localStorage.getItem('apiKey') || '').trim();
+      var model = String(globalApi.model || localStorage.getItem('apiModel') || 'gpt-4o-mini').trim();
+
+      if (!baseUrl) {
+        if (typeof showToast === 'function') showToast('请先在 API 设置中配置接口地址');
+        return;
+      }
+      if (!/\/chat\/completions\/?$/i.test(baseUrl)) {
+        baseUrl = baseUrl.replace(/\/+$/, '') + (/\/v1$/i.test(baseUrl) ? '/chat/completions' : '/v1/chat/completions');
+      }
+
+      var resp = await fetch(baseUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(apiKey ? { Authorization: 'Bearer ' + apiKey } : {})
+        },
+        body: JSON.stringify({
+          model: model,
+          messages: [{ role: 'user', content: prompt }],
+          temperature: 0.85
+        })
+      });
+      if (!resp.ok) throw new Error('API 请求失败 (' + resp.status + ')');
+      var data = await resp.json();
+      var raw = (data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || '';
+      var cleanJson = raw.replace(/<think(?:ing)?>[\s\S]*?<\/think(?:ing)?>/gi, '').replace(/```json|```/gi, '').trim();
+      var arrMatch = cleanJson.match(/\[[\s\S]*\]/);
+      var items = JSON.parse(arrMatch ? arrMatch[0] : cleanJson);
+
+      if (!Array.isArray(items) || !items.length) throw new Error('未解析到提问内容');
+
+      // 写入 ohni 数据存储（兼容 db.ohniData / localStorage）
+      var targetOwnerId = isUserBox ? 'user' : String(targetChar.id);
+      if (typeof db !== 'undefined') {
+        if (!db.ohniData || typeof db.ohniData !== 'object') db.ohniData = { questions: [], boxes: {} };
+        if (!Array.isArray(db.ohniData.questions)) db.ohniData.questions = [];
+        items.forEach(function (it, idx) {
+          db.ohniData.questions.unshift({
+            id: 'q_' + Date.now() + '_' + idx,
+            boxId: targetOwnerId,
+            targetId: targetOwnerId,
+            to: ownerName,
+            from: it.sender || ('匿名网友#' + Math.floor(1000 + Math.random() * 9000)),
+            sender: it.sender || ('匿名网友#' + Math.floor(1000 + Math.random() * 9000)),
+            question: String(it.question || '').trim(),
+            content: String(it.question || '').trim(),
+            answer: '',
+            status: 'pending',
+            createdAt: Date.now() + idx,
+            time: Date.now() + idx
+          });
+        });
+        if (typeof saveData === 'function') await saveData();
+      }
+
+      if (window.OhniApp && typeof window.OhniApp.render === 'function') {
+        window.OhniApp.render();
+      } else if (typeof window.renderOhni === 'function') {
+        window.renderOhni();
+      }
+      if (typeof showToast === 'function') showToast('收到 ' + items.length + ' 条新匿名提问');
+    } catch (err) {
+      if (typeof showToast === 'function') showToast((err && err.message) || '收提问失败');
+    } finally {
+      window.__ohniApiBusy = false;
+      if (btnEl) btnEl.textContent = origText;
+    }
+  }
+
+  // ------------------------------------------------------------
+  // 12. 轻量定时同步（移除全局 MutationObserver 彻底消除卡顿）
   // ------------------------------------------------------------
   var timer = null;
   function runAllTasks() {
     timer = null;
     try { injectPatchStyles(); } catch (e) {}
-    try { patchNotifications(); } catch (e) {}
-    try { setupIosBackupAndStoragePersist(); } catch (e) {}
-    try { enforceSoloMusicPrivacyAndLock(); } catch (e) {}
     try { syncLockscreenMediaSession(); } catch (e) {}
     try { enhanceMusicCardsAndQueue(); } catch (e) {}
     try { repairEditedOrderCards(); } catch (e) {}
     try { trackAndRenderUnreadBadges(); } catch (e) {}
-    try { bindForwardUnifiedInterceptor(); } catch (e) {}
     try { scanLibraryAndVisibleCovers(); } catch (e) {}
     try { enhanceFloatingBall(); } catch (e) {}
     try { markBilingualLyrics(); } catch (e) {}
@@ -1292,28 +1557,26 @@
 
   function scheduleRun() {
     if (timer) return;
-    timer = setTimeout(runAllTasks, 80);
+    timer = setTimeout(runAllTasks, 120);
   }
 
   function initCharNetAvatarAndMusicEnrich() {
     try { injectPatchStyles(); } catch (e) {}
     try { patchNotifications(); } catch (e) {}
+    try { setupIosBackupAndStoragePersist(); } catch (e) {}
     try { enforceSoloMusicPrivacyAndLock(); } catch (e) {}
     try { bindForwardUnifiedInterceptor(); } catch (e) {}
+    try { setupHomeIconPersistence(); } catch (e) {}
+    try { setupResumeRecoveryAndUiTriggers(); } catch (e) {}
 
     setTimeout(function () {
       runAllTasks();
-      if (!window.__extV16Bound) {
-        window.__extV16Bound = true;
+      if (!window.__extV17Bound) {
+        window.__extV17Bound = true;
         window.addEventListener('ovo-music-change', scheduleRun);
-        var obs = new MutationObserver(scheduleRun);
-        obs.observe(document.body || document.documentElement, {
-          childList: true,
-          subtree: true
-        });
-        setInterval(runAllTasks, 1000);
+        setInterval(runAllTasks, 2200);
       }
-    }, 650);
+    }, 500);
   }
 
   window.initCharNetAvatarAndMusicEnrich = initCharNetAvatarAndMusicEnrich;
