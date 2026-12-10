@@ -26,9 +26,19 @@ jobs:
           unar -f -o temp_uwu "$UWU_ARCHIVE"
           INDEX_PATH=$(find temp_uwu -name "index.html" | head -n 1)
           WEB_ROOT=$(dirname "$INDEX_PATH")
-          cp -r "$WEB_ROOT"/* www/
+                    cp -r "$WEB_ROOT"/* www/
           rm -f www/sw.js www/_redirects www/manifest.json
           sed -i '' 's/serviceWorker/disabledServiceWorker/g' www/index.html
+          node -e '
+            const fs = require("fs");
+            const p = "www/js/modules/chat_ai_prompt.js";
+            if (fs.existsSync(p)) {
+              let s = fs.readFileSync(p, "utf8");
+              s = s.replace(/db\.musicLibrary/g, "(window.__extTogetherState?.status===\"active\"?db.musicLibrary:null)");
+              s = s.replace(/db\.musicProfile/g, "(window.__extTogetherState?.status===\"active\"?db.musicProfile:null)");
+              fs.writeFileSync(p, s, "utf8");
+            }
+          '
 
           # 2. 解压 qqdffumu 功能包（自动处理套娃 zip）
           QQ_ARCHIVE=$(ls *qqdffumu*.zip 2>/dev/null | head -n 1)
