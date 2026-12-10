@@ -2066,65 +2066,6 @@ jobs:
                 renderArchiveView();
               }
 
-              function formatChatListSummary(rawText) {
-                var text = String(rawText || '').replace(/\s+/g, ' ').trim();
-                if (!text) return '';
-                var fileMatch = text.match(/^[\[［]\s*(?:[^\]］:：]{0,30}?(?:发送了|分享了))?\s*(?:文件|檔案|文档|文檔|file|doc)\s*[:：]\s*([\s\S]+)$/i);
-                if (fileMatch) {
-                  var fName = fileMatch[1].split(/[|｜]/)[0].replace(/，文件内容如下[\s\S]*$/i, '').replace(/\s*[\(（]\s*[\d.]+\s*(?:B|KB|MB|GB)\s*[\)）][\s\S]*$/i, '').replace(/[\]］]+$/, '').trim();
-                  if (fName) return '[檔案] ' + fName;
-                }
-                var fileSizeTail = text.match(/^([^\s(（\[［][^(（\n]*?\.[a-z0-9]{1,8})\s*[\(（]\s*[\d.]+\s*(?:B|KB|MB|GB)\s*[\)）][\s\S]*$/i);
-                if (fileSizeTail) return '[檔案] ' + fileSizeTail[1].trim();
-                var cardMatch = text.match(/^[\[［]\s*(?:[^\]］:：]{0,30}?(?:发送了|分享了|推荐了|推薦了))?\s*(?:个人名片|個人名片|好友名片|名片|推荐好友|推薦好友|contact|card)\s*[:：]\s*([^\]］|｜]+)/i);
-                if (cardMatch) { var cName = cardMatch[1].replace(/[\]］]+$/, '').trim(); if (cName) return '[個人名片] ' + cName; }
-                var locMatch = text.match(/^[\[［]\s*(?:[^\]］:：]{0,30}?(?:发送了|分享了))?\s*(?:位置|定位|共享位置|发送位置|地点|地點|location)\s*[:：]\s*([^\]］|｜]+)/i);
-                if (locMatch) { var lName = locMatch[1].replace(/[\]］]+$/, '').trim(); if (lName) return '[位置] ' + lName; }
-                return text;
-              }
-
-              (function hookChatsListPreview() {
-                if (window.__chatsPreviewHooked) return;
-                window.__chatsPreviewHooked = true;
-                function getLastMsgSummaryFromDb(chatId) {
-                  if (!chatId || typeof db === 'undefined' || !Array.isArray(db.characters)) return '';
-                  var ch = db.characters.find(function(c) { return c && c.id === chatId; });
-                  if (!ch || !Array.isArray(ch.history) || !ch.history.length) return '';
-                  for (var i = ch.history.length - 1; i >= 0; i--) {
-                    var m = ch.history[i];
-                    if (!m || (m.role === 'system' && /^\[system:/i.test(String(m.content || ''))) || isHiddenMusicMemoryMsg(m)) continue;
-                    if (m.fileCard && m.fileCard.name) return '[檔案] ' + String(m.fileCard.name).trim();
-                    if (m.contactCard && m.contactCard.name) return '[個人名片] ' + String(m.contactCard.name).trim();
-                    if (m.location) { var lName = String(m.location.name || '').trim(); return (!lName || lName === '[位置]') ? '[位置]' : ('[位置] ' + lName); }
-                    return formatChatListSummary(m.content || '');
-                  }
-                  return '';
-                }
-                function rewriteChatListSummaries() {
-                  var container = document.getElementById('chat-list-container') || document.querySelector('.chat-list');
-                  if (!container) return;
-                  container.querySelectorAll('[data-id], [data-chat-id]').forEach(function(item) {
-                    var cid = item.dataset.id || item.dataset.chatId || ''; if (!cid) return;
-                    var summary = getLastMsgSummaryFromDb(cid);
-                    if (!summary || !/^\[(?:檔案|個人名片|位置)\](?: |$)/.test(summary)) return;
-                    var candidates = item.querySelectorAll('[class*="preview"], [class*="last-msg"], [class*="last-message"], [class*="subtitle"], [class*="desc"], [class*="msg"]');
-                    for (var i = 0; i < candidates.length; i++) {
-                      var c = candidates[i];
-                      if (c.children.length === 0 && !c.closest('[class*="time"], [class*="badge"], [class*="unread"], [class*="name"], [class*="title"]')) {
-                        if (c.textContent !== summary) c.textContent = summary;
-                        break;
-                      }
-                    }
-                  });
-                }
-                var origRender = window.renderChatList;
-                if (typeof origRender === 'function' && !origRender.__previewHooked) {
-                  window.renderChatList = function() { var r = origRender.apply(this, arguments); setTimeout(rewriteChatListSummaries, 0); return r; };
-                  window.renderChatList.__previewHooked = true;
-                }
-                setInterval(rewriteChatListSummaries, 1200);
-              })();
-
               function buildFileCardHtml(msg) {
                 var f = msg.fileCard || {}, name = f.name || '未命名文件.txt';
                 var sizeText = f.sizeText || formatFileSize(f.size || (f.content ? new Blob([f.content]).size : 0));
