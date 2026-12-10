@@ -372,8 +372,8 @@
         const artist = Array.isArray(artists) ? artists.map(a => typeof a === 'object' ? a.name : a).filter(Boolean).join(' / ') : artists;
         const album = raw.album ?? raw.al;
         let cover = raw.pic || raw.picture || raw.cover || album?.picUrl || raw.picUrl || '';
-        if (!cover && p.protocol === 'gd' && raw.pic_id) {
-            cover = `https://music-api.gdstudio.xyz/api.php?types=pic&source=${encodeURIComponent(source)}&id=${encodeURIComponent(raw.pic_id)}&size=300`;
+        if (/gdstudio\.xyz\/api\.php\?.*types=pic/i.test(cover)) {
+            cover = '';
         }
         return OVOMusicCore.track({
             id,
@@ -708,7 +708,8 @@
 
     const MusicLibrary = { init: initLibrary, data: libData, find: findTrack, remember: rememberTracks, save: saveLibrary, like: toggleLikeTrack, create: createPlaylist, add: addToPlaylist, importFiles, exportData, uid };
     window.MusicLibrary = MusicLibrary;
-        // ═══════════════════════════════════════════════════════════════════
+
+    // ═══════════════════════════════════════════════════════════════════
     // 4. MusicPlayer（单曲循环 + 彻底停止销毁流 + 全并发秒出歌词）
     // ═══════════════════════════════════════════════════════════════════
     const playerState = { status: 'idle', error: '', route: '', quality: '', trial: false, lyric: [], translation: [], lyricText: '', lyricOffset: 0, queueIndex: 0, timer: 0, endAfterSong: false };
@@ -719,6 +720,13 @@
     }
     function notifyChanged(structural = false) {
         window.dispatchEvent(new CustomEvent('ovo-music-change', { detail: { structural } }));
+    }
+
+    function syncActiveSongHighlight(activeKey) {
+        const key = activeKey !== undefined ? activeKey : (currentTrack()?.key || '');
+        document.querySelectorAll('#music-standalone-screen .music-song[data-play-key], #music-standalone-screen .sp-detail-row[data-play-key]').forEach(row => {
+            row.toggleAttribute('data-playing', row.dataset.playKey === key);
+        });
     }
 
     function ownMedia() {
@@ -907,6 +915,7 @@
         playerState.queueIndex = options.index ?? libData().queue.indexOf(key);
         playerState.status = 'loading';
         playerState.error = '';
+        syncActiveSongHighlight(t.key);
         notifyChanged(!isSameSong);
         void fetchLyrics(t);
 
@@ -1098,7 +1107,7 @@
     const SVG = {
         back: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>',
         down: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>',
-        gear: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09c-.66 0-1.25.4-1.51 1z"/></svg>',
+        gear: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l-.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09c-.66 0-1.25.4-1.51 1z"/></svg>',
         edit: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>',
         shuffle: '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>',
         repeatOrder: '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m17 2 4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>',
@@ -1195,6 +1204,7 @@
         shareMomSelectedIds: [],
         recordsManage: false,
         ptrRefreshing: false,
+        sheetType: '',
         sheetHtml: ''
     };
 
@@ -1749,7 +1759,7 @@
         }
     }
 
-    // ── 一起听发消息 ──
+    // ── 一起听发消息（隐形记忆标记，避免在 404 显示系统气泡） ──
     async function appendUserTogetherMessage(textVal, stickerUrl = '') {
         const session = ui.together;
         const c = (db.characters || []).find(x => x.id === session?.charId);
@@ -1776,11 +1786,15 @@
         c.history ||= [];
         const sysMem = `[system: （Music一起听记忆）${c.myName || '我'}在一起听时说：${cleanText || '[表情包]'}]`;
         c.history.push({
-            id: 'msg_tog_mem_' + now,
+            id: 'msg_tog_mem_' + now + '_' + Math.random().toString(36).slice(2, 5),
             role: 'user',
             content: sysMem,
             parts: [{ type: 'text', text: sysMem }],
-            timestamp: now
+            timestamp: now,
+            hidden: true,
+            isHidden: true,
+            hideInChat: true,
+            isMusicMemory: true
         });
 
         pushFloatingBubble(msgObj);
@@ -1788,7 +1802,7 @@
         renderApp();
     }
 
-    // ── 点击「回复」直接调用 API，携带 404 记忆与一起听上下文 ──
+    // ── 点击「回复」直接调用 API，携带世界书 + 思维链 + 404 记忆与一起听上下文 ──
     async function triggerTogetherAiReply() {
         const session = ui.together;
         const c = (db.characters || []).find(x => x.id === session?.charId);
@@ -1805,11 +1819,53 @@
             const myN = c.myName || '我';
             const mem404 = getChar404MemorySnippet(c);
             const allTogHistory = (db.musicProfile.togetherChats && db.musicProfile.togetherChats[c.id]) || [];
+            const rc = (typeof window.__extGetTogetherReplyCount === 'function')
+                ? window.__extGetTogetherReplyCount(c)
+                : { count: 2 + Math.floor(Math.random() * 2) };
+            const targetCount = Math.max(1, Number(rc?.count) || 2);
+
+            let wbSnippet = '';
+            try {
+                const wbPool = Array.isArray(db.worldBooks) ? db.worldBooks : [];
+                const boundIds = Array.isArray(c.worldBookIds) ? c.worldBookIds : [];
+                const recentCtxText = (allTogHistory.slice(-6).map(m => m.content).join(' ') + ' ' + mem404).toLowerCase();
+                const wbLines = [];
+                wbPool.forEach(book => {
+                    if (!book) return;
+                    const isMatchedBook = boundIds.includes(book.id) || book.global || book.isGlobal;
+                    if (!isMatchedBook) return;
+                    const entries = Array.isArray(book.entries) ? book.entries : (book.content ? [{ content: book.content, enabled: true }] : []);
+                    entries.forEach(ent => {
+                        if (!ent || ent.enabled === false || !ent.content) return;
+                        const keys = Array.isArray(ent.keys) ? ent.keys : (typeof ent.keywords === 'string' ? ent.keywords.split(/[,，|]/).map(s => s.trim()).filter(Boolean) : []);
+                        const alwaysOn = ent.constant || ent.alwaysActive || !keys.length;
+                        const hit = alwaysOn || keys.some(k => k && recentCtxText.includes(String(k).toLowerCase()));
+                        if (hit) wbLines.push(`• ${ent.title || ent.name ? '[' + (ent.title || ent.name) + '] ' : ''}${String(ent.content).trim()}`);
+                    });
+                });
+                if (wbLines.length) {
+                    wbSnippet = `\n【世界书与背景设定】：\n${OVOMusicCore.text(wbLines.join('\n'), 3500)}\n`;
+                }
+            } catch (_) {}
+
+            let cotSnippet = '';
+            try {
+                const cotCfg = (db && db.cotSettings) || {};
+                const cotEnabled = cotCfg.enabled !== false && (c.cotEnabled !== false);
+                if (cotEnabled) {
+                    const activePreset = Array.isArray(cotCfg.presets) ? cotCfg.presets.find(p => p && p.id === (c.cotPresetId || cotCfg.activePresetId)) : null;
+                    const rawCot = c.cotPrompt || (activePreset && (activePreset.prompt || activePreset.content)) || cotCfg.customPrompt || cotCfg.prompt || '';
+                    if (String(rawCot).trim()) {
+                        cotSnippet = `\n【思维链与思考规范（思考过程请包裹在 <think>...</think> 中，勿直接输出给用户）】：\n${OVOMusicCore.text(String(rawCot).trim(), 2500)}\n`;
+                    }
+                }
+            } catch (_) {}
 
             const sysPrompt = `你是${chN}，正在与${myN}开启“一起听”并实时聊天。
 角色设定：${OVOMusicCore.text(c.persona, 4000)}
-${mem404 ? `【你们在微信(404)近期的聊天记忆参考】：\n${mem404}\n` : ''}当前播放歌曲：${cur ? `《${cur.name}》- ${cur.artist}` : '暂无'}。${MusicPlayer.state.lyricText ? '当前歌词参考：' + OVOMusicCore.text(MusicPlayer.state.lyricText, 1200) : ''}
-请完全贴合你的人设、语气以及你们的共同记忆自然回复，口语化简短（1-2句），不要输出系统标签或格式前缀。`;
+${wbSnippet}${cotSnippet}${mem404 ? `【你们在微信(404)近期的聊天记忆参考】：\n${mem404}\n` : ''}当前播放歌曲：${cur ? `《${cur.name}》- ${cur.artist}` : '暂无'}。${MusicPlayer.state.lyricText ? `当前歌词参考：${OVOMusicCore.text(MusicPlayer.state.lyricText, 1200)}` : ''}
+请完全贴合你的人设、世界书设定、思维链规范和共同记忆自然聊天。
+【重要分条回复规则】：本次请分成 ${targetCount} 条独立短消息回复，每条之间必须用 ||| 分隔（例如：第一句|||第二句），每条简短口语化，不要合并成一大段，不要输出系统前缀。`;
 
             const historyPayload = allTogHistory.slice(-16).map(m => ({
                 role: m.role === 'assistant' ? 'assistant' : 'user',
@@ -1825,38 +1881,118 @@ ${mem404 ? `【你们在微信(404)近期的聊天记忆参考】：\n${mem404}\
             ]);
             let clean = String(rawReply || '').replace(/<think(?:ing)?>[\s\S]*?<\/think(?:ing)?>/gi, '').trim();
             clean = clean.replace(/^\[[^\[\]：:]+?的消息[：:]\s*([\s\S]+?)\]$/, '$1').trim();
-            if (clean) {
-                const now = Date.now();
-                const msgObj = { id: uid(), role: 'assistant', content: clean, time: now };
-                session.sessionMessages ||= [];
-                session.sessionMessages.push(msgObj);
-                db.musicProfile.togetherChats ||= {};
-                db.musicProfile.togetherChats[c.id] ||= [];
-                db.musicProfile.togetherChats[c.id].push(msgObj);
 
-                c.history ||= [];
-                const sysMem = `[system: （Music一起听记忆）你在一起听时回复${myN}：${clean}]`;
-                c.history.push({
-                    id: 'msg_tog_mem_' + now,
-                    role: 'user',
-                    content: sysMem,
-                    parts: [{ type: 'text', text: sysMem }],
-                    timestamp: now
+            if (clean) {
+                if (typeof window.__extRouteTogetherCard === 'function') {
+                    clean = clean.replace(/\[[^\[\]]+?(?:为[^\[\]]+?下单了|向[^\[\]]+?发起了代付请求|送给[^\[\]]+?礼物|赠送了礼物)[：:][^\[\]]+\]/g, full => {
+                        window.__extRouteTogetherCard(c, full, /礼物/.test(full) ? '礼物' : '商店订单');
+                        return '';
+                    });
+                }
+                clean = clean.replace(/@@([A-Z_]+)(?:\|([^@]*))?@@/gi, (full, cmd, param) => {
+                    const up = String(cmd || '').toUpperCase();
+                    if (['MUSIC_TOGETHER_END', 'MUSIC_NEXT', 'MUSIC_PREV', 'MUSIC_PAUSE', 'MUSIC_PLAY', 'MUSIC_RESUME', 'MUSIC_ADD', 'MUSIC_PLAY_SONG'].includes(up)) {
+                        if (typeof window.__extExecMusicCmd === 'function') window.__extExecMusicCmd(up, param, c);
+                    } else if (typeof window.__extRouteTogetherCard === 'function') {
+                        if (up === 'LOC' || up === 'LOCATION') window.__extRouteTogetherCard(c, full, '位置');
+                        else if (up === 'CARD' || up === 'CONTACT') window.__extRouteTogetherCard(c, full, '名片');
+                        else if (up === 'FILE') window.__extRouteTogetherCard(c, full, '文件');
+                        else if (up === 'MUSIC_SHARE') window.__extRouteTogetherCard(c, full, '音乐卡片');
+                        else if (up === 'GIFT') window.__extRouteTogetherCard(c, `[${chN}送给${myN}礼物：${String(param || '小礼物').trim()}]`, '礼物');
+                    }
+                    return '';
+                });
+                clean = clean.replace(/[\[【［]\s*FAMILY_[A-Z_]+[^\]】］]*[\]】］]/gi, '').trim();
+
+                let chunks = clean.split(/\s*\|\|\|\s*|\r?\n+/).map(s => s.trim()).filter(Boolean);
+                if (chunks.length === 1 && targetCount > 1 && chunks[0].length > 22) {
+                    const sents = chunks[0].split(/(?<=[。！？!?~～])\s*/).map(s => s.trim()).filter(Boolean);
+                    if (sents.length > 1) {
+                        chunks = [];
+                        const per = Math.ceil(sents.length / targetCount);
+                        for (let i = 0; i < sents.length; i += per) {
+                            chunks.push(sents.slice(i, i + per).join(''));
+                        }
+                    }
+                }
+
+                const allStks = (typeof window.__extGetStickersForChar === 'function') ? window.__extGetStickersForChar(c) : [];
+                const finalMsgs = [];
+                const baseNow = Date.now();
+
+                chunks.forEach((line, idx) => {
+                    let stkUrl = '';
+                    const txtPart = line.replace(/[\[【［]\s*(?:[^\]】］:：]{0,24}?的)?表情包\s*[:：]\s*([^\]】］]+?)\s*[\]】］]/g, (_, nm) => {
+                        const tName = String(nm || '').trim();
+                        if (tName && allStks.length) {
+                            const hit = allStks.find(s => s.name === tName) || allStks.find(s => s.name.includes(tName) || tName.includes(s.name));
+                            if (hit && hit.url) stkUrl = hit.url;
+                        }
+                        return '';
+                    }).trim();
+
+                    if (txtPart) {
+                        finalMsgs.push({ id: uid(), role: 'assistant', content: txtPart, time: baseNow + idx * 10 });
+                    }
+                    if (stkUrl) {
+                        finalMsgs.push({ id: uid(), role: 'assistant', content: '[表情包]', stickerUrl: stkUrl, time: baseNow + idx * 10 + 5 });
+                    }
                 });
 
-                pushFloatingBubble(msgObj);
+                if (!finalMsgs.length) {
+                    finalMsgs.push({ id: uid(), role: 'assistant', content: '（已操作）', time: baseNow });
+                }
+
+                session.sessionMessages ||= [];
+                db.musicProfile.togetherChats ||= {};
+                db.musicProfile.togetherChats[c.id] ||= [];
+                c.history ||= [];
+
+                const deliverOne = async (msgObj) => {
+                    if (!ui.together || ui.together.charId !== c.id) return;
+                    session.sessionMessages.push(msgObj);
+                    db.musicProfile.togetherChats[c.id].push(msgObj);
+                    const sysMem = `[system: （Music一起听记忆）你在一起听时回复${myN}：${msgObj.content}]`;
+                    c.history.push({
+                        id: 'msg_tog_mem_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+                        role: 'user',
+                        content: sysMem,
+                        parts: [{ type: 'text', text: sysMem }],
+                        timestamp: Date.now(),
+                        hidden: true,
+                        isHidden: true,
+                        hideInChat: true,
+                        isMusicMemory: true
+                    });
+                    pushFloatingBubble(msgObj);
+                    await saveLibrary();
+                    if (screenEl?.classList.contains('active') && ui.playerOpen) {
+                        if (ui.together.subTab === 'music') updateTogetherBubblesInPlace();
+                        else renderApp();
+                    }
+                };
+
+                session.busy = false;
+                renderApp();
+                await deliverOne(finalMsgs[0]);
+                for (let i = 1; i < finalMsgs.length; i++) {
+                    await new Promise(r => setTimeout(r, 1650));
+                    await deliverOne(finalMsgs[i]);
+                }
+                return;
             } else {
                 showToastMsg('API 返回为空，请重试');
             }
         } catch (err) {
             showToastMsg(err.message || 'API 调用失败');
         } finally {
-            session.busy = false;
+            if (session) session.busy = false;
             await saveLibrary();
             renderApp();
         }
     }
-        function formatHistoryDateGroup(ts) {
+
+    function formatHistoryDateGroup(ts) {
         const d = new Date(ts);
         const now = new Date();
         const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
@@ -2679,7 +2815,17 @@ ${mem404 ? `【你们在微信(404)近期的聊天记忆参考】：\n${mem404}\
         `;
     }
 
-    function openSheet(title, bodyHtml) {
+    function buildQueueSheetHtml() {
+        const qKeys = libData().queue;
+        const curKey = MusicPlayer.current()?.key;
+        return {
+            title: `播放队列 (${qKeys.length})`,
+            body: qKeys.map(k => findTrack(k)).filter(Boolean).map(t => renderTrackRow(t, { curKey })).join('') || '<div style="text-align:center;padding:20px;color:var(--c-music-accent);">队列为空</div>'
+        };
+    }
+
+    function openSheet(title, bodyHtml, type = '') {
+        ui.sheetType = type;
         ui.sheetHtml = `
             <div class="music-sheet-overlay" id="ovo-sheet-ov">
                 <div class="music-sheet-box">
@@ -2696,6 +2842,7 @@ ${mem404 ? `【你们在微信(404)近期的聊天记忆参考】：\n${mem404}\
     }
 
     function closeSheet() {
+        ui.sheetType = '';
         ui.sheetHtml = '';
         musicKbHeight = 0;
         renderApp();
@@ -2782,9 +2929,6 @@ ${mem404 ? `【你们在微信(404)近期的聊天记忆参考】：\n${mem404}\
             <div style="font-size:12px;color:var(--c-music-accent);">邀请一起听</div>
             ${inviteRows || '<div style="font-size:12px;color:var(--c-music-accent);padding:4px 0;">通讯录暂无角色</div>'}
             <div style="font-size:12px;color:var(--c-music-accent);margin-top:6px;">分享歌曲</div>
-            <button type="button" class="music-opt-row" style="font-weight:600;" data-share-to-mom="${e(t.key)}">
-                ${SVG.shareArc}<span>分享到朋友圈动态</span>
-            </button>
             ${chatShareRows}
         `);
     }
@@ -2942,12 +3086,30 @@ ${mem404 ? `【你们在微信(404)近期的聊天记忆参考】：\n${mem404}\
 
         const pillPlayIcon = document.getElementById('ovo-pill-play-icon');
         if (pillPlayIcon) pillPlayIcon.innerHTML = isPlaying ? SVG.pausePill : SVG.playPill;
+
+        syncActiveSongHighlight();
     }
 
     function renderApp() {
         if (!screenEl) return;
         applyAutoTheme();
         const hasNowBar = !!MusicPlayer.current();
+
+        if (ui.sheetType === 'queue' && ui.sheetHtml) {
+            const qData = buildQueueSheetHtml();
+            ui.sheetHtml = `
+                <div class="music-sheet-overlay" id="ovo-sheet-ov">
+                    <div class="music-sheet-box">
+                        <div class="music-sheet-handle"></div>
+                        <div class="music-sheet-head">
+                            <h3>${e(qData.title)}</h3>
+                            <button type="button" class="music-header-action" data-act="close-sheet">${SVG.close}</button>
+                        </div>
+                        <div class="music-sheet-body">${qData.body}</div>
+                    </div>
+                </div>
+            `;
+        }
 
         let mainHtml = '';
         if (ui.subView === 'search') mainHtml = renderSearchSubView();
@@ -3446,15 +3608,18 @@ ${mem404 ? `【你们在微信(404)近期的聊天记忆参考】：\n${mem404}\
 
             if (el.dataset.playKey && !el.closest('[data-song-menu], [data-del-recent], [data-toggle-heart]')) {
                 const key = el.dataset.playKey;
-                const listKeys = ui.subView === 'search'
-                    ? ui.searchResults.map(t => t.key)
-                    : ui.subView === 'detail'
-                        ? (ui.detailData?.tracks || []).map(t => t.key)
-                        : [key];
+                const inQueueSheet = !!el.closest('#ovo-sheet-ov') && ui.sheetType === 'queue';
+                const listKeys = inQueueSheet
+                    ? (libData().queue.includes(key) ? libData().queue.slice() : [key, ...libData().queue])
+                    : ui.subView === 'search'
+                        ? ui.searchResults.map(t => t.key)
+                        : ui.subView === 'detail'
+                            ? (ui.detailData?.tracks || []).map(t => t.key)
+                            : (libData().queue.includes(key) ? libData().queue.slice() : [key]);
                 ui.playerOpen = true;
                 ui.playerAnimateIn = true;
                 ui.playerMode = 'vinyl';
-                void MusicPlayer.play(key, { queue: listKeys });
+                void MusicPlayer.play(key, { queue: listKeys, index: listKeys.indexOf(key) });
                 renderApp();
                 return;
             }
@@ -3711,9 +3876,8 @@ ${mem404 ? `【你们在微信(404)近期的聊天记忆参考】：\n${mem404}\
                 showToastMsg('已更新歌单封面与名称');
             } else if (act === 'open-queue') {
                 ev.stopPropagation();
-                const qKeys = libData().queue;
-                const curKey = MusicPlayer.current()?.key;
-                openSheet(`播放队列 (${qKeys.length})`, qKeys.map(k => findTrack(k)).filter(Boolean).map(t => renderTrackRow(t, { curKey })).join('') || '<div style="text-align:center;padding:20px;color:var(--c-music-accent);">队列为空</div>');
+                const qData = buildQueueSheetHtml();
+                openSheet(qData.title, qData.body, 'queue');
             } else if (act === 'toggle-player-menu') {
                 ui.playerMenuOpen = !ui.playerMenuOpen;
                 renderApp();
@@ -4013,13 +4177,17 @@ ${mem404 ? `【你们在微信(404)近期的聊天记忆参考】：\n${mem404}\
         ui.playerAnimateIn = true;
         ui.playerMode = 'vinyl';
         if (meta.platform && meta.trackId && findTrack(`${meta.platform}:${meta.trackId}`)) {
-            void MusicPlayer.play(`${meta.platform}:${meta.trackId}`);
+            const k = `${meta.platform}:${meta.trackId}`;
+            const q = libData().queue.includes(k) ? libData().queue.slice() : [k, ...libData().queue];
+            void MusicPlayer.play(k, { queue: q, index: q.indexOf(k) });
             renderApp();
             return;
         }
         const found = await window.__searchOnlineMusicFn(`${meta.name || ''} ${meta.artist || ''}`);
         if (found[0]) {
-            void MusicPlayer.play(found[0].key, { queue: found.map(t => t.key) });
+            const k = found[0].key;
+            const q = libData().queue.includes(k) ? libData().queue.slice() : [k, ...libData().queue];
+            void MusicPlayer.play(k, { queue: q, index: q.indexOf(k) });
             renderApp();
         } else {
             showToastMsg('暂未找到可播放音源');
@@ -4041,6 +4209,7 @@ ${mem404 ? `【你们在微信(404)近期的聊天记忆参考】：\n${mem404}\
 
     window.getPublicMusicSummaryForAI = function () {
         try {
+            if (!ui.together || ui.together.status !== 'active') return '';
             const p = db.musicProfile;
             const d = libData();
             const lines = [];
