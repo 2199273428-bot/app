@@ -1,9 +1,45 @@
-
-// ===== 通话扩展：悬浮窗 / 缩小按钮 / 随机接听 / AI 挂断（由 fix_patch.js 追加到 video_call.js 末尾） =====
+// ===== 通话扩展：悬浮窗 / 等待页缩小 / 随机接听 / AI 挂断（由 fix_patch.js 追加到 video_call.js 末尾） =====
 (function () {
     const M = VideoCallModule;
     const sleep = ms => new Promise(r => setTimeout(r, ms));
+    const MIN_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 3.5l7 7M10.5 4.5v6h-6M20.5 20.5l-7-7M13.5 19.5v-6h6"/></svg>';
     const PHONE_SVG = '<svg class="vc-float-phone" viewBox="0 0 24 24"><path d="M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/></svg>';
+
+    // 获取等待连接画面层及其隐藏的父容器
+    function getConnectingLayers() {
+        const main = document.getElementById('vc-status-main');
+        if (!main) return {};
+        let screen = main.parentElement;
+        while (screen && screen.parentElement && screen.offsetHeight < window.innerHeight * 0.7) {
+            screen = screen.parentElement;
+        }
+        const modal = screen && screen.parentElement && screen.parentElement !== document.body ? screen.parentElement : screen;
+        return { screen, modal };
+    }
+
+    function ensureWaitMinBtn() {
+        let btn = document.getElementById('vc-wait-min-btn');
+        if (!btn) {
+            btn = document.createElement('button');
+            btn.id = 'vc-wait-min-btn';
+            btn.type = 'button';
+            btn.className = 'vc-minimize-btn vc-wait-min-btn';
+            btn.innerHTML = MIN_SVG;
+            btn.addEventListener('click', e => {
+                e.stopPropagation();
+                M.minimizeCall();
+            });
+            document.body.appendChild(btn);
+        }
+        return btn;
+    }
+
+    function syncWaitMinBtn() {
+        const btn = ensureWaitMinBtn();
+        const { screen } = getConnectingLayers();
+        const show = !!(M.state.isCallActive && !M.state.connectedAt && !M.state.isMinimized && screen && screen.style.display !== 'none');
+        btn.style.display = show ? 'flex' : 'none';
+    }
 
     // ---------- 拨出结果：每次独立随机 ----------
     M.rollCallResult = function () {
@@ -24,6 +60,7 @@
             main.style.color = color || 'rgba(255,255,255,0.9)';
             main.style.opacity = 1;
         };
+        syncWaitMinBtn();
 
         if (!isIncoming) {
             const result = this.rollCallResult();
@@ -37,7 +74,9 @@
             if (!alive()) return;
             if (result !== 'answered') {
                 this.state.pendingResult = result;
-                say({ noanswer: '对方无应答', rejected: '对方已拒绝', busy: '对方忙线中' }[result], 'CALL_ENDED', '#ff453a');
+                const msg = { noanswer: '对方无应答', rejected: '对方已拒绝', busy: '对方忙线中' }[result];
+                say(msg, 'CALL_ENDED', '#ff453a');
+                if (this.state.isMinimized) showToast(msg);
                 await sleep(1800);
                 if (alive()) await this.endCall(true, result);
                 return;
@@ -52,26 +91,48 @@
             this.state.initialAiResponse = res;
         } catch (e) {
             if (!alive()) return;
-            if (!isIncoming && e.message === 'Timeout') return this.endCall(true, 'noanswer');
+            if (!isIncoming && e.message === 'Timeout') {
+                if (this.state.isMinimized) showToast('对方无应答');
+                return this.endCall(true, 'noanswer');
+            }
         }
         say('连接成功', 'LINK_ESTABLISHED', '#34c759');
         setTimeout(() => { if (alive()) this.transitionToCallScene(); }, 800);
     };
 
-    // ---------- 开始 / 结束 ----------
+    // ---------- 开始 / 接通切换 / 结束 ----------
     const origStart = M.startCall;
     M.startCall = function (...args) {
         if (this.state.isCallActive) { showToast('正在通话中'); return; }
         this.state.callSeq = (this.state.callSeq || 0) + 1;
         this.state.pendingResult = null;
         this.state.connectedAt = 0;
-        return origStart.apply(this, args);
+        this.state.isMinimized = false;
+        const ret = origStart.apply(this, args);
+        syncWaitMinBtn();
+        return ret;
     };
+
+    const origTransition = M.transitionToCallScene;
+    if (typeof origTransition === 'function') {
+        M.transitionToCallScene = function (...args) {
+            const wasMin = !!this.state.isMinimized;
+            const ret = origTransition.apply(this, args);
+            syncWaitMinBtn();
+            if (wasMin) this.minimizeCall();
+            return ret;
+        };
+    }
 
     const origEnd = M.endCall;
     M.endCall = function (isLoading, reason) {
         if (!this.state.isCallActive) return;
         if (this.state.connectedAt) this.state.seconds = Math.floor((Date.now() - this.state.connectedAt) / 1000);
+        this.state.isMinimized = false;
+        const waitBtn = document.getElementById('vc-wait-min-btn');
+        if (waitBtn) waitBtn.style.display = 'none';
+        const floatEl = document.getElementById('vc-floating-window');
+        if (floatEl) floatEl.style.display = 'none';
         document.getElementById('vc-context-menu')?.remove();
         const input = document.getElementById('vc-input-overlay');
         if (input) input.style.display = 'none';
@@ -83,6 +144,7 @@
         clearInterval(this.state.timerInterval);
         this.state.connectedAt = Date.now();
         this.state.seconds = 0;
+        syncWaitMinBtn();
         let saved = 0;
         const tick = () => {
             const s = this.state.seconds = Math.floor((Date.now() - this.state.connectedAt) / 1000);
@@ -118,17 +180,40 @@
         }, delay + 1500);
     };
 
-    // ---------- 悬浮窗 ----------
+    // ---------- 悬浮窗（支持等待页 & 通话页） ----------
     const origMin = M.minimizeCall;
     M.minimizeCall = function () {
         if (!this.state.isCallActive) return;
+        this.state.isMinimized = true;
         const el = document.getElementById('vc-floating-window');
         if (!el.querySelector('.vc-float-phone')) el.insertAdjacentHTML('afterbegin', PHONE_SVG);
         el.classList.toggle('vc-float-voice', this.state.callType === 'voice');
-        origMin.call(this);
+        if (typeof origMin === 'function') origMin.call(this);
+
+        // 确保等待页的容器也一并收起
+        const { screen, modal } = getConnectingLayers();
+        if (screen) screen.style.display = 'none';
+        if (modal) modal.style.display = 'none';
+        syncWaitMinBtn();
+
         el.style.display = 'flex';
-        document.getElementById('vc-float-timer').textContent = this.formatClock(this.state.seconds);
+        document.getElementById('vc-float-timer').textContent = this.state.connectedAt ? this.formatClock(this.state.seconds) : '等待中';
     };
+
+    function restoreFromFloat() {
+        M.state.isMinimized = false;
+        const el = document.getElementById('vc-floating-window');
+        if (el) el.style.display = 'none';
+        const { screen, modal } = getConnectingLayers();
+        if (modal) modal.style.display = '';
+        if (!M.state.connectedAt && screen) {
+            screen.style.display = '';
+            syncWaitMinBtn();
+            return true;
+        }
+        syncWaitMinBtn();
+        return false;
+    }
 
     M.initDraggable = function (el) {
         let start = null, moved = false;
@@ -167,16 +252,24 @@
         };
         el.addEventListener('pointerup', up);
         el.addEventListener('pointercancel', up);
-        // 先于“点击回到通话”执行：拖动后不触发；收起状态下第一次点击只展开
+        // 先于“点击回到通话”执行：拖动后不触发；收起状态下第一次点击只展开；等待页恢复时还原等待页
         el.addEventListener('click', e => {
             const left = el.classList.contains('vc-tuck-left');
             const tucked = left || el.classList.contains('vc-tuck-right');
-            if (!moved && !tucked) return;
-            e.stopImmediatePropagation();
-            if (moved) return;
-            untuck();
-            el.style.left = left ? '10px' : 'auto';
-            el.style.right = left ? 'auto' : '10px';
+            if (moved) {
+                e.stopImmediatePropagation();
+                return;
+            }
+            if (tucked) {
+                e.stopImmediatePropagation();
+                untuck();
+                el.style.left = left ? '10px' : 'auto';
+                el.style.right = left ? 'auto' : '10px';
+                return;
+            }
+            if (restoreFromFloat()) {
+                e.stopImmediatePropagation();
+            }
         }, true);
     };
 })();
