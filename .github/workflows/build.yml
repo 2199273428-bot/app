@@ -3376,7 +3376,7 @@ jobs:
                 __upgradingBubbles = true;
                 try {
                   var changed = false;
-                  chat.history.slice(-25).forEach(function(msg) { if (transformSingleMessage(msg, chat)) changed = true; });
+                  chat.history.slice(-120).forEach(function(msg) { if (transformSingleMessage(msg, chat)) changed = true; });
                   checkAiTogetherResponseInHistory(chat);
                   if (changed) { if (typeof saveData === 'function') saveData(); if (typeof renderMessages === 'function') renderMessages(false, true); }
                   hideMusicMemoryBubblesInDom();
@@ -4516,12 +4516,22 @@ jobs:
                     sendIOSSystemNotification('Morri：', '你收到一条消息', sampleChar && sampleChar.id);
                   }
                   if (typeof showToast === 'function') showToast('已发送，请立即按电源键锁屏查看');
-                });
+                                  });
               }
               injectTutorialBannerSettings();
+              (function watchTutorialFastInject() {
+                var tutScr = document.getElementById('tutorial-screen') || document.querySelector('[id*="tutorial"]');
+                if (!tutScr || tutScr.dataset.extTutWatched) return;
+                tutScr.dataset.extTutWatched = '1';
+                new MutationObserver(function () {
+                  if (!document.getElementById('ext-tutorial-banner-card')) {
+                    injectTutorialBannerSettings();
+                  }
+                }).observe(tutScr, { childList: true, subtree: true });
+              })();
 
               if (!window.__extWeChatBannerWatcherInited) {
-                window.__extWeChatBannerWatcherInited = true;
+              window.__extWeChatBannerWatcherInited = true;
                 var lastMsgIdMap = {};
 
                 setInterval(function() {
