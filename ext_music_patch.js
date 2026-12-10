@@ -1,9 +1,9 @@
 // ============================================================
-// MiniPhone 完整整合扩展补丁 (ext_music_patch.js - v22 修复版)
+// MiniPhone 完整整合扩展补丁 (ext_music_patch.js - v21 修复版)
 // ============================================================
 (function () {
-  if (window.__extMusicPatchV22Loaded) return;
-  window.__extMusicPatchV22Loaded = true;
+  if (window.__extMusicPatchV21Loaded) return;
+  window.__extMusicPatchV21Loaded = true;
 
   var DEFAULT_AVATAR = 'https://i.postimg.cc/Y96LPskq/o-o-2.jpg';
   var DEFAULT_SVG_PREFIX = 'data:image/svg+xml';
@@ -57,42 +57,27 @@
   }
 
   function getCharNetAvatar(charObj) {
-    if (!charObj) return DEFAULT_AVATAR;
-    var custom = (charObj.netAvatar && String(charObj.netAvatar).trim()) || '';
-    return custom || DEFAULT_AVATAR;
+    if (!charObj) return '';
+    // 清空过（空字符串）= 默认头像；从没设置过 = 角色头像
+    if (typeof charObj.netAvatar === 'string') return charObj.netAvatar.trim() || DEFAULT_AVATAR;
+    return charObj.avatar || '';
   }
 
   // ------------------------------------------------------------
-  // 1. 样式补丁（外卖小票完整展开、禁用卡片图片放大、原生时间条多选、防滚动卡死）
+  // 1. 样式补丁（恢复外卖小票原生样式与完整宽度、禁用卡片图片放大、多选时间条）
   // ------------------------------------------------------------
   function injectPatchStyles() {
-    if (document.getElementById('ext-music-patch-v22-style')) return;
+    if (document.getElementById('ext-music-patch-v21-style')) return;
     var style = document.createElement('style');
-    style.id = 'ext-music-patch-v22-style';
+    style.id = 'ext-music-patch-v21-style';
     style.textContent = [
       '#chat-room-screen, #chat-screen, #message-area { overflow-x: hidden !important; max-width: 100vw !important; }',
       '#message-area { overflow-y: auto !important; -webkit-overflow-scrolling: touch !important; touch-action: pan-y !important; }',
 
-      /* 外卖/下单小票卡片：撑开外层气泡限制，保留原生小票样式且完整显示不截断 */
-      '#message-area .message-bubble:has(.shop-order-card, [class*="order-card"], [class*="receipt"], [class*="takeout"]),',
-      '#message-area .bubble:has(.shop-order-card, [class*="order-card"], [class*="receipt"], [class*="takeout"]) {',
-      '  background: transparent !important; padding: 0 !important; box-shadow: none !important;',
-      '  max-width: 84% !important; width: auto !important; overflow: visible !important;',
-      '}',
-      '#message-area .shop-order-card, #message-area [class*="order-card"], #message-area [class*="receipt"] {',
-      '  min-width: 228px !important; max-width: 100% !important; box-sizing: border-box !important;',
-      '}',
-
-      /* 卡片内部图片彻底禁止手势放大 */
+      /* 卡片内部图片（含邀请一起听头像、音乐封面、名片头像）彻底禁止手势放大 */
       '.wx-music-card img, .wx-tog-invite-card img, .wx-card-bubble img, .wx-loc-card img, .wx-file-card img,',
       '[class*="order-card"] img, [class*="receipt"] img, .shop-order-card img, .vote-poll img, .qn-card img {',
       '  pointer-events: none !important;',
-      '}',
-
-      /* 多选模式下选中的原生时间戳/间隔条高亮（与原生多选风格统一） */
-      '.ext-native-divider-selected {',
-      '  opacity: 0.55 !important;',
-      '  text-decoration: line-through !important;',
       '}',
 
       '#chat-room-screen .chat-input-area, #chat-room-screen .chat-input-bar, #chat-room-screen .chat-footer,',
@@ -123,37 +108,7 @@
   }
 
   // ------------------------------------------------------------
-  // 2. 桌面图标点击事件委托（配合 build.yml 的 allItems 实现原生拖动排序）
-  // ------------------------------------------------------------
-  function bindHomeIconDelegation() {
-    if (window.__extHomeIconClickDelegated) return;
-    window.__extHomeIconClickDelegated = true;
-    document.addEventListener('click', function (e) {
-      var target = e.target;
-      if (!target || !target.closest) return;
-      var ohniItem = target.closest('#app-ohni-item, [data-id="app-ohni"]');
-      if (ohniItem) {
-        e.preventDefault();
-        e.stopPropagation();
-        if (typeof window.openOhniApp === 'function') window.openOhniApp();
-        else if (window.OhniApp && typeof window.OhniApp.open === 'function') window.OhniApp.open();
-        else {
-          var scr = document.getElementById('ohni-standalone-screen');
-          if (scr) scr.classList.add('active');
-        }
-        return;
-      }
-      var musicItem = target.closest('#app-music-item, [data-id="app-music"]');
-      if (musicItem) {
-        e.preventDefault();
-        e.stopPropagation();
-        if (typeof window.openMusicStandaloneApp === 'function') window.openMusicStandaloneApp();
-      }
-    }, false);
-  }
-
-  // ------------------------------------------------------------
-  // 3. 角色「网络头像」（支持一键清空恢复默认图，不回显角色主头像）
+  // 2. 角色「网络头像」（修复切换角色串号、闪烁及无法保存的 Bug）
   // ------------------------------------------------------------
   function openNetAvatarEditor(charObj, previewImgEl) {
     if (!charObj) return;
@@ -164,13 +119,14 @@
     ov.id = 'ext-net-avatar-ov';
     ov.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,0.45);display:flex;align-items:center;justify-content:center;padding:20px;';
     var curVal = (charObj.netAvatar && String(charObj.netAvatar).trim()) || '';
+    var fallbackAv = DEFAULT_AVATAR;
 
     ov.innerHTML =
       '<div style="width:100%;max-width:340px;background:#fff;border-radius:16px;padding:18px;box-sizing:border-box;box-shadow:0 12px 32px rgba(0,0,0,0.18);">' +
         '<div style="font-size:16px;font-weight:600;color:#111;margin-bottom:4px;">设置网络头像</div>' +
         '<div style="font-size:12px;color:#888;margin-bottom:14px;">用于网易云音乐及一起听邀请卡片上的头像</div>' +
         '<div style="display:flex;justify-content:center;margin-bottom:14px;">' +
-          '<img id="ext-na-preview" src="' + escHtml(curVal || DEFAULT_AVATAR) + '" style="width:68px;height:68px;border-radius:50%;object-fit:cover;background:#f2f3f5;border:1px solid rgba(0,0,0,0.08);" />' +
+          '<img id="ext-na-preview" src="' + escHtml(curVal || getCharNetAvatar(charObj) || fallbackAv) + '" style="width:68px;height:68px;border-radius:50%;object-fit:cover;background:#f2f3f5;border:1px solid rgba(0,0,0,0.08);" />' +
         '</div>' +
         '<input id="ext-na-url" type="text" placeholder="粘贴图片链接（https://...）" value="' + escHtml(curVal) + '" style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #e5e6eb;border-radius:10px;font-size:13px;outline:none;margin-bottom:10px;color:#111;" />' +
         '<div style="display:flex;gap:8px;margin-bottom:14px;">' +
@@ -191,7 +147,7 @@
     var fileInput = ov.querySelector('#ext-na-file');
 
     urlInput.addEventListener('input', function () {
-      prevImg.src = urlInput.value.trim() || DEFAULT_AVATAR;
+      prevImg.src = urlInput.value.trim() || fallbackAv;
     });
     fileInput.addEventListener('change', function (e) {
       var f = e.target.files && e.target.files[0];
@@ -199,26 +155,24 @@
       var reader = new FileReader();
       reader.onload = function (ev) {
         urlInput.value = ev.target.result || '';
-        prevImg.src = urlInput.value || DEFAULT_AVATAR;
+        prevImg.src = urlInput.value || fallbackAv;
       };
       reader.readAsDataURL(f);
     });
-    ov.querySelector('#ext-na-clear').onclick = function () {
-      urlInput.value = '';
-      prevImg.src = DEFAULT_AVATAR;
-    };
+    ov.querySelector('#ext-na-clear').onclick = function () { urlInput.value = ''; prevImg.src = fallbackAv; };
     ov.querySelector('#ext-na-cancel').onclick = function () { ov.remove(); };
     ov.querySelector('#ext-na-save').onclick = function () {
-      charObj.netAvatar = urlInput.value.trim();
+      var nextUrl = urlInput.value.trim();
+      charObj.netAvatar = nextUrl;
       if (typeof saveData === 'function') saveData();
-      var finalSrc = getCharNetAvatar(charObj);
+      var finalSrc = getCharNetAvatar(charObj) || DEFAULT_AVATAR;
       if (previewImgEl) {
         previewImgEl.dataset.boundSrc = finalSrc;
         previewImgEl.src = finalSrc;
       }
       syncCharNetAvatarToUI();
       ov.remove();
-      if (typeof showToast === 'function') showToast(charObj.netAvatar ? '已保存角色网络头像' : '已清空为默认头像');
+      if (typeof showToast === 'function') showToast('已保存角色网络头像');
     };
   }
 
@@ -228,9 +182,10 @@
     var activeChar = getCurrentPrivateChat();
     if (!activeChar) return;
 
-    var displaySrc = getCharNetAvatar(activeChar);
+    var displaySrc = getCharNetAvatar(activeChar) || DEFAULT_AVATAR;
     var existingRow = document.getElementById('ext-char-net-avatar-row');
     if (existingRow) {
+      // 始终更新绑定的角色 ID，防止切换角色后点击打开上一个角色的弹窗
       existingRow.dataset.charId = String(activeChar.id);
       var img = existingRow.querySelector('img');
       if (img && img.dataset.boundSrc !== displaySrc) {
@@ -274,16 +229,14 @@
     var activeChar = getCurrentPrivateChat();
     if (!activeChar) return;
     var netAv = getCharNetAvatar(activeChar);
+    if (!netAv) return;
 
     document.querySelectorAll('#message-area .message-wrapper').forEach(function (wrap) {
       if (wrap.classList.contains('user')) return;
       var togAv = wrap.querySelector('.wx-tog-invite-ava');
-      if (togAv) {
-        togAv.classList.add('avatar');
-        if (togAv.dataset.boundSrc !== netAv) {
-          togAv.dataset.boundSrc = netAv;
-          togAv.src = netAv;
-        }
+      if (togAv && togAv.dataset.boundSrc !== netAv) {
+        togAv.dataset.boundSrc = netAv;
+        togAv.src = netAv;
       }
     });
 
@@ -297,11 +250,11 @@
     }
   }
 
-  // 在 window 捕获阶段（比 build.yml 的 document 捕获更早执行）彻底拦截卡片内图片放大
+  // 在捕获阶段拦截卡片内图片的点击，彻底防止一起听卡片、音乐卡片等内部图片被放大
   function blockCardImageZoom() {
-    if (window.__extBlockCardImgZoomV22Bound) return;
-    window.__extBlockCardImgZoomV22Bound = true;
-    window.addEventListener('click', function (e) {
+    if (window.__extBlockCardImgZoomBound) return;
+    window.__extBlockCardImgZoomBound = true;
+    document.addEventListener('click', function (e) {
       var target = e.target;
       if (!target || !target.closest) return;
       var card = target.closest(
@@ -309,18 +262,8 @@
         '.shop-order-card, [class*="order-card"], [class*="receipt"], .vote-poll, .qn-card'
       );
       if (!card) return;
-      var hitThumb = target.tagName === 'IMG' || target.closest('.wx-tog-invite-ava, .wx-music-thumb, .wx-card-avatar, .wx-loc-map');
-      if (!hitThumb && typeof e.clientX === 'number') {
-        var cardImgs = card.querySelectorAll('img');
-        for (var i = 0; i < cardImgs.length; i++) {
-          var r = cardImgs[i].getBoundingClientRect();
-          if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) {
-            hitThumb = cardImgs[i];
-            break;
-          }
-        }
-      }
-      if (hitThumb) {
+      // 只要点击落在卡片内的图片或缩略图容器上，拦截向全局看图器的冒泡，但保留卡片本身的点击打开功能
+      if (target.tagName === 'IMG' || target.closest('.wx-tog-invite-ava, .wx-music-thumb, .wx-card-avatar, .wx-loc-map')) {
         e.stopImmediatePropagation();
         card.click();
       }
@@ -328,9 +271,9 @@
   }
 
   // ------------------------------------------------------------
-  // 4. 统一封面解析与全局缓存
+  // 3. 统一封面解析与全局缓存
   // ------------------------------------------------------------
-  var COVER_CACHE_KEY = 'ext_ovo_cover_map_v22';
+  var COVER_CACHE_KEY = 'ext_ovo_cover_map_v21';
   var coverMap = {};
   try { coverMap = JSON.parse(localStorage.getItem(COVER_CACHE_KEY) || '{}') || {}; } catch (e) { coverMap = {}; }
 
@@ -537,7 +480,7 @@
   }
 
   // ------------------------------------------------------------
-  // 5. 锁屏媒体控件 & 锁屏通知格式化
+  // 4. 锁屏媒体控件 & 锁屏通知格式化（分享音乐统一显示 [音乐]）
   // ------------------------------------------------------------
   function syncLockscreenMediaSession() {
     if (!navigator.mediaSession || typeof MediaMetadata === 'undefined') return;
@@ -597,7 +540,7 @@
   var notifSeq = 1;
   function patchNotifications() {
     var ln = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications;
-    if (ln && typeof ln.schedule === 'function' && !ln.__extPatchedV22) {
+    if (ln && typeof ln.schedule === 'function' && !ln.__extPatchedV21) {
       var origSchedule = ln.schedule.bind(ln);
       ln.schedule = function (options) {
         if (options && Array.isArray(options.notifications)) {
@@ -616,12 +559,12 @@
         }
         return origSchedule(options);
       };
-      ln.__extPatchedV22 = true;
+      ln.__extPatchedV21 = true;
     }
   }
 
   // ------------------------------------------------------------
-  // 6. 隐私隔离 + AI 撤回上一轮消息修正（拦截“复读上一轮再撤回本轮”）
+  // 5. 隐私隔离 + 撤回消息防重复发上一轮内容 + 音乐分享克制规则
   // ------------------------------------------------------------
   function isInActiveTogether() {
     return !!(window.__extTogetherState && window.__extTogetherState.status === 'active' && window.__extTogetherState.charId);
@@ -670,9 +613,9 @@
             }).filter(Boolean);
 
             var extraRules =
-              '【撤回消息严格规则】：如果用户让你撤回上一句消息，直接调用撤回即可，绝对禁止把上一轮要撤回的那句话再重新发送一遍！\n' +
+              '【消息撤回严格规范】：如果你要撤回上一轮已经发出去的某句话，直接输出撤回指令即可（或直接自然接话），绝对禁止在当前轮把上一轮那句要撤回的话重新发一遍再撤回本轮！\n' +
               '【音乐分享与一起听克制规则】：日常聊天请以自然对话为主。除非用户明确要求你推荐歌曲、分享音乐，或主动提出想一起听歌，否则不要主动发送 @@MUSIC_SHARE@@ 或 @@MUSIC_TOGETHER@@ 指令。';
-            if (!cleanedMsgs.some(function (m) { return m && typeof m.content === 'string' && m.content.indexOf('【撤回消息严格规则】') >= 0; })) {
+            if (!cleanedMsgs.some(function (m) { return m && typeof m.content === 'string' && m.content.indexOf('【消息撤回严格规范】') >= 0; })) {
               cleanedMsgs.splice(Math.max(0, cleanedMsgs.length - 1), 0, { role: 'system', content: extraRules });
             }
             val = Object.assign({}, val, { messages: cleanedMsgs });
@@ -683,55 +626,8 @@
     }
   }
 
-  // 修正 AI 撤回上一轮消息：如果历史中刚出现了“撤回了一条消息”，且紧跟着发出了一条与更早某条 AI 消息高度重合的复读消息，自动删除旧消息并隐藏复读消息
-  function fixAiRecallDuplicateHistory(chat) {
-    if (!chat || !Array.isArray(chat.history) || chat.history.length < 3) return false;
-    var changed = false;
-    var len = chat.history.length;
-    var startScan = Math.max(0, len - 15);
-
-    for (var i = len - 1; i >= startScan; i--) {
-      var m = chat.history[i];
-      if (!m || m.__recallFixedV22) continue;
-      var raw = String(m.content || '').trim();
-      var isRecallSys = m.role === 'system' && /撤回了一条消息/.test(raw);
-      if (!isRecallSys) continue;
-
-      m.__recallFixedV22 = true;
-      // 查找撤回提示前后 1~2 条内的 AI 消息，看它是否复读了撤回提示之前的某条 AI 消息
-      var candidatesAfter = [];
-      for (var a = i + 1; a < Math.min(len, i + 4); a++) {
-        if (chat.history[a] && chat.history[a].role === 'assistant') candidatesAfter.push(a);
-      }
-      if (!candidatesAfter.length) continue;
-
-      for (var ci = 0; ci < candidatesAfter.length; ci++) {
-        var dupIdx = candidatesAfter[ci];
-        var dupMsg = chat.history[dupIdx];
-        var dupText = String(dupMsg.content || '').replace(/^\[[^\[\]：:]+?的消息[：:]\s*([\s\S]+?)\]$/, '$1').trim();
-        if (!dupText || dupText.length < 4) continue;
-
-        // 在撤回提示之前找一条内容相同的旧 AI 消息
-        for (var b = i - 1; b >= Math.max(0, i - 12); b--) {
-          var prevMsg = chat.history[b];
-          if (!prevMsg || prevMsg.role !== 'assistant') continue;
-          var prevText = String(prevMsg.content || '').replace(/^\[[^\[\]：:]+?的消息[：:]\s*([\s\S]+?)\]$/, '$1').trim();
-          if (prevText && (prevText === dupText || (prevText.length >= 8 && dupText.indexOf(prevText.slice(0, 12)) >= 0))) {
-            // 真正删掉上一轮那条被要求撤回的原消息，并把本轮复读的那条也移除
-            chat.history.splice(dupIdx, 1);
-            chat.history.splice(b, 1);
-            changed = true;
-            break;
-          }
-        }
-        if (changed) break;
-      }
-    }
-    return changed;
-  }
-
   // ------------------------------------------------------------
-  // 7. 下单卡片完整还原（保留原版小票样式，撑开气泡避免截断）
+  // 6. 下单卡片完整还原（保留原版小票样式与完整宽度，仅剥离外层文字壳）
   // ------------------------------------------------------------
   var ORDER_TAG_GLOBAL_RE = /[\[【［]\s*[^\[\]】］]+?(?:为[^\[\]】］]+?下单了|向[^\[\]】］]+?发起了代付请求)\s*[:：]\s*[^\[\]】］]+?[\]】］]/g;
 
@@ -802,7 +698,7 @@
   }
 
   function hookOrderCardRendering() {
-    if (typeof window.createMessageBubbleElement === 'function' && !window.createMessageBubbleElement.__orderHookedV22) {
+    if (typeof window.createMessageBubbleElement === 'function' && !window.createMessageBubbleElement.__orderHookedV21) {
       var origCreate = window.createMessageBubbleElement;
       window.createMessageBubbleElement = function (message) {
         if (message && typeof message.content === 'string' && message.role !== 'system') {
@@ -815,12 +711,12 @@
         }
         return origCreate.apply(this, arguments);
       };
-      window.createMessageBubbleElement.__orderHookedV22 = true;
+      window.createMessageBubbleElement.__orderHookedV21 = true;
     }
   }
 
   // ------------------------------------------------------------
-  // 8. 聊天列表外显精准标签
+  // 7. 聊天列表外显精准标签（[邀请你一起听] [音乐] [外卖] [礼物] [转账] [红包] [亲属卡]）
   // ------------------------------------------------------------
   function formatSpecialChatListPreview(msg) {
     if (!msg) return '';
@@ -875,232 +771,17 @@
     });
   }
 
-  // ------------------------------------------------------------
-  // 9. 原生时间戳与「距离上次聊天…」统一管理（不重复生成、多选可删、删完消息自动清除）
-  // ------------------------------------------------------------
-  function isNativeTimeOrGapNode(el) {
-    if (!el || el.nodeType !== 1) return false;
-    if (el.classList && el.classList.contains('message-wrapper')) return false;
-    var t = (el.textContent || '').trim();
-    if (!t || t.length > 42) return false;
-    return /距离上次聊天已经过去/.test(t) || /^(?:昨天\s*)?\d{1,2}:\d{2}$/.test(t) || /^\d{4}[-/年]\d{1,2}[-/月]\d{1,2}/.test(t);
-  }
-
-  function isVisibleMsgWrapper(el) {
-    return !!(el && el.nodeType === 1 && el.classList && el.classList.contains('message-wrapper') &&
-      !el.classList.contains('ext-hidden-music-mem') && el.style.display !== 'none' && el.offsetParent !== null);
-  }
-
-  function getDividerPersistKey(el, msgArea) {
-    var chat = getCurrentPrivateChat();
-    var cid = chat ? String(chat.id) : 'global';
-    var txt = (el.textContent || '').trim();
-    var next = el.nextElementSibling;
-    while (next && !isVisibleMsgWrapper(next)) next = next.nextElementSibling;
-    var anchorId = next && next.dataset ? (next.dataset.id || '') : 'end';
-    return cid + '::' + txt + '::' + anchorId;
-  }
-
-  function getHiddenDividersSet() {
-    try {
-      return new Set(JSON.parse(localStorage.getItem('ext_hidden_time_dividers_v22') || '[]'));
-    } catch (e) {
-      return new Set();
-    }
-  }
-
-  function saveHiddenDividersSet(setObj) {
-    try {
-      var arr = Array.from(setObj).slice(-400);
-      localStorage.setItem('ext_hidden_time_dividers_v22', JSON.stringify(arr));
-    } catch (e) {}
-  }
-
-  // 清理多余重复的时间条，以及下方已经没有消息气泡的孤儿时间戳
-  function syncAndCleanNativeTimeDividers() {
-    var msgArea = document.getElementById('message-area');
-    if (!msgArea) return;
-    // 先清理历史遗留的自定义绿框节点
-    msgArea.querySelectorAll('.ext-time-gap-pill').forEach(function (n) { n.remove(); });
-
-    var hiddenSet = getHiddenDividersSet();
-    var children = Array.from(msgArea.children);
-    var lastWasGap = false;
-
-    for (var i = 0; i < children.length; i++) {
-      var el = children[i];
-      if (!isNativeTimeOrGapNode(el)) {
-        if (isVisibleMsgWrapper(el)) lastWasGap = false;
-        continue;
-      }
-
-      var key = getDividerPersistKey(el, msgArea);
-      if (hiddenSet.has(key)) {
-        el.remove();
-        continue;
-      }
-
-      var txt = (el.textContent || '').trim();
-      var isGap = /距离上次聊天已经过去/.test(txt);
-
-      // 1. 两个「距离上次聊天…」紧挨着 -> 删除重复的一条
-      if (isGap && lastWasGap) {
-        el.remove();
-        continue;
-      }
-
-      // 2. 往后看：如果下方已经没有任何可见消息气泡（消息被删光了），自动移除该时间戳/间隔条
-      var hasMsgBelow = false;
-      for (var j = i + 1; j < children.length; j++) {
-        if (isVisibleMsgWrapper(children[j])) {
-          hasMsgBelow = true;
-          break;
-        }
-      }
-      if (!hasMsgBelow) {
-        el.remove();
-        continue;
-      }
-
-      // 3. 两个普通时间戳之间没有消息（例如删掉了中间消息）-> 移除前一个多余时间戳
-      if (!isGap) {
-        var nextMeaningful = null;
-        for (var k = i + 1; k < children.length; k++) {
-          if (isVisibleMsgWrapper(children[k]) || isNativeTimeOrGapNode(children[k])) {
-            nextMeaningful = children[k];
-            break;
-          }
-        }
-        if (nextMeaningful && isNativeTimeOrGapNode(nextMeaningful) && !/距离上次聊天已经过去/.test(nextMeaningful.textContent || '')) {
-          el.remove();
-          continue;
-        }
-      }
-
-      if (isGap) lastWasGap = true;
-    }
-  }
-
-  function setupMultiSelectDividerDelete() {
-    if (window.__extMultiSelectDividerV22Bound) return;
-    window.__extMultiSelectDividerV22Bound = true;
-
-    function isInMultiSelectMode() {
-      var chatScr = document.getElementById('chat-room-screen') || document.getElementById('chat-screen');
-      if (!chatScr || !chatScr.classList.contains('active')) return false;
-      return !!document.querySelector('#multi-select-bar:not([hidden]), .multi-select-bar, #chat-room-screen.multi-select-mode, .selection-mode');
-    }
-
-    document.addEventListener('click', function (e) {
-      var msgArea = document.getElementById('message-area');
-      if (!msgArea) return;
-
-      // 多选模式下点击时间戳或「距离上次聊天…」，切换待删除标记
-      if (isInMultiSelectMode() && msgArea.contains(e.target)) {
-        var el = e.target;
-        while (el && el !== msgArea && el.parentElement !== msgArea) el = el.parentElement;
-        if (el && el !== msgArea && isNativeTimeOrGapNode(el)) {
-          e.preventDefault();
-          e.stopPropagation();
-          el.classList.toggle('ext-native-divider-selected');
-          return;
-        }
-      }
-
-      // 点击「删除已选」或「取消」多选时处理
-      var btn = e.target && e.target.closest ? e.target.closest('button, [role="button"], [data-action]') : null;
-      if (!btn) return;
-      var bTxt = (btn.textContent || '').trim();
-      if (/取消/.test(bTxt)) {
-        msgArea.querySelectorAll('.ext-native-divider-selected').forEach(function (n) {
-          n.classList.remove('ext-native-divider-selected');
-        });
-      } else if (/删除/.test(bTxt)) {
-        var selectedDivs = Array.from(msgArea.querySelectorAll('.ext-native-divider-selected'));
-        if (selectedDivs.length) {
-          var hiddenSet = getHiddenDividersSet();
-          selectedDivs.forEach(function (n) {
-            hiddenSet.add(getDividerPersistKey(n, msgArea));
-            n.remove();
-          });
-          saveHiddenDividersSet(hiddenSet);
-        }
-        setTimeout(syncAndCleanNativeTimeDividers, 60);
-        setTimeout(syncAndCleanNativeTimeDividers, 300);
-      }
-    }, true);
-  }
-
-  // ------------------------------------------------------------
-  // 10. 调试模式进出：既保持当前阅读位置不强制刷到底，又能顺畅滑到最底部
-  // ------------------------------------------------------------
-  function hookDebugModeScrollBehavior() {
-    if (window.__extDebugModeScrollV22Bound) return;
-    window.__extDebugModeScrollV22Bound = true;
-
-    function unlockAndKeepPosition() {
-      if (document.body) {
-        document.body.style.overflow = '';
-        document.body.classList.remove('modal-open', 'no-scroll');
-      }
-      var area = document.getElementById('message-area');
-      if (!area) return;
-      var savedTop = area.scrollTop;
-      // 清除所有可能卡死滚动的内联 height / overflow 限制
-      area.style.removeProperty('height');
-      area.style.removeProperty('max-height');
-      area.style.overflowY = 'auto';
-      area.style.overflowX = 'hidden';
-      area.style.touchAction = 'pan-y';
-      area.style.pointerEvents = 'auto';
-      area.style.webkitOverflowScrolling = 'touch';
-      // 触发 iOS WebKit 重新计算可滚动内容总高度，确保能滑到最底部
-      void area.scrollHeight;
-      if (savedTop > 0) {
-        area.scrollTop = Math.min(savedTop, Math.max(0, area.scrollHeight - area.clientHeight));
-      }
-      syncAndCleanNativeTimeDividers();
-    }
-
-    // 拦截底包在切换调试模式时调用的 scrollTop = scrollHeight（防止强制刷到底部）
-    var lockScrollUntil = 0;
-    var lockedTop = 0;
-    var areaProto = HTMLElement.prototype;
-    var desc = Object.getOwnPropertyDescriptor(areaProto, 'scrollTop');
-    if (desc && desc.set && !desc.set.__extDebugScrollGuarded) {
-      var origSet = desc.set;
-      var origGet = desc.get;
-      Object.defineProperty(areaProto, 'scrollTop', {
-        configurable: true,
-        get: origGet,
-        set: function (v) {
-          if (this && this.id === 'message-area' && Date.now() < lockScrollUntil) {
-            return origSet.call(this, lockedTop);
-          }
-          return origSet.call(this, v);
-        }
-      });
-      desc.set.__extDebugScrollGuarded = true;
-    }
-
-    document.addEventListener('click', function (e) {
-      var btn = e.target && e.target.closest ? e.target.closest('button, [role="button"], .menu-item, .kkt-item, [id*="debug"], [class*="debug"]') : null;
-      if (!btn) return;
-      var txt = (btn.textContent || '').trim();
-      if (/调试|退出调试/.test(txt) || btn.closest('[id*="debug"], [class*="debug"]')) {
-        var area = document.getElementById('message-area');
-        if (area) {
-          lockedTop = area.scrollTop;
-          lockScrollUntil = Date.now() + 360;
-        }
-        setTimeout(unlockAndKeepPosition, 60);
-        setTimeout(unlockAndKeepPosition, 380);
-      } else if (/加载更早|更早消息/.test(txt)) {
-        setTimeout(unlockAndKeepPosition, 80);
-        setTimeout(unlockAndKeepPosition, 320);
-      }
-    }, true);
-  }
+  // 桌面重绘后，匿名信/音乐仍可点开
+  document.addEventListener('click', function (e) {
+    var item = e.target.closest && e.target.closest('#home-screen [data-id="app-ohni"], #home-screen [data-id="app-music"]');
+    if (!item || (typeof isHomeEditMode !== 'undefined' && isHomeEditMode)) return;
+    e.preventDefault();
+    if (item.dataset.id === 'app-music') { if (window.openMusicStandaloneApp) window.openMusicStandaloneApp(); return; }
+    var scr = document.getElementById('ohni-standalone-screen');
+    if (!scr) return;
+    scr.classList.add('active'); document.body.classList.add('ohni-full');
+    if (window.OhNi && window.OhNi.render) window.OhNi.render();
+  });
 
   // ------------------------------------------------------------
   // 11. 音乐卡片点击确认 + 队列按钮 + 悬浮球 + 双语歌词 + iOS 存储持久化
@@ -1274,18 +955,10 @@
     try { rewriteChatListSpecialLabels(); } catch (e) {}
     try {
       var chat = getCurrentPrivateChat();
-      if (chat) {
-        var c1 = normalizeOrderMessageInHistory(chat);
-        var c2 = fixAiRecallDuplicateHistory(chat);
-        if (c1 || c2) {
-          if (typeof saveData === 'function') saveData();
-          var area = document.getElementById('message-area');
-          var prevTop = area ? area.scrollTop : 0;
-          if (typeof renderMessages === 'function') renderMessages(false, false);
-          if (area && prevTop > 0) area.scrollTop = prevTop;
-        }
+      if (chat && normalizeOrderMessageInHistory(chat)) {
+        if (typeof saveData === 'function') saveData();
+        if (window.__rerenderKeepPosition) window.__rerenderKeepPosition();
       }
-      syncAndCleanNativeTimeDividers();
     } catch (e) {}
   }
 
@@ -1301,9 +974,6 @@
     try { enforceSoloMusicPrivacyAndLock(); } catch (e) {}
     try { hookOrderCardRendering(); } catch (e) {}
     try { blockCardImageZoom(); } catch (e) {}
-    try { setupMultiSelectDividerDelete(); } catch (e) {}
-    try { hookDebugModeScrollBehavior(); } catch (e) {}
-    try { bindHomeIconDelegation(); } catch (e) {}
 
     var origRenderChatList = window.renderChatList;
     if (typeof origRenderChatList === 'function' && !origRenderChatList.__extPreviewWrapped) {
@@ -1317,8 +987,8 @@
 
     setTimeout(function () {
       runLightweightSync();
-      if (!window.__extV22Bound) {
-        window.__extV22Bound = true;
+      if (!window.__extV21Bound) {
+        window.__extV21Bound = true;
         window.addEventListener('ovo-music-change', function () { scheduleRun(80); });
         document.addEventListener('click', function () { scheduleRun(120); }, { passive: true });
         setInterval(runLightweightSync, 4500);
