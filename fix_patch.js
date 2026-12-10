@@ -49,10 +49,15 @@ edit('www/js/modules/chat_ai.js', /const originalContent = withdrawMatch\[2\]\.t
 
 // 下单卡片：使用你的美化文件
 add('www/css/modules/shop.css', fs.readFileSync('receipt_card.css', 'utf8').replace("url('shturl.cc/", "url('https://shturl.cc/"));
+// 同一份样式再以 <style> 放到 <head> 最末尾：不依赖 shop.css 是否被别的包覆盖，也保证加载顺序最靠后
+{
+  const css = fs.readFileSync('receipt_card.css', 'utf8').replace("url('shturl.cc/", "url('https://shturl.cc/");
+  edit('www/index.html', /<\/head>/i, () => '<style id="ext-receipt-card">\n' + css + '\n</style>\n</head>');
+}
 
 // 多选删除时，连同对应的隐藏调试内容一起删
 edit('www/js/modules/chat_ops.js', /chat\.history = chat\.history\.filter\(m => !selectedMessageIds\.has\(m\.id\)\);/, m => `{
-        const hidden = x => x && (x.isThinking || x.isStatusUpdate || /^\\s*\\[system[:：]/.test(x.content || ''));
+        const isTs = x => x && (/^msg_(?:visual|context)_timesense_/.test(x.id || '') || /^\\s*\\[system(?:-display)?[:：]\\s*距离上次聊天/.test(x.content || ''));\n        const hidden = x => x && (isTs(x) || x.isThinking || x.isStatusUpdate || /^\\s*\\[system[:：]/.test(x.content || ''));
         const h = chat.history;
         h.forEach((x, i) => {
             if (!hidden(x)) return;
@@ -60,7 +65,7 @@ edit('www/js/modules/chat_ops.js', /chat\.history = chat\.history\.filter\(m => 
             while (hidden(h[a])) a--;
             while (hidden(h[b])) b++;
             const pa = h[a] && selectedMessageIds.has(h[a].id), pb = h[b] && selectedMessageIds.has(h[b].id);
-            if ((x.isThinking || x.isStatusUpdate) ? (pa || pb) : (pb && (pa || !h[a]))) selectedMessageIds.add(x.id);
+            if (isTs(x) ? pb : (x.isThinking || x.isStatusUpdate) ? (pa || pb) : (pb && (pa || !h[a]))) selectedMessageIds.add(x.id);
         });
     }
     ` + m);
@@ -69,4 +74,86 @@ edit('www/js/modules/chat_ops.js', /chat\.history = chat\.history\.filter\(m => 
 edit('www/ext/music.js', /await Promise\.allSettled\(\[(?=\s*\.\.\.REC_CARDS)/, m => `const fresh = await window.__neteaseRandomPlaylists?.();
         if (fresh?.length) REC_CARDS = fresh.map(x => ({ id: 'rec_' + x.id, plId: String(x.id), name: x.name, count: x.trackCount || '', cover: x.picUrl || DEFAULT_COVER, tracks: [] }));
         ` + m);
+
+// ---------- 聊天列表预览：[檔案]文件名 / [位置]地点名 / [個人名片]备注名 ----------
+edit('www/js/modules/chat_list.js', /if \(giftRegex\.test\(lastMsg\.content\)\) \{/,
+  () => "const __sp = window.__chatListSpecialSummary ? window.__chatListSpecialSummary(lastMsg) : '';\n                if (__sp) { lastMessageText = __sp; } else if (giftRegex.test(lastMsg.content)) {");
+add('www/js/modules/chat_list.js', `window.__chatListSpecialSummary = function (m) {
+  try {
+    const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const remarkOf = name => {
+      const c = (db.characters || []).find(x => x.remarkName === name || x.realName === name);
+      return (c && c.remarkName) || name;
+    };
+    if (m.fileCard && m.fileCard.name) return '[檔案] ' + esc(String(m.fileCard.name).trim());
+    if (m.contactCard && m.contactCard.name) {
+      const c = (db.characters || []).find(x => x.id === m.contactCard.charId);
+      return '[個人名片] ' + esc((c && c.remarkName) || remarkOf(String(m.contactCard.name).trim()));
+    }
+    if (m.location) { const n = String(m.location.name || '').trim(); return (!n || n === '[位置]') ? '[位置]' : '[位置] ' + esc(n); }
+    const t = String(m.content || '').replace(/\\s+/g, ' ').trim();
+    let r = t.match(/^[\\[［]\\s*(?:[^\\]］:：]{0,30}?(?:发送了|分享了))?\\s*(?:文件|檔案|文档|文檔|file|doc)\\s*[:：]\\s*([\\s\\S]+)$/i);
+    if (r) {
+      const n = r[1].split(/[|｜]/)[0].replace(/，文件内容如下[\\s\\S]*$/, '').replace(/\\s*[\\(（]\\s*[\\d.]+\\s*(?:B|KB|MB|GB)\\s*[\\)）][\\s\\S]*$/i, '').replace(/[\\]］]+$/, '').trim();
+      if (n) return '[檔案] ' + esc(n);
+    }
+    r = t.match(/^[\\[［]\\s*(?:[^\\]］:：]{0,30}?(?:发送了|分享了|推荐了|推薦了))?\\s*(?:个人名片|個人名片|好友名片|名片|推荐好友|推薦好友)\\s*[:：]\\s*([^\\]］|｜]+)/);
+    if (r && r[1].trim()) return '[個人名片] ' + esc(remarkOf(r[1].trim()));
+    r = t.match(/^[\\[［]\\s*(?:[^\\]］:：]{0,30}?(?:发送了|分享了))?\\s*(?:位置|定位|共享位置|发送位置|地点|地點|location)\\s*[:：]\\s*([^\\]］|｜]+)/i);
+    if (r && r[1].trim()) return '[位置] ' + esc(r[1].trim());
+  } catch (e) {}
+  return '';
+};`);
+
+// ---------- 空时间戳自动清理 + AI 消息也显示“距离上次聊天” ----------
+add('www/js/modules/chat_render.js', `(function () {
+  let raf = 0;
+  function cleanDividers() {
+    raf = 0;
+    const area = document.getElementById('message-area');
+    if (!area) return;
+    area.querySelectorAll('.time-divider').forEach(d => {
+      const n = d.nextElementSibling;
+      if (!n || n.classList.contains('time-divider')) d.remove();
+    });
+  }
+  function watch() {
+    const area = document.getElementById('message-area');
+    if (!area) return setTimeout(watch, 500);
+    new MutationObserver(() => { if (!raf) raf = requestAnimationFrame(cleanDividers); }).observe(area, { childList: true });
+  }
+  watch();
+
+  const orig = window.addMessageBubble;
+  if (typeof orig !== 'function') return;
+  window.addMessageBubble = function (message, chatId, chatType) {
+    try {
+      if (message && message.role === 'assistant' && message.timestamp && Date.now() - message.timestamp < 5000
+          && db.apiSettings && db.apiSettings.timePerceptionEnabled && typeof formatTimeGap === 'function') {
+        const chat = chatType === 'private' ? (db.characters || []).find(c => c.id === chatId) : (db.groups || []).find(g => g.id === chatId);
+        const idx = chat && chat.history ? chat.history.indexOf(message) : -1;
+        if (idx > 0) {
+          let prev = null;
+          for (let i = idx - 1; i >= 0; i--) {
+            const x = chat.history[i];
+            if (x && !x.isThinking && !x.isStatusUpdate && !/^\\s*\\[system/.test(String(x.content || ''))) { prev = x; break; }
+          }
+          const before = chat.history[idx - 1];
+          const gap = prev ? message.timestamp - prev.timestamp : 0;
+          if (prev && gap > 30 * 60 * 1000 && !(before && /^msg_visual_timesense_/.test(before.id || ''))) {
+            const note = { id: 'msg_visual_timesense_' + message.timestamp, role: 'system', content: '[system-display:距离上次聊天已经过去 ' + formatTimeGap(gap) + ']', parts: [], timestamp: message.timestamp - 2 };
+            if (chatType === 'group') note.senderId = 'user_me';
+            chat.history.splice(idx, 0, note);
+            orig.call(window, note, chatId, chatType);
+          }
+        }
+      }
+    } catch (e) { console.warn('[time_gap_ai]', e); }
+    return orig.apply(this, arguments);
+  };
+})();`);
+
+// ---------- 音乐：去掉歌曲时长（直接从模板里删） ----------
+edit('www/ext/music.js', /\$\{t\.duration \? `<span class="music-song-duration">\$\{fmtDuration\(t\.duration\)\}<\/span>` : ''\}/, () => '');
+
 console.log('修补完成');
