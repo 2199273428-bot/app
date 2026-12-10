@@ -416,7 +416,7 @@
                 name: it.trackName,
                 artist: it.artistName,
                 album: it.collectionName,
-                cover: (it.artworkUrl100 || '').replace('100x100', '300x300'),
+                cover: (it.artworkUrl100 || '').replace('100x100', '400x400'),
                 duration: (it.trackTimeMillis || 30000) / 1000,
                 provider: 'itunes',
                 _directUrl: it.previewUrl
@@ -2073,6 +2073,11 @@ ${wbSnippet}${cotSnippet}${mem404 ? `【你们在微信(404)近期的聊天记�
             const res = await MusicProviders.run('search', q, db.musicSettings.source || 'netease', { page: 1 });
             if (seq !== searchReqSeq || !ui.searchQuery.trim()) return;
             ui.searchResults = rememberTracks(res.tracks || []);
+            if (typeof window.__extBackfillTrackListCovers === 'function') {
+                window.__extBackfillTrackListCovers(ui.searchResults, () => {
+                    if (seq === searchReqSeq && ui.subView === 'search') renderApp();
+                });
+            }
         } catch (err) {
             if (seq !== searchReqSeq || !ui.searchQuery.trim()) return;
             ui.searchError = err.message || '搜索失败，请切换曲库或重试';
@@ -3074,9 +3079,20 @@ ${wbSnippet}${cotSnippet}${mem404 ? `【你们在微信(404)近期的聊天记�
 
     function syncPlaybackDomInPlace() {
         if (!screenEl) return;
+        const cur = MusicPlayer.current();
         const isPlaying = ['playing', 'buffering'].includes(MusicPlayer.state.status);
         const disc = screenEl.querySelector('.mp-vinyl-disc');
         if (disc) disc.setAttribute('data-spinning', isPlaying ? '1' : '0');
+
+        const covUrl = (cur && cur.cover) || DEFAULT_COVER;
+        const vinylCoverImg = screenEl.querySelector('.mp-vinyl-cover img');
+        if (vinylCoverImg && vinylCoverImg.getAttribute('src') !== covUrl) {
+            vinylCoverImg.src = covUrl;
+        }
+        const pillCoverImg = screenEl.querySelector('.music-pill-vinyl img');
+        if (pillCoverImg && pillCoverImg.getAttribute('src') !== covUrl) {
+            pillCoverImg.src = covUrl;
+        }
 
         const pillVinyl = screenEl.querySelector('.music-pill-vinyl');
         if (pillVinyl) pillVinyl.setAttribute('data-playing', isPlaying ? '1' : '0');
@@ -3453,7 +3469,7 @@ ${wbSnippet}${cotSnippet}${mem404 ? `【你们在微信(404)近期的聊天记�
                 }
                 const lyrics = MusicPlayer.state.lyric;
                 let idx = -1;
-                for (let i = 0; i < lyrics.length; i++) {
+                                for (let i = 0; i < lyrics.length; i++) {
                     if (lyrics[i].time <= targetSec + 0.05) idx = i;
                     else break;
                 }
