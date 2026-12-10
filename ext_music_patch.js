@@ -1,9 +1,9 @@
 // ============================================================
-// MiniPhone 完整整合扩展补丁 (ext_music_patch.js - v20 修复版)
+// MiniPhone 完整整合扩展补丁 (ext_music_patch.js - v21 修复版)
 // ============================================================
 (function () {
-  if (window.__extMusicPatchV20Loaded) return;
-  window.__extMusicPatchV20Loaded = true;
+  if (window.__extMusicPatchV21Loaded) return;
+  window.__extMusicPatchV21Loaded = true;
 
   var DEFAULT_AVATAR = 'https://i.postimg.cc/Y96LPskq/o-o-2.jpg';
   var DEFAULT_SVG_PREFIX = 'data:image/svg+xml';
@@ -31,9 +31,29 @@
   }
 
   function getCurrentPrivateChat() {
+    if (typeof db === 'undefined' || !Array.isArray(db.characters)) return null;
     var cid = getCurrentChatIdSafe();
-    if (!cid || typeof db === 'undefined' || !Array.isArray(db.characters)) return null;
-    return db.characters.find(function (c) { return c && String(c.id) === cid; }) || null;
+    if (cid) {
+      var hit = db.characters.find(function (c) { return c && String(c.id) === cid; });
+      if (hit) return hit;
+    }
+    var setScr = document.getElementById('chat-settings-screen');
+    if (setScr && setScr.classList.contains('active')) {
+      var dsId = setScr.dataset.charId || setScr.dataset.id || '';
+      if (dsId) {
+        var hit2 = db.characters.find(function (c) { return c && String(c.id) === String(dsId); });
+        if (hit2) return hit2;
+      }
+      var nameNode = setScr.querySelector('.char-name, .setting-char-name, h2, h3');
+      var dispName = nameNode ? (nameNode.textContent || '').trim() : '';
+      if (dispName) {
+        var hit3 = db.characters.find(function (c) {
+          return c && [c.remarkName, c.realName, c.name, c.charNickname].some(function (n) { return n && String(n).trim() === dispName; });
+        });
+        if (hit3) return hit3;
+      }
+    }
+    return null;
   }
 
   function getCharNetAvatar(charObj) {
@@ -42,36 +62,28 @@
   }
 
   // ------------------------------------------------------------
-  // 1. 样式补丁（修复下单卡片宽度/文字颜色、防分屏、双语歌词、悬浮球）
+  // 1. 样式补丁（恢复外卖小票原生样式与完整宽度、禁用卡片图片放大、多选时间条）
   // ------------------------------------------------------------
   function injectPatchStyles() {
-    if (document.getElementById('ext-music-patch-v20-style')) return;
+    if (document.getElementById('ext-music-patch-v21-style')) return;
     var style = document.createElement('style');
-    style.id = 'ext-music-patch-v20-style';
+    style.id = 'ext-music-patch-v21-style';
     style.textContent = [
       '#chat-room-screen, #chat-screen, #message-area { overflow-x: hidden !important; max-width: 100vw !important; }',
       '#message-area { overflow-y: auto !important; -webkit-overflow-scrolling: touch !important; touch-action: pan-y !important; }',
 
-      /* 修复外卖/下单小票卡片文字发白或宽度被压缩看不见 */
-      '#message-area .shop-order-card, #message-area .order-card, #message-area .receipt-card,',
-      '#message-area [class*="order-card"], #message-area [class*="receipt"], #message-area [class*="takeout"] {',
-      '  width: 232px !important; min-width: 232px !important; max-width: 232px !important;',
-      '  box-sizing: border-box !important; color: #191919 !important; background: #ffffff !important;',
-      '  opacity: 1 !important; visibility: visible !important;',
-      '}',
-      '#message-area .shop-order-card *, #message-area .order-card *, #message-area .receipt-card *,',
-      '#message-area [class*="order-card"] *, #message-area [class*="receipt"] * {',
-      '  opacity: 1 !important; visibility: visible !important;',
-      '}',
-      'html[data-ui="dark"] #message-area .shop-order-card, html[data-ui="dark"] #message-area [class*="order-card"],',
-      'body.dark-mode #message-area .shop-order-card, body.dark-mode #message-area [class*="order-card"] {',
-      '  background: #2c2c2e !important; color: #f2f2f7 !important;',
+      /* 卡片内部图片（含邀请一起听头像、音乐封面、名片头像）彻底禁止手势放大 */
+      '.wx-music-card img, .wx-tog-invite-card img, .wx-card-bubble img, .wx-loc-card img, .wx-file-card img,',
+      '[class*="order-card"] img, [class*="receipt"] img, .shop-order-card img, .vote-poll img, .qn-card img {',
+      '  pointer-events: none !important;',
       '}',
 
-      /* 卡片内部图片禁止触发手势放大 */
-      '.wx-music-card img, .wx-tog-invite-card img, .wx-card-bubble img, .wx-loc-card img, .wx-file-card img,',
-      '[class*="order-card"] img, [class*="receipt"] img, .shop-order-card img {',
-      '  pointer-events: none !important;',
+      /* 多选模式下选中的时间条 / 间隔条高亮 */
+      '.ext-gap-selected {',
+      '  outline: 2px solid #07c160 !important;',
+      '  background: rgba(7, 193, 96, 0.14) !important;',
+      '  color: #07c160 !important;',
+      '  border-radius: 12px !important;',
       '}',
 
       '#chat-room-screen .chat-input-area, #chat-room-screen .chat-input-bar, #chat-room-screen .chat-footer,',
@@ -102,23 +114,25 @@
   }
 
   // ------------------------------------------------------------
-  // 2. 角色「网络头像」设置项 & 同步到分享卡片/一起听
+  // 2. 角色「网络头像」（修复切换角色串号、闪烁及无法保存的 Bug）
   // ------------------------------------------------------------
   function openNetAvatarEditor(charObj, previewImgEl) {
+    if (!charObj) return;
     var oldOv = document.getElementById('ext-net-avatar-ov');
     if (oldOv) oldOv.remove();
 
     var ov = document.createElement('div');
     ov.id = 'ext-net-avatar-ov';
     ov.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,0.45);display:flex;align-items:center;justify-content:center;padding:20px;';
-    var curVal = (charObj && charObj.netAvatar) ? String(charObj.netAvatar) : '';
+    var curVal = (charObj.netAvatar && String(charObj.netAvatar).trim()) || '';
+    var fallbackAv = charObj.avatar || DEFAULT_AVATAR;
 
     ov.innerHTML =
       '<div style="width:100%;max-width:340px;background:#fff;border-radius:16px;padding:18px;box-sizing:border-box;box-shadow:0 12px 32px rgba(0,0,0,0.18);">' +
         '<div style="font-size:16px;font-weight:600;color:#111;margin-bottom:4px;">设置网络头像</div>' +
         '<div style="font-size:12px;color:#888;margin-bottom:14px;">用于网易云音乐及一起听邀请卡片上的头像</div>' +
         '<div style="display:flex;justify-content:center;margin-bottom:14px;">' +
-          '<img id="ext-na-preview" src="' + escHtml(curVal || charObj.avatar || DEFAULT_AVATAR) + '" style="width:68px;height:68px;border-radius:50%;object-fit:cover;background:#f2f3f5;border:1px solid rgba(0,0,0,0.08);" />' +
+          '<img id="ext-na-preview" src="' + escHtml(curVal || fallbackAv) + '" style="width:68px;height:68px;border-radius:50%;object-fit:cover;background:#f2f3f5;border:1px solid rgba(0,0,0,0.08);" />' +
         '</div>' +
         '<input id="ext-na-url" type="text" placeholder="粘贴图片链接（https://...）" value="' + escHtml(curVal) + '" style="width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #e5e6eb;border-radius:10px;font-size:13px;outline:none;margin-bottom:10px;color:#111;" />' +
         '<div style="display:flex;gap:8px;margin-bottom:14px;">' +
@@ -139,7 +153,7 @@
     var fileInput = ov.querySelector('#ext-na-file');
 
     urlInput.addEventListener('input', function () {
-      prevImg.src = urlInput.value.trim() || charObj.avatar || DEFAULT_AVATAR;
+      prevImg.src = urlInput.value.trim() || fallbackAv;
     });
     fileInput.addEventListener('change', function (e) {
       var f = e.target.files && e.target.files[0];
@@ -147,16 +161,21 @@
       var reader = new FileReader();
       reader.onload = function (ev) {
         urlInput.value = ev.target.result || '';
-        prevImg.src = urlInput.value;
+        prevImg.src = urlInput.value || fallbackAv;
       };
       reader.readAsDataURL(f);
     });
-    ov.querySelector('#ext-na-clear').onclick = function () { urlInput.value = ''; prevImg.src = charObj.avatar || DEFAULT_AVATAR; };
+    ov.querySelector('#ext-na-clear').onclick = function () { urlInput.value = ''; prevImg.src = fallbackAv; };
     ov.querySelector('#ext-na-cancel').onclick = function () { ov.remove(); };
     ov.querySelector('#ext-na-save').onclick = function () {
-      charObj.netAvatar = urlInput.value.trim();
+      var nextUrl = urlInput.value.trim();
+      charObj.netAvatar = nextUrl;
       if (typeof saveData === 'function') saveData();
-      if (previewImgEl) previewImgEl.src = getCharNetAvatar(charObj);
+      var finalSrc = getCharNetAvatar(charObj) || DEFAULT_AVATAR;
+      if (previewImgEl) {
+        previewImgEl.dataset.boundSrc = finalSrc;
+        previewImgEl.src = finalSrc;
+      }
       syncCharNetAvatarToUI();
       ov.remove();
       if (typeof showToast === 'function') showToast('已保存角色网络头像');
@@ -169,37 +188,45 @@
     var activeChar = getCurrentPrivateChat();
     if (!activeChar) return;
 
+    var displaySrc = getCharNetAvatar(activeChar) || DEFAULT_AVATAR;
+    var existingRow = document.getElementById('ext-char-net-avatar-row');
+    if (existingRow) {
+      // 始终更新绑定的角色 ID，防止切换角色后点击打开上一个角色的弹窗
+      existingRow.dataset.charId = String(activeChar.id);
+      var img = existingRow.querySelector('img');
+      if (img && img.dataset.boundSrc !== displaySrc) {
+        img.dataset.boundSrc = displaySrc;
+        img.src = displaySrc;
+      }
+      return;
+    }
+
     var realNameLabel = Array.from(settingsScreen.querySelectorAll('div, span, label')).find(function (el) {
       return el.children.length === 0 && (el.textContent || '').trim() === '角色真名';
     });
     if (!realNameLabel) return;
-
     var realNameRow = realNameLabel.closest('.kkt-item, .setting-item, .settings-item, .form-group') || realNameLabel.parentElement;
     if (!realNameRow || !realNameRow.parentElement) return;
-
-    var displaySrc = getCharNetAvatar(activeChar) || DEFAULT_AVATAR;
-    var existingRow = document.getElementById('ext-char-net-avatar-row');
-    if (existingRow) {
-      var img = existingRow.querySelector('img');
-      if (img && img.src !== displaySrc) img.src = displaySrc;
-      return;
-    }
 
     var row = document.createElement('div');
     row.id = 'ext-char-net-avatar-row';
     row.className = 'kkt-item';
+    row.dataset.charId = String(activeChar.id);
     row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;min-height:50px;padding:10px 16px;border-bottom:1px solid rgba(0,0,0,0.06);cursor:pointer;';
     row.innerHTML =
       '<span style="font-size:14px;font-weight:400;">角色的网络头像</span>' +
       '<div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">' +
-        '<img src="' + escHtml(displaySrc) + '" style="width:30px;height:30px;border-radius:50%;object-fit:cover;background:#e5e6eb;" />' +
+        '<img data-bound-src="' + escHtml(displaySrc) + '" src="' + escHtml(displaySrc) + '" style="width:30px;height:30px;border-radius:50%;object-fit:cover;background:#e5e6eb;" />' +
         '<span style="font-size:14px;color:#c0c4cc;">›</span>' +
       '</div>';
 
     row.addEventListener('click', function (e) {
       e.preventDefault();
       e.stopPropagation();
-      openNetAvatarEditor(activeChar, row.querySelector('img'));
+      var targetChar = (typeof db !== 'undefined' && Array.isArray(db.characters))
+        ? db.characters.find(function (c) { return c && String(c.id) === String(row.dataset.charId); })
+        : getCurrentPrivateChat();
+      if (targetChar) openNetAvatarEditor(targetChar, row.querySelector('img'));
     });
     realNameRow.parentElement.insertBefore(row, realNameRow);
   }
@@ -210,46 +237,49 @@
     var netAv = getCharNetAvatar(activeChar);
     if (!netAv) return;
 
-    // 同步聊天区里 AI 发出的“一起听邀请卡片”右侧头像
     document.querySelectorAll('#message-area .message-wrapper').forEach(function (wrap) {
       if (wrap.classList.contains('user')) return;
       var togAv = wrap.querySelector('.wx-tog-invite-ava');
-      if (togAv && togAv.src !== netAv) togAv.src = netAv;
+      if (togAv && togAv.dataset.boundSrc !== netAv) {
+        togAv.dataset.boundSrc = netAv;
+        togAv.src = netAv;
+      }
     });
 
-    // 同步音乐播放器一起听界面的对方头像
     var musicScr = document.getElementById('music-standalone-screen');
     if (musicScr && musicScr.classList.contains('active')) {
       var avas = musicScr.querySelectorAll('.mp-together-avatars:not(.is-waiting) .mp-together-ava img');
-      if (avas.length >= 2 && avas[1].src !== netAv) {
+      if (avas.length >= 2 && avas[1].dataset.boundSrc !== netAv) {
+        avas[1].dataset.boundSrc = netAv;
         avas[1].src = netAv;
       }
     }
   }
 
-  // 彻底阻止卡片内部图片触发任何放大预览
+  // 在捕获阶段拦截卡片内图片的点击，彻底防止一起听卡片、音乐卡片等内部图片被放大
   function blockCardImageZoom() {
     if (window.__extBlockCardImgZoomBound) return;
     window.__extBlockCardImgZoomBound = true;
     document.addEventListener('click', function (e) {
       var target = e.target;
       if (!target || !target.closest) return;
-      var insideCard = target.closest(
-        '.wx-music-card, .wx-tog-invite-card, .wx-card-bubble, .wx-loc-card, .wx-file-card, ' +
+      var card = target.closest(
+        '.wx-tog-invite-card, .wx-music-card, .wx-card-bubble, .wx-loc-card, .wx-file-card, ' +
         '.shop-order-card, [class*="order-card"], [class*="receipt"], .vote-poll, .qn-card'
       );
-      if (!insideCard) return;
-      // 阻止事件继续向上冒泡到全局图片放大器，同时保留卡片自身的点击逻辑
-      if (target.tagName === 'IMG' || target.closest('.wx-music-thumb, .wx-tog-invite-ava, .wx-card-avatar, .wx-loc-map')) {
-        e.stopPropagation();
+      if (!card) return;
+      // 只要点击落在卡片内的图片或缩略图容器上，拦截向全局看图器的冒泡，但保留卡片本身的点击打开功能
+      if (target.tagName === 'IMG' || target.closest('.wx-tog-invite-ava, .wx-music-thumb, .wx-card-avatar, .wx-loc-map')) {
+        e.stopImmediatePropagation();
+        card.click();
       }
-    }, false);
+    }, true);
   }
 
   // ------------------------------------------------------------
   // 3. 统一封面解析与全局缓存
   // ------------------------------------------------------------
-  var COVER_CACHE_KEY = 'ext_ovo_cover_map_v20';
+  var COVER_CACHE_KEY = 'ext_ovo_cover_map_v21';
   var coverMap = {};
   try { coverMap = JSON.parse(localStorage.getItem(COVER_CACHE_KEY) || '{}') || {}; } catch (e) { coverMap = {}; }
 
@@ -456,7 +486,7 @@
   }
 
   // ------------------------------------------------------------
-  // 4. 锁屏媒体控件
+  // 4. 锁屏媒体控件 & 锁屏通知格式化（分享音乐统一显示 [音乐]）
   // ------------------------------------------------------------
   function syncLockscreenMediaSession() {
     if (!navigator.mediaSession || typeof MediaMetadata === 'undefined') return;
@@ -486,8 +516,61 @@
     } catch (e) {}
   }
 
+  function formatLockscreenBody(rawBody) {
+    if (!rawBody) return '';
+    var s = String(rawBody).trim();
+    if (/\[system(?:-display)?:/i.test(s)) return '';
+    if (/^距离上次聊天已经过去/.test(s)) return '';
+    if (/^(?:旁白|系统提示|系统消息)\s*[:：]/.test(s)) return '';
+    if (/^[\(（]\s*旁白[\s\S]*[\)）]$/.test(s)) return '';
+    if (/^(?:OK\s*)?(?:继续播放音乐|暂停了音乐|切到了下一首|切到了上一首|搜索并播放了|搜索并添加了)/.test(s)) return '';
+    if (/已加入一起听$|退出了与你的一起听$|拒绝了你的邀请$|通过名片添加了.*为好友$|删除了\s*\d*\s*条消息$|暂停了你的亲属卡$|恢复了你的亲属卡$|解除了你的亲属卡$/.test(s)) return '';
+
+    if (/邀请你一起听|@@MUSIC_TOGETHER\b/i.test(s)) return '[邀请你一起听]';
+    if (/分享了歌曲|@@MUSIC_SHARE\b|^《[^》]+》\s*[-–—]\s*.+$|^\[音乐(?:\s+[^\]]+)?\]$/i.test(s)) return '[音乐]';
+    if (/送给[^\]]+?礼物|赠送了礼物|您有一份礼物|^一份[“"「].+[”"」].*¥\d+/i.test(s)) return '[礼物]';
+    if (/为你下单了|为[^\]]+?下单了[：:]|^\[?[^\[\]]*?下单了[：:]/.test(s)) return '[外卖]';
+    var fcMatch = s.match(/亲属卡(?:邀请)?[：:]?\s*([0-9.]+\s*元)?[；;，,\s]*(?:留言[：:]\s*([\s\S]+?))?\]?$/);
+    if (fcMatch && /亲属卡/.test(s)) {
+      var lines = ['[亲属卡]'];
+      if (fcMatch[1]) lines.push(fcMatch[1].trim());
+      if (fcMatch[2]) lines.push('留言：' + fcMatch[2].replace(/\]$/, '').trim());
+      return lines.join('\n');
+    }
+    if (/FAMILY_/i.test(s)) return '[亲属卡]';
+    if (/转账/.test(s)) return '[转账]';
+    if (/红包/.test(s)) return '[红包]';
+    return s;
+  }
+
+  var notifSeq = 1;
+  function patchNotifications() {
+    var ln = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications;
+    if (ln && typeof ln.schedule === 'function' && !ln.__extPatchedV21) {
+      var origSchedule = ln.schedule.bind(ln);
+      ln.schedule = function (options) {
+        if (options && Array.isArray(options.notifications)) {
+          var out = [];
+          for (var i = 0; i < options.notifications.length; i++) {
+            var n = options.notifications[i];
+            if (!n || /\[system(?:-display)?:/i.test(String(n.title || ''))) continue;
+            var cleanBody = formatLockscreenBody(n.body);
+            if (!cleanBody) continue;
+            var uid = ((Date.now() % 100000000) * 10 + (notifSeq++ % 10)) | 0;
+            if (uid <= 0) uid = notifSeq + 1000;
+            out.push(Object.assign({}, n, { id: uid, body: cleanBody }));
+          }
+          if (out.length === 0) return Promise.resolve({ notifications: [] });
+          options = Object.assign({}, options, { notifications: out });
+        }
+        return origSchedule(options);
+      };
+      ln.__extPatchedV21 = true;
+    }
+  }
+
   // ------------------------------------------------------------
-  // 5. 隐私隔离 + 限制 AI 滥发音乐分享和一起听邀请
+  // 5. 隐私隔离 + 撤回消息防重复发上一轮内容 + 音乐分享克制规则
   // ------------------------------------------------------------
   function isInActiveTogether() {
     return !!(window.__extTogetherState && window.__extTogetherState.status === 'active' && window.__extTogetherState.charId);
@@ -535,10 +618,11 @@
               return c !== m.content ? Object.assign({}, m, { content: c }) : m;
             }).filter(Boolean);
 
-            // 加入克制规则：防止 AI 动不动就发一起听或音乐分享卡片
-            var restraintRule = '【音乐分享与一起听克制规则】：日常聊天请以自然对话为主。除非用户明确要求你推荐歌曲、分享音乐，或主动提出想一起听歌，否则绝对不要主动发送 @@MUSIC_SHARE@@ 或 @@MUSIC_TOGETHER@@ 指令。';
-            if (!cleanedMsgs.some(function (m) { return m && typeof m.content === 'string' && m.content.indexOf('【音乐分享与一起听克制规则】') >= 0; })) {
-              cleanedMsgs.splice(Math.max(0, cleanedMsgs.length - 1), 0, { role: 'system', content: restraintRule });
+            var extraRules =
+              '【消息撤回严格规范】：如果你要撤回上一轮已经发出去的某句话，直接输出撤回指令即可（或直接自然接话），绝对禁止在当前轮把上一轮那句要撤回的话重新发一遍再撤回本轮！\n' +
+              '【音乐分享与一起听克制规则】：日常聊天请以自然对话为主。除非用户明确要求你推荐歌曲、分享音乐，或主动提出想一起听歌，否则不要主动发送 @@MUSIC_SHARE@@ 或 @@MUSIC_TOGETHER@@ 指令。';
+            if (!cleanedMsgs.some(function (m) { return m && typeof m.content === 'string' && m.content.indexOf('【消息撤回严格规范】') >= 0; })) {
+              cleanedMsgs.splice(Math.max(0, cleanedMsgs.length - 1), 0, { role: 'system', content: extraRules });
             }
             val = Object.assign({}, val, { messages: cleanedMsgs });
           } catch (e) {} finally { inHook = false; }
@@ -549,18 +633,17 @@
   }
 
   // ------------------------------------------------------------
-  // 6. 下单卡片完整修复（拆包 + 补全缺失字段 + 保持当前滚动位置）
+  // 6. 下单卡片完整还原（保留原版小票样式与完整宽度，仅剥离外层文字壳）
   // ------------------------------------------------------------
   var ORDER_TAG_GLOBAL_RE = /[\[【［]\s*[^\[\]】］]+?(?:为[^\[\]】］]+?下单了|向[^\[\]】］]+?发起了代付请求)\s*[:：]\s*[^\[\]】］]+?[\]】］]/g;
 
-  function normalizeOrderTagFormat(tagStr, charName, myName) {
+  function normalizeOrderTagFormat(tagStr) {
     var clean = tagStr.replace(/^[\[【［]/, '').replace(/[\]】］]$/, '').trim();
     var m = clean.match(/^([^：:]+?(?:为[^：:]+?下单了|向[^：:]+?发起了代付请求))\s*[:：]\s*(.+)$/);
     if (!m) return '[' + clean + ']';
     var prefix = m[1].trim();
     var body = m[2].trim();
     var parts = body.split(/[|｜]/).map(function (s) { return s.trim(); }).filter(Boolean);
-    // 确保格式严格为：配送方式|纯数字金额|商品名称 x1
     if (parts.length === 2) {
       var amt = parts[0].replace(/[^\d.]/g, '') || '38';
       parts = ['即时送达', amt, parts[1]];
@@ -583,7 +666,7 @@
       var inner = raw.replace(/^\[[^\[\]：:]+?的消息[：:]\s*([\s\S]+?)\]$/, '$1').trim();
 
       if (/^(?:即时送达|30分钟后送达|普通快递[^|]*|自提口令[^|]*)\s*\|\s*\d+(?:\.\d+)?\s*\|\s*.+$/.test(inner)) {
-        m.content = normalizeOrderTagFormat('[' + charName + '为' + myName + '下单了：' + inner + ']', charName, myName);
+        m.content = normalizeOrderTagFormat('[' + charName + '为' + myName + '下单了：' + inner + ']');
         if (Array.isArray(m.parts)) m.parts = [{ type: 'text', text: m.content }];
         changed = true;
         continue;
@@ -593,7 +676,7 @@
       if (!matches || !matches.length) continue;
 
       var restText = inner.replace(ORDER_TAG_GLOBAL_RE, '').trim();
-      var cleanTags = matches.map(function (t) { return normalizeOrderTagFormat(t, charName, myName); });
+      var cleanTags = matches.map(function (t) { return normalizeOrderTagFormat(t); });
 
       if (!restText && cleanTags.length === 1 && raw === cleanTags[0]) continue;
 
@@ -621,7 +704,7 @@
   }
 
   function hookOrderCardRendering() {
-    if (typeof window.createMessageBubbleElement === 'function' && !window.createMessageBubbleElement.__orderHookedV20) {
+    if (typeof window.createMessageBubbleElement === 'function' && !window.createMessageBubbleElement.__orderHookedV21) {
       var origCreate = window.createMessageBubbleElement;
       window.createMessageBubbleElement = function (message) {
         if (message && typeof message.content === 'string' && message.role !== 'system') {
@@ -634,7 +717,7 @@
         }
         return origCreate.apply(this, arguments);
       };
-      window.createMessageBubbleElement.__orderHookedV20 = true;
+      window.createMessageBubbleElement.__orderHookedV21 = true;
     }
   }
 
@@ -695,7 +778,7 @@
   }
 
   // ------------------------------------------------------------
-  // 8. 双向时间间隔条（严格去重：禁止出现两个挨着的时间条，删除下方消息时联动删除）
+  // 8. 双向时间间隔条 + 原生时间戳联动清理 + 多选删除支持
   // ------------------------------------------------------------
   var TIME_GAP_MS = 30 * 60 * 1000;
   function formatGapDuration(ms) {
@@ -710,11 +793,13 @@
     return out;
   }
 
-  function isAnyGapNode(el) {
+  function isAnyTimeOrGapDivider(el) {
     if (!el || el.nodeType !== 1) return false;
-    if (el.classList && el.classList.contains('ext-time-gap-pill')) return true;
+    if (el.classList && (el.classList.contains('ext-time-gap-pill') || el.classList.contains('time-divider') || el.classList.contains('chat-time') || el.classList.contains('timestamp'))) return true;
+    if (el.classList && el.classList.contains('message-wrapper')) return false;
     var t = (el.textContent || '').trim();
-    return /距离上次聊天已经过去/.test(t);
+    if (!t || t.length > 40) return false;
+    return /距离上次聊天已经过去/.test(t) || /^(?:昨天\s*)?\d{1,2}:\d{2}$/.test(t) || /^\d{4}[-/年]\d{1,2}[-/月]\d{1,2}/.test(t);
   }
 
   function isVisibleMsgWrapper(el) {
@@ -722,42 +807,62 @@
       !el.classList.contains('ext-hidden-music-mem') && el.style.display !== 'none' && el.offsetParent !== null);
   }
 
-  function cleanupTimeGapDividers(msgArea) {
+  // 清理所有下方已无可见消息的时间戳/间隔条，以及紧挨着重复的时间条
+  function cleanupOrphanAndDuplicateDividers(msgArea) {
     if (!msgArea) return;
     var children = Array.from(msgArea.children);
     var lastWasGap = false;
 
     for (var i = 0; i < children.length; i++) {
       var el = children[i];
-      if (isAnyGapNode(el)) {
-        // 1. 如果紧挨着上一条时间条（中间没有任何可见消息），删除当前重复时间条
-        if (lastWasGap) {
-          el.remove();
-          continue;
+      if (!isAnyTimeOrGapDivider(el)) {
+        if (isVisibleMsgWrapper(el)) lastWasGap = false;
+        continue;
+      }
+
+      var isGap = /距离上次聊天已经过去/.test((el.textContent || '').trim()) || el.classList.contains('ext-time-gap-pill');
+      // 1. 两个时间间隔条紧挨着（中间无消息）-> 删掉重复的
+      if (isGap && lastWasGap) {
+        el.remove();
+        continue;
+      }
+
+      // 2. 向后扫描：如果该时间戳/间隔条下方已经没有任何可见消息气泡（消息全被删完了），连带删掉它！
+      var hasMsgBelow = false;
+      for (var j = i + 1; j < children.length; j++) {
+        if (isVisibleMsgWrapper(children[j])) {
+          hasMsgBelow = true;
+          break;
         }
-        // 2. 向后查找是否有任何可见消息气泡；如果后面已经没有消息了（比如删光了下方消息），连带删除该时间条
-        var hasMsgBelow = false;
-        for (var j = i + 1; j < children.length; j++) {
-          if (isVisibleMsgWrapper(children[j])) {
-            hasMsgBelow = true;
+      }
+      if (!hasMsgBelow) {
+        el.remove();
+        continue;
+      }
+
+      // 3. 如果两个普通时间戳之间没有消息（例如删掉了中间消息导致 14:24 和 15:36 紧挨在一起），删掉前一个多余时间戳
+      if (!isGap) {
+        var nextMeaningful = null;
+        for (var k = i + 1; k < children.length; k++) {
+          if (isVisibleMsgWrapper(children[k]) || isAnyTimeOrGapDivider(children[k])) {
+            nextMeaningful = children[k];
             break;
           }
         }
-        if (!hasMsgBelow) {
+        if (nextMeaningful && isAnyTimeOrGapDivider(nextMeaningful) && !/距离上次聊天已经过去/.test(nextMeaningful.textContent || '')) {
           el.remove();
           continue;
         }
-        lastWasGap = true;
-      } else if (isVisibleMsgWrapper(el)) {
-        lastWasGap = false;
       }
+
+      if (isGap) lastWasGap = true;
     }
   }
 
   function injectBidirectionalTimeDividers() {
     var msgArea = document.getElementById('message-area');
     if (!msgArea || typeof db === 'undefined' || !Array.isArray(db.characters)) return;
-    cleanupTimeGapDividers(msgArea);
+    cleanupOrphanAndDuplicateDividers(msgArea);
 
     var chat = getCurrentPrivateChat();
     if (!chat || !Array.isArray(chat.history) || chat.history.length < 2) return;
@@ -779,15 +884,14 @@
       var t2 = Number(m2.timestamp || m2.time || 0);
       if (t1 <= 0 || t2 <= t1 || (t2 - t1) < TIME_GAP_MS) continue;
 
-      // 检查 prevEl 到 curEl 之间（含 curEl 内部前置时间节点）是否已有时间条
       var hasExistingGap = false;
       var cursor = prevEl.nextElementSibling;
       while (cursor && cursor !== curEl) {
-        if (isAnyGapNode(cursor)) { hasExistingGap = true; break; }
+        if (/距离上次聊天已经过去/.test((cursor.textContent || '').trim()) || (cursor.classList && cursor.classList.contains('ext-time-gap-pill'))) {
+          hasExistingGap = true;
+          break;
+        }
         cursor = cursor.nextElementSibling;
-      }
-      if (!hasExistingGap && curEl.previousElementSibling && isAnyGapNode(curEl.previousElementSibling)) {
-        hasExistingGap = true;
       }
       if (hasExistingGap) continue;
 
@@ -798,124 +902,108 @@
       curEl.parentNode.insertBefore(pill, curEl);
     }
 
-    cleanupTimeGapDividers(msgArea);
+    cleanupOrphanAndDuplicateDividers(msgArea);
+  }
+
+  // 支持多选模式下点击选中「距离上次聊天…」和时间戳，并在点「删除已选」时一并移除
+  function setupMultiSelectDividerDelete() {
+    if (window.__extMultiSelectDividerBound) return;
+    window.__extMultiSelectDividerBound = true;
+
+    function isInMultiSelectMode() {
+      var chatScr = document.getElementById('chat-room-screen') || document.getElementById('chat-screen');
+      if (!chatScr || !chatScr.classList.contains('active')) return false;
+      return !!document.querySelector('#multi-select-bar:not([hidden]), .multi-select-bar, #chat-room-screen.multi-select-mode, .selection-mode');
+    }
+
+    document.addEventListener('click', function (e) {
+      var msgArea = document.getElementById('message-area');
+      if (!msgArea) return;
+
+      // 多选模式下点击时间戳或间隔条，切换选中状态
+      if (isInMultiSelectMode() && msgArea.contains(e.target)) {
+        var el = e.target;
+        while (el && el !== msgArea && el.parentElement !== msgArea) el = el.parentElement;
+        if (el && el !== msgArea && isAnyTimeOrGapDivider(el)) {
+          e.preventDefault();
+          e.stopPropagation();
+          el.classList.toggle('ext-gap-selected');
+          return;
+        }
+      }
+
+      // 点击删除按钮后，立即移除手动选中的时间戳/间隔条，并清理孤儿时间戳
+      var btn = e.target && e.target.closest ? e.target.closest('button, [role="button"], [data-action]') : null;
+      if (btn && /删除/.test((btn.textContent || '').trim())) {
+        setTimeout(function () {
+          var area = document.getElementById('message-area');
+          if (!area) return;
+          area.querySelectorAll('.ext-gap-selected').forEach(function (n) { n.remove(); });
+          cleanupOrphanAndDuplicateDividers(area);
+        }, 50);
+        setTimeout(function () {
+          cleanupOrphanAndDuplicateDividers(document.getElementById('message-area'));
+        }, 260);
+      }
+    }, true);
   }
 
   // ------------------------------------------------------------
-  // 9. 进入/退出调试模式保留当前滚动位置（不再强制刷到底部）& 防止页面劈成两块
+  // 9. 进入/退出调试模式：彻底解除高度/滚动卡死（保持自由上下滑动）
   // ------------------------------------------------------------
-  function unlockMessageScrollKeepPosition() {
+  function restoreChatScrollFree() {
     if (document.body) {
       document.body.style.overflow = '';
       document.body.classList.remove('modal-open', 'no-scroll');
     }
     var area = document.getElementById('message-area');
     if (!area) return;
-    var savedTop = area.scrollTop;
+    // 清除底包在进入调试模式时可能挂上的固定高度或 overflow:hidden
+    area.style.removeProperty('height');
+    area.style.removeProperty('max-height');
     area.style.overflowY = 'auto';
     area.style.overflowX = 'hidden';
     area.style.touchAction = 'pan-y';
     area.style.pointerEvents = 'auto';
     area.style.webkitOverflowScrolling = 'touch';
-    if (savedTop > 0) {
-      area.scrollTop = savedTop;
-      requestAnimationFrame(function () { area.scrollTop = savedTop; });
-    }
     injectBidirectionalTimeDividers();
   }
 
-  // 拦截调试模式切换，锁住当前阅读位置的 scrollTop，防止重绘时被滚到底部
-  function hookDebugScrollPreserve() {
-    if (window.__extDebugScrollPreserveBound) return;
-    window.__extDebugScrollPreserveBound = true;
-
-    function preserveAreaScrollDuring(delayMs) {
-      var area = document.getElementById('message-area');
-      if (!area) return;
-      var targetTop = area.scrollTop;
-      var stopAt = Date.now() + (delayMs || 380);
-      var origScrollTo = area.scrollTo ? area.scrollTo.bind(area) : null;
-
-      area.scrollTo = function (opts) {
-        if (Date.now() < stopAt) return;
-        if (origScrollTo) return origScrollTo.apply(area, arguments);
-      };
-
-      var lockTimer = setInterval(function () {
-        if (Date.now() >= stopAt) {
-          clearInterval(lockTimer);
-          if (origScrollTo) area.scrollTo = origScrollTo;
-          unlockMessageScrollKeepPosition();
-          return;
-        }
-        if (Math.abs(area.scrollTop - targetTop) > 4) {
-          area.scrollTop = targetTop;
-        }
-      }, 16);
-    }
-
+  function hookDebugScrollFix() {
+    if (window.__extDebugScrollFixV21Bound) return;
+    window.__extDebugScrollFixV21Bound = true;
     document.addEventListener('click', function (e) {
       var btn = e.target && e.target.closest ? e.target.closest('button, [role="button"], .menu-item, .kkt-item, [id*="debug"], [class*="debug"]') : null;
       if (!btn) return;
       var txt = (btn.textContent || '').trim();
       if (/调试|退出调试|加载更早|更早消息/.test(txt) || btn.closest('[id*="debug"], [class*="debug"]')) {
-        preserveAreaScrollDuring(420);
-      }
-      if (/删除/.test(txt)) {
-        setTimeout(function () {
-          cleanupTimeGapDividers(document.getElementById('message-area'));
-        }, 60);
+        setTimeout(restoreChatScrollFree, 40);
+        setTimeout(restoreChatScrollFree, 220);
       }
     }, true);
   }
 
   // ------------------------------------------------------------
-  // 10. 桌面图标（匿名信、音乐）拖动持久化：同步改写底包内部布局数组，彻底防弹回
+  // 10. 桌面图标（匿名信、音乐）长按拖拽自由换位与持久化
   // ------------------------------------------------------------
   function setupHomeIconPersistence() {
-    if (window.__extHomeIconOrderV20Bound) return;
-    window.__extHomeIconOrderV20Bound = true;
-    var ORDER_KEY = 'ext_home_icon_order_v20';
+    if (window.__extHomeIconOrderV21Bound) return;
+    window.__extHomeIconOrderV21Bound = true;
+    var ORDER_KEY = 'ext_home_icon_order_v21';
 
     function getIconKey(el) {
       if (!el) return '';
       if (el.id) return 'id:' + el.id;
       if (el.dataset && el.dataset.id) return 'did:' + el.dataset.id;
-      var nm = el.querySelector('.app-name');
+      var nm = el.querySelector('.app-name, span');
       return nm ? ('name:' + nm.textContent.trim()) : '';
-    }
-
-    function syncOrderIntoHostStorage(orderedKeys) {
-      if (!Array.isArray(orderedKeys) || !orderedKeys.length) return;
-      try {
-        // 同步到 localStorage 常见桌面布局键，防止底包重绘覆盖
-        for (var i = 0; i < localStorage.length; i++) {
-          var k = localStorage.key(i);
-          if (!k || k === ORDER_KEY) continue;
-          if (/home.*layout|app.*order|desktop.*icon|icon.*order|grid.*order/i.test(k)) {
-            var raw = localStorage.getItem(k);
-            var parsed = JSON.parse(raw || 'null');
-            if (Array.isArray(parsed) && parsed.length >= 2) {
-              var cleanIds = orderedKeys.map(function (x) { return x.replace(/^(?:id|did|name):/, ''); });
-              localStorage.setItem(k, JSON.stringify(cleanIds));
-            }
-          }
-        }
-        if (typeof db !== 'undefined' && db) {
-          ['homeLayout', 'appOrder', 'desktopOrder', 'iconOrder'].forEach(function (prop) {
-            if (Array.isArray(db[prop]) && db[prop].length >= 2) {
-              db[prop] = orderedKeys.map(function (x) { return x.replace(/^(?:id|did|name):/, ''); });
-            }
-          });
-        }
-      } catch (e) {}
     }
 
     function applySavedHomeOrder() {
       try {
         var saved = JSON.parse(localStorage.getItem(ORDER_KEY) || 'null');
         if (!Array.isArray(saved) || !saved.length) return;
-        var grids = document.querySelectorAll('#home-screen .app-grid, #home-screen .desktop-grid, .home-grid');
+        var grids = document.querySelectorAll('#home-screen .app-grid, #home-screen .desktop-grid, .home-grid, #home-screen [class*="grid"]');
         grids.forEach(function (grid) {
           var children = Array.from(grid.children);
           if (children.length < 2) return;
@@ -930,103 +1018,81 @@
 
     function saveCurrentHomeOrder(grid) {
       try {
-        if (!grid) grid = document.querySelector('#home-screen .app-grid, #home-screen .desktop-grid, .home-grid');
         if (!grid) return;
         var keys = Array.from(grid.children).map(getIconKey).filter(Boolean);
         if (keys.length >= 2) {
           localStorage.setItem(ORDER_KEY, JSON.stringify(keys));
-          syncOrderIntoHostStorage(keys);
         }
       } catch (e) {}
     }
 
-    function attachHomeGridObserver() {
-      document.querySelectorAll('#home-screen .app-grid, #home-screen .desktop-grid, .home-grid').forEach(function (grid) {
-        if (grid.dataset.extOrderObservedV20 === '1') return;
-        grid.dataset.extOrderObservedV20 = '1';
-        var lock = false;
-        new MutationObserver(function () {
-          if (lock || window.__extDraggingHomeIcon) return;
-          lock = true;
-          try { applySavedHomeOrder(); } finally { setTimeout(function () { lock = false; }, 30); }
-        }).observe(grid, { childList: true });
-      });
-    }
-
-    // 捕获阶段抢先接管「匿名信」和「音乐」的拖拽重排，阻止底包原生拖拽把它们弹回
-    var dragState = null;
-    document.addEventListener('touchstart', function (e) {
+    // 使用 pointer 事件（兼容 iOS WKWebView 触摸与长按），带浮动影子实时换位
+    var dragCtx = null;
+    document.addEventListener('pointerdown', function (e) {
       var homeScr = document.getElementById('home-screen');
-      if (!homeScr || !homeScr.contains(e.target) || e.touches.length !== 1) return;
-      window.__extDraggingHomeIcon = true;
-      var item = e.target.closest('#app-ohni-item, #app-music-item, [data-id="app-ohni"], [data-id="app-music"], .app-item');
+      if (!homeScr || !homeScr.contains(e.target)) return;
+      var item = e.target.closest('#app-ohni-item, #app-music-item, [data-id="app-ohni"], [data-id="app-music"]');
       if (!item || !item.parentElement) return;
-      var isCustomIcon = item.id === 'app-ohni-item' || item.id === 'app-music-item' ||
-        item.dataset.id === 'app-ohni' || item.dataset.id === 'app-music';
-      if (isCustomIcon) {
-        dragState = {
+
+      var startX = e.clientX, startY = e.clientY;
+      var timerId = setTimeout(function () {
+        var rect = item.getBoundingClientRect();
+        var ghost = item.cloneNode(true);
+        ghost.style.cssText = 'position:fixed;left:' + rect.left + 'px;top:' + rect.top + 'px;width:' + rect.width + 'px;height:' + rect.height + 'px;z-index:99999;pointer-events:none;opacity:0.88;transform:scale(1.1);transition:none;';
+        document.body.appendChild(ghost);
+        item.style.opacity = '0.25';
+        dragCtx = {
           item: item,
           grid: item.parentElement,
-          startX: e.touches[0].clientX,
-          startY: e.touches[0].clientY,
-          dragging: false
+          ghost: ghost,
+          offsetX: startX - rect.left,
+          offsetY: startY - rect.top
         };
-      }
+      }, 240);
+
+      var cancelTimer = function () { clearTimeout(timerId); };
+      document.addEventListener('pointerup', cancelTimer, { once: true });
+      document.addEventListener('pointercancel', cancelTimer, { once: true });
     }, true);
 
-    document.addEventListener('touchmove', function (e) {
-      if (!dragState || e.touches.length !== 1) return;
-      var dx = e.touches[0].clientX - dragState.startX;
-      var dy = e.touches[0].clientY - dragState.startY;
-      if (!dragState.dragging && Math.hypot(dx, dy) > 10) {
-        dragState.dragging = true;
-        dragState.item.style.opacity = '0.72';
-        dragState.item.style.transform = 'scale(1.06)';
-      }
-      if (dragState.dragging) {
-        e.preventDefault();
-        e.stopPropagation();
-        var hitEls = document.elementsFromPoint ? document.elementsFromPoint(e.touches[0].clientX, e.touches[0].clientY) : [];
-        var overItem = hitEls.find(function (el) {
-          return el !== dragState.item && el.parentElement === dragState.grid && !dragState.item.contains(el);
-        });
-        if (overItem) {
-          var rect = overItem.getBoundingClientRect();
-          if (e.touches[0].clientX > rect.left + rect.width / 2) overItem.insertAdjacentElement('afterend', dragState.item);
-          else overItem.insertAdjacentElement('beforebegin', dragState.item);
-        }
+    document.addEventListener('pointermove', function (e) {
+      if (!dragCtx) return;
+      e.preventDefault();
+      e.stopPropagation();
+      dragCtx.ghost.style.left = (e.clientX - dragCtx.offsetX) + 'px';
+      dragCtx.ghost.style.top = (e.clientY - dragCtx.offsetY) + 'px';
+
+      var hitEls = document.elementsFromPoint ? document.elementsFromPoint(e.clientX, e.clientY) : [];
+      var overItem = hitEls.find(function (el) {
+        return el !== dragCtx.item && el.parentElement === dragCtx.grid && !dragCtx.item.contains(el);
+      });
+      if (overItem) {
+        var r = overItem.getBoundingClientRect();
+        if (e.clientX > r.left + r.width / 2) overItem.insertAdjacentElement('afterend', dragCtx.item);
+        else overItem.insertAdjacentElement('beforebegin', dragCtx.item);
       }
     }, { capture: true, passive: false });
 
-    document.addEventListener('touchend', function (e) {
-      if (dragState) {
-        var wasDragging = dragState.dragging;
-        dragState.item.style.opacity = '';
-        dragState.item.style.transform = '';
-        if (wasDragging) {
-          e.preventDefault();
-          e.stopPropagation();
-          e.stopImmediatePropagation();
-          saveCurrentHomeOrder(dragState.grid);
-        }
-        dragState = null;
-      } else if (e.target && e.target.closest && e.target.closest('#home-screen')) {
-        saveCurrentHomeOrder();
-      }
-      setTimeout(function () {
-        window.__extDraggingHomeIcon = false;
-        applySavedHomeOrder();
-      }, 60);
-      setTimeout(applySavedHomeOrder, 320);
-    }, true);
+    function finishIconDrag(e) {
+      if (!dragCtx) return;
+      if (e) { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); }
+      dragCtx.ghost.remove();
+      dragCtx.item.style.opacity = '';
+      saveCurrentHomeOrder(dragCtx.grid);
+      dragCtx = null;
+      setTimeout(applySavedHomeOrder, 60);
+    }
 
-    setTimeout(function () { attachHomeGridObserver(); applySavedHomeOrder(); }, 300);
-    setTimeout(function () { attachHomeGridObserver(); applySavedHomeOrder(); }, 1000);
+    document.addEventListener('pointerup', finishIconDrag, true);
+    document.addEventListener('pointercancel', finishIconDrag, true);
+
+    setTimeout(applySavedHomeOrder, 300);
+    setTimeout(applySavedHomeOrder, 1000);
     window.__extApplySavedHomeOrder = applySavedHomeOrder;
   }
 
   // ------------------------------------------------------------
-  // 11. 音乐卡片点击确认 + 队列/歌单按钮 + 未读角标 + iOS 存储持久化
+  // 11. 音乐卡片点击确认 + 队列按钮 + 悬浮球 + 双语歌词 + iOS 存储持久化
   // ------------------------------------------------------------
   function enhanceMusicCardsAndQueue() {
     var msgArea = document.getElementById('message-area');
@@ -1182,7 +1248,7 @@
   }
 
   // ------------------------------------------------------------
-  // 12. 轻量调度器（不修改任何 .screen 的 display，杜绝分屏 Bug）
+  // 12. 轻量调度器
   // ------------------------------------------------------------
   var timer = null;
   function runLightweightSync() {
@@ -1215,11 +1281,13 @@
 
   function initCharNetAvatarAndMusicEnrich() {
     try { injectPatchStyles(); } catch (e) {}
+    try { patchNotifications(); } catch (e) {}
     try { setupIosStoragePersist(); } catch (e) {}
     try { enforceSoloMusicPrivacyAndLock(); } catch (e) {}
     try { hookOrderCardRendering(); } catch (e) {}
     try { blockCardImageZoom(); } catch (e) {}
-    try { hookDebugScrollPreserve(); } catch (e) {}
+    try { setupMultiSelectDividerDelete(); } catch (e) {}
+    try { hookDebugScrollFix(); } catch (e) {}
     try { setupHomeIconPersistence(); } catch (e) {}
 
     var origRenderChatList = window.renderChatList;
@@ -1234,8 +1302,8 @@
 
     setTimeout(function () {
       runLightweightSync();
-      if (!window.__extV20Bound) {
-        window.__extV20Bound = true;
+      if (!window.__extV21Bound) {
+        window.__extV21Bound = true;
         window.addEventListener('ovo-music-change', function () { scheduleRun(80); });
         document.addEventListener('click', function () { scheduleRun(120); }, { passive: true });
         setInterval(runLightweightSync, 4500);
