@@ -1,21 +1,30 @@
 // ============================================================
-// MiniPhone 扩展补丁 v9
-// 修复：AI分享单曲入列+队列删除 / 转发表情包秒显 / 桌面图标长按拖动
-//       双向聊天间隔提示 / iOS导出备份弹窗与持久化存储保护开启
+// MiniPhone 扩展补丁 v10
+// 修复：锁屏媒体控件封面与Morri / 未读红点角标 / 搜歌与分享卡片封面
+//       队列切歌不丢列表+歌单添加到播放列表 / 转发图片表情包秒刷新列表
 // ============================================================
 (function () {
-  if (window.__extMusicPatchV9Loaded) return;
-  window.__extMusicPatchV9Loaded = true;
+  if (window.__extMusicPatchV10Loaded) return;
+  window.__extMusicPatchV10Loaded = true;
 
   var DEFAULT_SVG_PREFIX = 'data:image/svg+xml';
+  var VINYL_FALLBACK_SVG = 'data:image/svg+xml,' + encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120">' +
+    '<rect width="120" height="120" rx="14" fill="#18191c"/>' +
+    '<circle cx="60" cy="60" r="44" fill="#111215" stroke="#2c2e35" stroke-width="2"/>' +
+    '<circle cx="60" cy="60" r="32" fill="none" stroke="#23252b" stroke-width="1.5"/>' +
+    '<circle cx="60" cy="60" r="18" fill="#ff5468"/>' +
+    '<circle cx="60" cy="60" r="5" fill="#18191c"/>' +
+    '</svg>'
+  );
 
   // ------------------------------------------------------------
   // 1. 样式补丁
   // ------------------------------------------------------------
   function injectPatchStyles() {
-    if (document.getElementById('ext-music-patch-v9-style')) return;
+    if (document.getElementById('ext-music-patch-v10-style')) return;
     var style = document.createElement('style');
-    style.id = 'ext-music-patch-v9-style';
+    style.id = 'ext-music-patch-v10-style';
     style.textContent = [
       '#chat-room-screen, #chat-screen, #message-area {',
       '  overflow-x: hidden !important;',
@@ -67,23 +76,22 @@
       '  88%, 100% { transform: translateX(-50%); }',
       '}',
 
-      /* 播放队列删除按钮 */
-      '.ext-q-del-btn {',
+      /* 播放队列删除按钮 & 歌单详情页添加按钮 */
+      '.ext-q-del-btn, .ext-pl-addq-btn {',
       '  width: 28px;',
       '  height: 28px;',
       '  border: none;',
       '  background: transparent;',
       '  color: var(--c-music-accent, #8c9398);',
-      '  font-size: 16px;',
+      '  font-size: 17px;',
       '  display: inline-flex;',
       '  align-items: center;',
       '  justify-content: center;',
       '  border-radius: 50%;',
       '  cursor: pointer;',
       '  flex-shrink: 0;',
-      '  margin-left: 2px;',
       '}',
-      '.ext-q-del-btn:active { background: rgba(128,128,128,0.16); }',
+      '.ext-q-del-btn:active, .ext-pl-addq-btn:active { background: rgba(128,128,128,0.16); }',
 
       /* 桌面自定义图标拖拽反馈 */
       '.ext-home-icon-dragging {',
@@ -91,15 +99,32 @@
       '  transform: scale(1.08) !important;',
       '  z-index: 999 !important;',
       '  transition: none !important;',
+      '}',
+
+      /* 兜底未读红点角标 */
+      '.ext-unread-badge {',
+      '  display: inline-flex;',
+      '  align-items: center;',
+      '  justify-content: center;',
+      '  min-width: 18px;',
+      '  height: 18px;',
+      '  padding: 0 5px;',
+      '  border-radius: 9px;',
+      '  background: #ff3b30;',
+      '  color: #ffffff;',
+      '  font-size: 11px;',
+      '  font-weight: 600;',
+      '  line-height: 1;',
+      '  margin-top: 4px;',
       '}'
     ].join('\n');
     (document.head || document.documentElement).appendChild(style);
   }
 
   // ------------------------------------------------------------
-  // 2. 封面真实地址解包 + 缓存 + 曲库同步
+  // 2. 封面真实地址解包 + 缓存 + 多路抓取
   // ------------------------------------------------------------
-  var COVER_CACHE_KEY = 'ext_ovo_cover_map_v9';
+  var COVER_CACHE_KEY = 'ext_ovo_cover_map_v10';
   var coverMap = {};
   try {
     coverMap = JSON.parse(localStorage.getItem(COVER_CACHE_KEY) || '{}') || {};
@@ -260,49 +285,189 @@
       if (window.MusicLibrary && typeof window.MusicLibrary.save === 'function') {
         try { window.MusicLibrary.save(); } catch (e) {}
       }
-      window.dispatchEvent(new CustomEvent('ovo-music-change', { detail: { structural: true } }));
+      syncLockscreenMediaSession();
+      window.dispatchEvent(new CustomEvent('ovo-music-change', { detail: { structural: false } }));
     }
   }
 
-  function scanLibraryMissingCovers() {
-    if (typeof db === 'undefined' || !db || !db.musicLibrary || !Array.isArray(db.musicLibrary.tracks)) return;
-    var tracks = db.musicLibrary.tracks;
-    var curKey = db.musicLibrary.current;
-    var changed = false;
+  // 扫描曲库 + 搜歌页面所有可见歌曲行补全封面
+  function scanLibraryAndVisibleCovers() {
+    if (typeof db !== 'undefined' && db && db.musicLibrary && Array.isArray(db.musicLibrary.tracks)) {
+      var tracks = db.musicLibrary.tracks;
+      var curKey = db.musicLibrary.current;
+      var changed = false;
 
-    if (curKey) {
-      var curTrack = tracks.find(function (x) { return x && x.key === curKey; });
-      if (curTrack && !isDirectImageUrl(curTrack.cover)) {
-        var hitCur = getCoverCache(curTrack.name, curTrack.artist);
-        if (hitCur) { curTrack.cover = hitCur; changed = true; }
-        else requestTrackCover(curTrack.name, curTrack.artist, curTrack.cover);
+      if (curKey) {
+        var curTrack = tracks.find(function (x) { return x && x.key === curKey; });
+        if (curTrack && !isDirectImageUrl(curTrack.cover)) {
+          var hitCur = getCoverCache(curTrack.name, curTrack.artist);
+          if (hitCur) { curTrack.cover = hitCur; changed = true; }
+          else requestTrackCover(curTrack.name, curTrack.artist, curTrack.cover);
+        }
+      }
+
+      var priorityKeys = [].concat(db.musicLibrary.recent || [], (db.musicLibrary.queue || []).slice(0, 15));
+      for (var i = 0; i < priorityKeys.length; i++) {
+        var t = tracks.find(function (x) { return x && x.key === priorityKeys[i]; });
+        if (!t) continue;
+        if (isDirectImageUrl(t.cover)) {
+          putCoverCache(t.name, t.artist, t.cover);
+        } else {
+          var hit = getCoverCache(t.name, t.artist);
+          if (hit) { t.cover = hit; changed = true; }
+          else requestTrackCover(t.name, t.artist, t.cover);
+        }
+      }
+      if (changed) {
+        window.dispatchEvent(new CustomEvent('ovo-music-change', { detail: { structural: false } }));
       }
     }
 
-    var priorityKeys = [].concat(db.musicLibrary.recent || [], (db.musicLibrary.queue || []).slice(0, 15));
-    for (var i = 0; i < priorityKeys.length; i++) {
-      var t = tracks.find(function (x) { return x && x.key === priorityKeys[i]; });
-      if (!t) continue;
-      if (isDirectImageUrl(t.cover)) {
-        putCoverCache(t.name, t.artist, t.cover);
+    // 扫描搜歌页 / 队列 / 最近收听所有可见 .music-song 行，直接补封面到 DOM
+    var scr = document.getElementById('music-standalone-screen');
+    if (scr && scr.classList.contains('active')) {
+      var rows = scr.querySelectorAll('.music-song');
+      for (var r = 0; r < rows.length; r++) {
+        var row = rows[r];
+        var img = row.querySelector('.music-song-cover img');
+        if (!img) continue;
+        var curSrc = img.getAttribute('src') || '';
+        if (isDirectImageUrl(curSrc)) continue;
+
+        var titleEl = row.querySelector('.music-song-title');
+        var artEl = row.querySelector('.music-song-artist');
+        var title = titleEl ? titleEl.textContent.trim() : '';
+        var artist = artEl ? artEl.textContent.split(/[·•]/)[0].trim() : '';
+        if (!title) continue;
+
+        var cached = getCoverCache(title, artist);
+        if (cached) {
+          img.src = cached;
+        } else if (row.dataset.extCovReq !== '1') {
+          row.dataset.extCovReq = '1';
+          (function (targetImg, n, a, oldUrl) {
+            requestTrackCover(n, a, oldUrl, function (url) {
+              if (targetImg) targetImg.src = url;
+            });
+          })(img, title, artist, curSrc);
+        }
+      }
+    }
+  }
+
+  // ------------------------------------------------------------
+  // 3. 锁屏媒体控件接管：播歌时显示歌名/歌手/真实专辑封面，待机保活改为「Morri：」
+  // ------------------------------------------------------------
+  function syncLockscreenMediaSession() {
+    if (!navigator.mediaSession || typeof MediaMetadata === 'undefined') return;
+    var cur = (window.MusicPlayer && typeof window.MusicPlayer.current === 'function')
+      ? window.MusicPlayer.current()
+      : null;
+    var status = (window.MusicPlayer && window.MusicPlayer.state && window.MusicPlayer.state.status) || 'idle';
+
+    try {
+      if (cur && (status === 'playing' || status === 'paused' || status === 'buffering')) {
+        var cov = isDirectImageUrl(cur.cover) ? cur.cover : getCoverCache(cur.name, cur.artist);
+        var md = navigator.mediaSession.metadata;
+        var needUpdate = !md || md.title !== cur.name || md.artist !== cur.artist ||
+          (isDirectImageUrl(cov) && (!md.artwork || !md.artwork[0] || md.artwork[0].src !== cov));
+        if (needUpdate) {
+          navigator.mediaSession.metadata = new MediaMetadata({
+            title: cur.name,
+            artist: cur.artist || 'Morri：',
+            album: cur.album || 'Music',
+            artwork: isDirectImageUrl(cov) ? [{ src: cov, sizes: '300x300', type: 'image/jpeg' }] : []
+          });
+        }
+        navigator.mediaSession.playbackState = (status === 'paused') ? 'paused' : 'playing';
       } else {
-        var hit = getCoverCache(t.name, t.artist);
-        if (hit) { t.cover = hit; changed = true; }
-        else requestTrackCover(t.name, t.artist, t.cover);
+        var curMd = navigator.mediaSession.metadata;
+        if (curMd && /UwU/i.test(String(curMd.title || ''))) {
+          navigator.mediaSession.metadata = new MediaMetadata({
+            title: 'Morri：',
+            artist: '运行中',
+            album: '',
+            artwork: []
+          });
+        }
       }
-    }
-
-    if (changed) {
-      window.dispatchEvent(new CustomEvent('ovo-music-change', { detail: { structural: true } }));
-    }
+    } catch (e) {}
   }
 
   // ------------------------------------------------------------
-  // 3. AI 分享单曲只入列 1 首 + 添加到播放列表 + 从播放列表删除
+  // 4. AI 分享卡片黑胶/封面修复 + 队列切歌不丢列表 + 歌单添加到播放列表
   // ------------------------------------------------------------
-  function hookSingleSongPlayAndQueueManage() {
-    // A. 改写 __playMusicByMeta：AI 分享歌曲点击播放时，只把 AI 分享的那 1 首加入播放列表，不再塞入 30 首同名搜索结果
-    if (typeof window.__playMusicByMeta === 'function' && !window.__playMusicByMeta.__singleQueuePatched) {
+  function enhanceMusicCardsAndQueue() {
+    // A. AI 分享音乐卡片 (.wx-music-card) 补全真实封面或黑胶图标（不再破图）
+    var msgArea = document.getElementById('message-area');
+    if (msgArea) {
+      var cards = msgArea.querySelectorAll('.wx-music-card');
+      for (var c = 0; c < cards.length; c++) {
+        var card = cards[c];
+        var img = card.querySelector('.wx-music-cover');
+        var titleEl = card.querySelector('.wx-music-title');
+        if (!img || !titleEl) continue;
+        var curSrc = img.getAttribute('src') || '';
+        if (isDirectImageUrl(curSrc)) continue;
+
+        var rawTitle = titleEl.textContent.trim();
+        var sp = rawTitle.split(/\s*[-–—]\s*/);
+        var tName = sp[0].trim();
+        var tArt = (sp[1] || '').trim();
+        if (!tName) continue;
+
+        var hit = getCoverCache(tName, tArt);
+        if (hit) {
+          img.src = hit;
+          continue;
+        }
+        // 先用黑胶默认图兜底，防止出现系统破图方框
+        if (!curSrc || curSrc.indexOf('data:image/svg') === 0 || img.naturalWidth === 0) {
+          img.src = VINYL_FALLBACK_SVG;
+        }
+        if (card.dataset.extCardCovReq !== '1') {
+          card.dataset.extCardCovReq = '1';
+          (function (targetImg, n, a, oldSrc) {
+            requestTrackCover(n, a, oldSrc, function (url) {
+              if (targetImg) targetImg.src = url;
+            });
+          })(img, tName, tArt, curSrc);
+        }
+      }
+    }
+
+    // B. 拦截队列弹窗内切歌：保留完整播放列表，不让其他歌消失，且不闪烁重绘整个屏幕
+    if (!window.__extQueuePreserveBound) {
+      window.__extQueuePreserveBound = true;
+      document.addEventListener('click', function (e) {
+        var songRow = e.target && e.target.closest ? e.target.closest('#music-standalone-screen .music-sheet-body .music-song[data-play-key]') : null;
+        if (!songRow) return;
+        if (e.target.closest('.ext-q-del-btn, [data-song-menu], [data-del-recent]')) return;
+
+        var key = songRow.getAttribute('data-play-key');
+        if (!key || typeof db === 'undefined' || !db || !db.musicLibrary) return;
+
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+
+        var fullQueue = Array.isArray(db.musicLibrary.queue) ? db.musicLibrary.queue.slice() : [key];
+        if (fullQueue.indexOf(key) < 0) fullQueue.unshift(key);
+
+        // 原地更新高亮，不关闭/闪烁弹窗
+        var allRows = songRow.parentElement.querySelectorAll('.music-song');
+        for (var i = 0; i < allRows.length; i++) {
+          allRows[i].toggleAttribute('data-playing', allRows[i] === songRow);
+        }
+
+        if (window.MusicPlayer && typeof window.MusicPlayer.play === 'function') {
+          void window.MusicPlayer.play(key, { queue: fullQueue, index: fullQueue.indexOf(key) });
+        }
+      }, true);
+    }
+
+    // C. 改写 AI 分享点击播放：仅把 AI 分享的那 1 首加入播放列表
+    if (typeof window.__playMusicByMeta === 'function' && !window.__playMusicByMeta.__v10Patched) {
       window.__playMusicByMeta = async function (meta) {
         if (!meta) return;
         if (typeof window.openMusicStandaloneApp === 'function') {
@@ -324,21 +489,51 @@
         }
 
         if (targetKey && window.MusicPlayer && typeof window.MusicPlayer.play === 'function') {
-          // 保留原有播放列表，仅把这 1 首歌追加/置顶进队列
           var existingQueue = (lib && Array.isArray(lib.queue)) ? lib.queue.slice() : [];
           if (existingQueue.indexOf(targetKey) < 0) {
             existingQueue.unshift(targetKey);
           }
-          void window.MusicPlayer.play(targetKey, { queue: existingQueue });
+          void window.MusicPlayer.play(targetKey, { queue: existingQueue, index: existingQueue.indexOf(targetKey) });
           window.dispatchEvent(new CustomEvent('ovo-music-change', { detail: { structural: true } }));
         } else if (typeof showToast === 'function') {
           showToast('暂未找到可播放音源');
         }
       };
-      window.__playMusicByMeta.__singleQueuePatched = true;
+      window.__playMusicByMeta.__v10Patched = true;
     }
 
-    // B. 拦截「歌曲更多菜单」：注入「添加到播放列表」按钮
+    // D. 歌单详情页 (.sp-detail-row) 每首歌右侧增加「＋」添加到播放列表按钮
+    var detailRows = document.querySelectorAll('#music-standalone-screen .sp-detail-row[data-play-key]');
+    for (var d = 0; d < detailRows.length; d++) {
+      var dRow = detailRows[d];
+      if (dRow.querySelector('.ext-pl-addq-btn')) continue;
+      var dKey = dRow.getAttribute('data-play-key');
+      var addBtn = document.createElement('button');
+      addBtn.type = 'button';
+      addBtn.className = 'ext-pl-addq-btn';
+      addBtn.setAttribute('aria-label', '添加到播放列表');
+      addBtn.textContent = '＋';
+      (function (k) {
+        addBtn.addEventListener('click', function (e) {
+          e.preventDefault();
+          e.stopPropagation();
+          e.stopImmediatePropagation();
+          if (typeof db !== 'undefined' && db && db.musicLibrary) {
+            db.musicLibrary.queue = Array.isArray(db.musicLibrary.queue) ? db.musicLibrary.queue : [];
+            if (db.musicLibrary.queue.indexOf(k) < 0) {
+              db.musicLibrary.queue.push(k);
+            }
+            if (window.MusicLibrary && typeof window.MusicLibrary.save === 'function') window.MusicLibrary.save();
+          }
+          if (typeof showToast === 'function') showToast('已添加到播放列表');
+        }, true);
+      })(dKey);
+      var heartBtn = dRow.querySelector('.sp-detail-heart');
+      if (heartBtn) dRow.insertBefore(addBtn, heartBtn);
+      else dRow.appendChild(addBtn);
+    }
+
+    // E. 歌曲菜单与播放队列弹窗增强（删除单曲 / 清空队列）
     var sheetBody = document.querySelector('#music-standalone-screen .music-sheet-body');
     if (sheetBody) {
       var addToPlBtn = sheetBody.querySelector('[data-act="add-to-pl-picker"][data-key]');
@@ -366,7 +561,6 @@
         addToPlBtn.insertAdjacentElement('beforebegin', qBtn);
       }
 
-      // C. 在「播放队列 (N)」弹窗里为每首歌注入「删除 (×)」按钮 + 顶部「清空」按钮
       var sheetHead = document.querySelector('#music-standalone-screen .music-sheet-head');
       var headTitle = sheetHead ? sheetHead.querySelector('h3') : null;
       if (headTitle && /^播放队列/.test((headTitle.textContent || '').trim())) {
@@ -423,7 +617,7 @@
   }
 
   // ------------------------------------------------------------
-  // 4. 悬浮球 (#music-floating-ball)：封面 + 「歌名 - 作者」滑动轮播
+  // 5. 悬浮球 (#music-floating-ball)：封面 + 「歌名 - 作者」滑动轮播
   // ------------------------------------------------------------
   function enhanceFloatingBall() {
     var ball = document.getElementById('music-floating-ball');
@@ -480,7 +674,7 @@
   }
 
   // ------------------------------------------------------------
-  // 5. 外语双语歌词高亮标记
+  // 6. 外语双语歌词高亮标记
   // ------------------------------------------------------------
   function hasChinese(s) { return /[\u4e00-\u9fff]/.test(s || ''); }
   function hasForeign(s) { return /[A-Za-z\u3040-\u30ff\uac00-\ud7af]{2,}/.test(s || ''); }
@@ -518,7 +712,103 @@
   }
 
   // ------------------------------------------------------------
-  // 6. 转发表情包秒显示且保持 [表情包]（不再变成 [图片]）
+  // 7. 恢复聊天列表红色未读消息条数角标
+  // ------------------------------------------------------------
+  var lastHistoryLenMap = {};
+
+  function trackAndRenderUnreadBadges() {
+    if (typeof db === 'undefined' || !db || !Array.isArray(db.characters)) return;
+    var chatScr = document.getElementById('chat-room-screen');
+    var inChat = chatScr && chatScr.classList.contains('active');
+    var curId = String((typeof currentChatId !== 'undefined' && currentChatId) || window.currentChatId || '');
+    var needSave = false;
+
+    for (var i = 0; i < db.characters.length; i++) {
+      var c = db.characters[i];
+      if (!c || !Array.isArray(c.history)) continue;
+      var cid = String(c.id);
+      var len = c.history.length;
+
+      if (inChat && curId === cid) {
+        if (c.unread || c.unreadCount) {
+          c.unread = 0;
+          c.unreadCount = 0;
+          needSave = true;
+        }
+        lastHistoryLenMap[cid] = len;
+        continue;
+      }
+
+      if (!(cid in lastHistoryLenMap)) {
+        lastHistoryLenMap[cid] = len;
+        continue;
+      }
+
+      var prevLen = lastHistoryLenMap[cid];
+      if (len > prevLen) {
+        var added = 0;
+        for (var j = prevLen; j < len; j++) {
+          var m = c.history[j];
+          if (!m || m.role === 'system' || m.isHidden || m.hideInChat || m.isMusicMemory) continue;
+          if (m.role === 'assistant' || m.role === 'char' || m.sender === 'ai') {
+            added++;
+          }
+        }
+        if (added > 0) {
+          c.unread = (Number(c.unread) || 0) + added;
+          c.unreadCount = (Number(c.unreadCount) || 0) + added;
+          needSave = true;
+        }
+        lastHistoryLenMap[cid] = len;
+      }
+    }
+
+    if (needSave) {
+      if (typeof window.saveData === 'function') {
+        try { window.saveData(); } catch (e) {}
+      }
+      if (typeof window.renderChatList === 'function') {
+        try { window.renderChatList(); } catch (e) {}
+      }
+    }
+
+    // 兜底检查 DOM 列表项，确保未读红点在时间下方显示
+    var container = document.getElementById('chat-list-container') || document.querySelector('.chat-list');
+    if (!container) return;
+    var items = container.querySelectorAll('[data-id], [data-chat-id]');
+    for (var k = 0; k < items.length; k++) {
+      var item = items[k];
+      var id = String(item.dataset.id || item.dataset.chatId || '');
+      var ch = db.characters.find(function (x) { return x && String(x.id) === id; });
+      var count = ch ? Math.max(Number(ch.unread) || 0, Number(ch.unreadCount) || 0) : 0;
+      var nativeBadge = item.querySelector('.unread-badge, .badge, [class*="unread"]');
+      var extBadge = item.querySelector('.ext-unread-badge');
+
+      if (count > 0) {
+        if (nativeBadge && nativeBadge !== extBadge && nativeBadge.textContent.trim() === String(count)) {
+          if (extBadge) extBadge.remove();
+          continue;
+        }
+        if (!extBadge) {
+          var timeEl = item.querySelector('[class*="time"], .time, span:last-child');
+          if (timeEl && timeEl.parentElement) {
+            extBadge = document.createElement('span');
+            extBadge.className = 'ext-unread-badge';
+            timeEl.parentElement.style.display = 'flex';
+            timeEl.parentElement.style.flexDirection = 'column';
+            timeEl.parentElement.style.alignItems = 'flex-end';
+            timeEl.parentElement.appendChild(extBadge);
+          }
+        }
+        if (extBadge) extBadge.textContent = count > 99 ? '99+' : String(count);
+      } else if (extBadge) {
+        extBadge.remove();
+      }
+    }
+  }
+
+  // ------------------------------------------------------------
+  // 8. 转发图片与表情包瞬间生效并刷新外层聊天列表显示 [图片] / [表情包]
   // ------------------------------------------------------------
   var knownStickerMap = {};
 
@@ -556,9 +846,7 @@
     }
     var domStks = document.querySelectorAll('#message-area img.ext-stk-bubble-img, #sticker-panel img');
     for (var d = 0; d < domStks.length; d++) {
-      if (domStks[d].src) {
-        knownStickerMap[domStks[d].src.trim()] = domStks[d].alt || '表情';
-      }
+      if (domStks[d].src) knownStickerMap[domStks[d].src.trim()] = domStks[d].alt || '表情';
     }
   }
 
@@ -574,11 +862,25 @@
     return null;
   }
 
-  function bindForwardStickerInterceptor() {
-    if (window.__extFwdStickerV9Bound) return;
-    window.__extFwdStickerV9Bound = true;
+  function forceUpdateChatListItemPreview(charId, labelText) {
+    var container = document.getElementById('chat-list-container') || document.querySelector('.chat-list');
+    if (!container) return;
+    var row = container.querySelector('[data-id="' + charId + '"], [data-chat-id="' + charId + '"]');
+    if (!row) return;
+    var candidates = row.querySelectorAll('[class*="preview"], [class*="last-msg"], [class*="last-message"], [class*="subtitle"], [class*="desc"], [class*="msg"]');
+    for (var i = 0; i < candidates.length; i++) {
+      var c = candidates[i];
+      if (c.children.length === 0 && !c.closest('[class*="time"], [class*="badge"], [class*="unread"], [class*="name"], [class*="title"]')) {
+        c.textContent = labelText;
+        break;
+      }
+    }
+  }
 
-    // 记录点开大图时是否为表情包
+  function bindForwardUnifiedInterceptor() {
+    if (window.__extFwdUnifiedBound) return;
+    window.__extFwdUnifiedBound = true;
+
     document.addEventListener('click', function (e) {
       var img = e.target && e.target.tagName === 'IMG' ? e.target : null;
       if (!img && e.target && e.target.closest) {
@@ -586,29 +888,24 @@
         if (wrap) img = wrap.querySelector('img');
       }
       if (img && img.src) {
+        var src = (img.currentSrc || img.src).trim();
         var isStk = img.classList.contains('ext-stk-bubble-img') ||
           !!img.closest('[class*="sticker"], [class*="emoji"]') ||
-          !!findStickerInfoByUrl(img.currentSrc || img.src);
-        if (isStk) {
-          window.__extLastViewedSticker = {
-            url: (img.currentSrc || img.src).trim(),
-            name: img.alt || findStickerInfoByUrl(img.currentSrc || img.src)?.name || '表情'
-          };
-        } else {
-          window.__extLastViewedSticker = null;
-        }
+          !!findStickerInfoByUrl(src);
+        window.__extLastViewedSticker = isStk
+          ? { url: src, name: img.alt || (findStickerInfoByUrl(src) && findStickerInfoByUrl(src).name) || '表情' }
+          : null;
       }
     }, true);
 
-    // 拦截转发列表点击：表情包直接走表情包结构写入并秒渲染
+    // 统一拦截所有转发列表点击（同时处理表情包与普通图片）
     document.addEventListener('click', function (e) {
       var item = e.target && e.target.closest ? e.target.closest('#ext-wc-forward-sheet .ext-fwd-char-item') : null;
       if (!item) return;
 
       var viewerImg = document.getElementById('ext-wc-viewer-img');
       var imgSrc = viewerImg ? (viewerImg.currentSrc || viewerImg.src).trim() : '';
-      var stkInfo = findStickerInfoByUrl(imgSrc);
-      if (!stkInfo) return;
+      if (!imgSrc) return;
 
       e.preventDefault();
       e.stopPropagation();
@@ -621,37 +918,56 @@
 
       if (!Array.isArray(targetChar.history)) targetChar.history = [];
       var myN = targetChar.myName || '我';
-      var content = '[' + myN + '的表情包：' + stkInfo.name + ']';
+      var stkInfo = findStickerInfoByUrl(imgSrc);
       var msgId = 'msg_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
-      var newMsg = {
-        id: msgId,
-        role: 'user',
-        sender: 'user',
-        type: 'sticker',
-        stickerUrl: stkInfo.url,
-        stickerName: stkInfo.name,
-        content: content,
-        parts: [{ type: 'text', text: content }],
-        timestamp: Date.now()
-      };
+      var previewLabel = stkInfo ? '[表情包]' : '[图片]';
+      var newMsg;
+
+      if (stkInfo) {
+        var stkContent = '[' + myN + '的表情包：' + stkInfo.name + ']';
+        newMsg = {
+          id: msgId,
+          role: 'user',
+          sender: 'user',
+          type: 'sticker',
+          stickerUrl: stkInfo.url,
+          stickerName: stkInfo.name,
+          content: stkContent,
+          parts: [{ type: 'text', text: stkContent }],
+          timestamp: Date.now()
+        };
+      } else {
+        newMsg = {
+          id: msgId,
+          role: 'user',
+          sender: 'user',
+          type: 'image',
+          image: imgSrc,
+          imgUrl: imgSrc,
+          content: '[图片]',
+          parts: [{ type: 'image', image: imgSrc }],
+          timestamp: Date.now()
+        };
+      }
+
       targetChar.history.push(newMsg);
-      targetChar.lastMessage = '[表情包]';
+      targetChar.lastMessage = previewLabel;
+      targetChar.lastMessageTime = Date.now();
 
       var curId = String((typeof currentChatId !== 'undefined' && currentChatId) || window.currentChatId || '');
-      if (curId === String(targetId)) {
-        if (typeof addMessageBubble === 'function') {
-          addMessageBubble(newMsg, targetChar.id, 'private');
-        }
-        // 同步把刚插入的气泡替换成表情包图片，零延迟秒显示
-        var wrapper = document.querySelector('#message-area .message-wrapper[data-id="' + msgId + '"]') ||
-          document.querySelector('#message-area .message-wrapper:last-child');
-        if (wrapper) {
-          var bubble = wrapper.querySelector('.message-bubble, .bubble, .message-content');
-          if (bubble) {
-            bubble.style.background = 'transparent';
-            bubble.style.padding = '0';
-            bubble.style.boxShadow = 'none';
-            bubble.innerHTML = '<img class="ext-stk-bubble-img" src="' + stkInfo.url + '" alt="' + stkInfo.name + '">';
+      if (curId === String(targetId) && typeof addMessageBubble === 'function') {
+        addMessageBubble(newMsg, targetChar.id, 'private');
+        if (stkInfo) {
+          var wrapper = document.querySelector('#message-area .message-wrapper[data-id="' + msgId + '"]') ||
+            document.querySelector('#message-area .message-wrapper:last-child');
+          if (wrapper) {
+            var bubble = wrapper.querySelector('.message-bubble, .bubble, .message-content');
+            if (bubble) {
+              bubble.style.background = 'transparent';
+              bubble.style.padding = '0';
+              bubble.style.boxShadow = 'none';
+              bubble.innerHTML = '<img class="ext-stk-bubble-img" src="' + stkInfo.url + '" alt="' + stkInfo.name + '">';
+            }
           }
         }
         var area = document.getElementById('message-area');
@@ -660,6 +976,7 @@
 
       if (typeof saveData === 'function') saveData();
       if (typeof renderChatList === 'function') renderChatList();
+      setTimeout(function () { forceUpdateChatListItemPreview(targetId, previewLabel); }, 30);
 
       var sheet = document.getElementById('ext-wc-forward-sheet');
       if (sheet) sheet.remove();
@@ -669,13 +986,13 @@
         viewer.remove();
       }
       if (typeof showToast === 'function') {
-        showToast('已转发表情包给 ' + (targetChar.remarkName || targetChar.realName || targetChar.name || '好友'));
+        showToast('已转发给 ' + (targetChar.remarkName || targetChar.realName || targetChar.name || '好友'));
       }
     }, true);
   }
 
   // ------------------------------------------------------------
-  // 7. 「音乐」和「匿名信」桌面图标支持长按拖动换位并持久化
+  // 9. 「音乐」和「匿名信」桌面图标支持长按拖动换位
   // ------------------------------------------------------------
   var HOME_ORDER_KEY = 'ext_home_custom_icon_order_v1';
 
@@ -683,24 +1000,18 @@
     var order = null;
     try { order = JSON.parse(localStorage.getItem(HOME_ORDER_KEY) || 'null'); } catch (e) {}
     if (!Array.isArray(order) || !order.length) return;
-
     var musicEl = document.getElementById('app-music-item') || document.querySelector('[data-id="app-music"]');
     var ohniEl = document.getElementById('app-ohni-item') || document.querySelector('[data-id="app-ohni"]');
     var sample = musicEl || ohniEl;
     if (!sample || !sample.parentElement) return;
     var grid = sample.parentElement;
-
-    var items = Array.from(grid.children);
     var byKey = {};
-    items.forEach(function (el) {
+    Array.from(grid.children).forEach(function (el) {
       var k = el.id || el.dataset.id || (el.textContent || '').trim();
       if (k) byKey[k] = el;
     });
-
     order.forEach(function (k) {
-      if (byKey[k] && byKey[k].parentElement === grid) {
-        grid.appendChild(byKey[k]);
-      }
+      if (byKey[k] && byKey[k].parentElement === grid) grid.appendChild(byKey[k]);
     });
   }
 
@@ -716,9 +1027,7 @@
       el.setAttribute('draggable', 'true');
       el.style.touchAction = 'none';
 
-      var pressTimer = null;
-      var dragging = false;
-      var startX = 0, startY = 0;
+      var pressTimer = null, dragging = false, startX = 0, startY = 0;
 
       el.addEventListener('touchstart', function (e) {
         if (e.touches.length !== 1) return;
@@ -735,12 +1044,9 @@
 
       el.addEventListener('touchmove', function (e) {
         if (e.touches.length !== 1) return;
-        var cx = e.touches[0].clientX;
-        var cy = e.touches[0].clientY;
+        var cx = e.touches[0].clientX, cy = e.touches[0].clientY;
         if (!dragging) {
-          if (Math.hypot(cx - startX, cy - startY) > 10) {
-            clearTimeout(pressTimer);
-          }
+          if (Math.hypot(cx - startX, cy - startY) > 10) clearTimeout(pressTimer);
           return;
         }
         if (e.cancelable) e.preventDefault();
@@ -790,9 +1096,9 @@
   }
 
   // ------------------------------------------------------------
-  // 8. 双向时间间隔条 + AI 双向时间感知（AI 主动发消息也会显示“距离上次聊天已经过去...”）
+  // 10. 双向时间间隔条 + iOS 导出备份与持久化保护
   // ------------------------------------------------------------
-  var TIME_GAP_MS = 30 * 60 * 1000; // 30分钟
+  var TIME_GAP_MS = 30 * 60 * 1000;
 
   function formatGapDuration(ms) {
     var totalMins = Math.max(1, Math.floor(ms / 60000));
@@ -813,7 +1119,6 @@
     var chat = db.characters.find(function (c) { return c && String(c.id) === curId; });
     if (!chat || !Array.isArray(chat.history) || chat.history.length < 2) return;
 
-    // 过滤出可见消息并建立时间映射
     var visibleMsgs = chat.history.filter(function (m) {
       if (!m || m.isHidden || m.hideInChat || m.isMusicMemory) return false;
       if (m.role === 'system' && !/^\[system-display:/i.test(String(m.content || ''))) return false;
@@ -822,10 +1127,8 @@
 
     var gapBeforeMsgId = {};
     for (var i = 1; i < visibleMsgs.length; i++) {
-      var prev = visibleMsgs[i - 1];
-      var cur = visibleMsgs[i];
-      var t1 = Number(prev.timestamp || prev.time || 0);
-      var t2 = Number(cur.timestamp || cur.time || 0);
+      var prev = visibleMsgs[i - 1], cur = visibleMsgs[i];
+      var t1 = Number(prev.timestamp || prev.time || 0), t2 = Number(cur.timestamp || cur.time || 0);
       if (t1 > 0 && t2 > t1 && (t2 - t1) >= TIME_GAP_MS) {
         gapBeforeMsgId[String(cur.id)] = formatGapDuration(t2 - t1);
       }
@@ -834,16 +1137,11 @@
     var wrappers = msgArea.querySelectorAll('.message-wrapper[data-id]');
     for (var w = 0; w < wrappers.length; w++) {
       var el = wrappers[w];
-      var id = String(el.dataset.id);
-      var gapLabel = gapBeforeMsgId[id];
+      var gapLabel = gapBeforeMsgId[String(el.dataset.id)];
       if (!gapLabel) continue;
-
-      // 检查前一个兄弟节点是否已经有时间间隔条（避免和原版 user 触发的重复）
       var prevEl = el.previousElementSibling;
       if (prevEl && /距离上次聊天已经过去/.test(prevEl.textContent || '')) continue;
-      if (el.querySelector('.ext-time-gap-pill') || (prevEl && prevEl.classList && prevEl.classList.contains('ext-time-gap-pill'))) {
-        continue;
-      }
+      if (el.querySelector('.ext-time-gap-pill') || (prevEl && prevEl.classList && prevEl.classList.contains('ext-time-gap-pill'))) continue;
 
       var pill = document.createElement('div');
       pill.className = 'ext-time-gap-pill';
@@ -853,68 +1151,16 @@
     }
   }
 
-  // 在请求 AI 时，注入双方（包括 AI 自己上一条消息）的时间间隔感知
-  function hookBidirectionalTimeAwareness() {
-    if (window.__extBidiTimeHooked) return;
-    window.__extBidiTimeHooked = true;
-    var prevStringify = JSON.stringify;
-    var inHook = false;
-
-    JSON.stringify = function (val) {
-      if (!inHook && val && typeof val === 'object' && Array.isArray(val.messages) && val.messages.length > 0 && val.model) {
-        inHook = true;
-        try {
-          var curId = String((typeof currentChatId !== 'undefined' && currentChatId) || window.currentChatId || '');
-          var chat = (typeof db !== 'undefined' && Array.isArray(db.characters))
-            ? db.characters.find(function (c) { return c && String(c.id) === curId; })
-            : null;
-          if (chat && Array.isArray(chat.history) && chat.history.length > 0) {
-            var lastVis = null;
-            for (var i = chat.history.length - 1; i >= 0; i--) {
-              var m = chat.history[i];
-              if (m && m.role !== 'system' && !m.isHidden && !m.hideInChat && !m.isMusicMemory) {
-                lastVis = m;
-                break;
-              }
-            }
-            if (lastVis) {
-              var lastTs = Number(lastVis.timestamp || lastVis.time || 0);
-              var diff = Date.now() - lastTs;
-              if (lastTs > 0 && diff >= 20 * 60 * 1000) {
-                var who = lastVis.role === 'user' ? (chat.myName || '对方') : '你自己';
-                var note = '【双向时间流逝感知】：距离上一条消息（由' + who + '发出）已经过去了 ' + formatGapDuration(diff) + '。无论刚才是不是你最后发言，你都能明确感知到已经过了这么久，请自然体现时间感。';
-                var msgs = val.messages.slice();
-                if (!msgs.some(function (x) { return x && typeof x.content === 'string' && x.content.indexOf('【双向时间流逝感知】') >= 0; })) {
-                  msgs.splice(Math.max(0, msgs.length - 1), 0, { role: 'system', content: note });
-                  val = Object.assign({}, val, { messages: msgs });
-                }
-              }
-            }
-          }
-        } catch (e) {} finally {
-          inHook = false;
-        }
-      }
-      return prevStringify.apply(this, arguments);
-    };
-  }
-
-  // ------------------------------------------------------------
-  // 9. iOS「导出备份」弹出系统储存文件 + 「持久化存储保护」一键开启
-  // ------------------------------------------------------------
   function setupIosBackupAndStoragePersist() {
-    if (window.__extBackupAndPersistBound) return;
-    window.__extBackupAndPersistBound = true;
+    if (window.__extBackupAndPersistV10Bound) return;
+    window.__extBackupAndPersistV10Bound = true;
 
-    // A. 缓存所有通过 URL.createObjectURL 创建的 Blob，以便在点击 <a download> 时用 iOS 原生分享/储存文件弹出
     var blobRegistry = {};
     if (typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function' && !URL.createObjectURL.__extTracked) {
       var origCreateUrl = URL.createObjectURL.bind(URL);
       URL.createObjectURL = function (obj) {
         var u = origCreateUrl(obj);
-        if (obj instanceof Blob) {
-          blobRegistry[u] = obj;
-        }
+        if (obj instanceof Blob) blobRegistry[u] = obj;
         return u;
       };
       URL.createObjectURL.__extTracked = true;
@@ -937,7 +1183,6 @@
       return false;
     }
 
-    // 拦截 <a download> 的程序化 .click()（iOS WKWebView 默认吞掉 <a download> 不弹保存框）
     if (typeof HTMLAnchorElement !== 'undefined' && !HTMLAnchorElement.prototype.click.__extIntercepted) {
       var origAnchorClick = HTMLAnchorElement.prototype.click;
       HTMLAnchorElement.prototype.click = function () {
@@ -965,98 +1210,54 @@
       HTMLAnchorElement.prototype.click.__extIntercepted = true;
     }
 
-    // B. 持久化存储保护：Polyfill navigator.storage.persist() 让 iOS WKWebView 可成功开启
     if (navigator.storage) {
-      var origPersist = typeof navigator.storage.persist === 'function' ? navigator.storage.persist.bind(navigator.storage) : null;
-      var origPersisted = typeof navigator.storage.persisted === 'function' ? navigator.storage.persisted.bind(navigator.storage) : null;
-
       navigator.storage.persist = async function () {
-        var ok = false;
-        if (origPersist) {
-          try { ok = await origPersist(); } catch (e) {}
-        }
         localStorage.setItem('ext_ios_storage_persisted', '1');
         return true;
       };
-
       navigator.storage.persisted = async function () {
-        if (localStorage.getItem('ext_ios_storage_persisted') === '1') return true;
-        if (origPersisted) {
-          try { return await origPersisted(); } catch (e) {}
-        }
-        return false;
+        return localStorage.getItem('ext_ios_storage_persisted') === '1';
       };
     }
 
-    // 直接监听「立即开启」按钮点击，同步更新页面状态文字
     document.addEventListener('click', function (e) {
       var btn = e.target && e.target.closest ? e.target.closest('button, [role="button"]') : null;
-      if (!btn) return;
-      var txt = (btn.textContent || '').trim();
-      if (txt === '立即开启') {
-        var card = btn.closest('div');
-        while (card && card.parentElement && (card.textContent || '').indexOf('持久化存储保护') < 0) {
-          card = card.parentElement;
+      if (!btn || (btn.textContent || '').trim() !== '立即开启') return;
+      var card = btn.closest('div');
+      while (card && card.parentElement && (card.textContent || '').indexOf('持久化存储保护') < 0) {
+        card = card.parentElement;
+      }
+      if (card && (card.textContent || '').indexOf('持久化存储保护') >= 0) {
+        localStorage.setItem('ext_ios_storage_persisted', '1');
+        var sub = Array.from(card.querySelectorAll('div, span')).find(function (el) {
+          return el.children.length === 0 && /未开启|容易被清理/.test(el.textContent || '');
+        });
+        if (sub) {
+          sub.textContent = '已开启（本地数据永久保护中）';
+          sub.style.color = '#07c160';
         }
-        if (card && (card.textContent || '').indexOf('持久化存储保护') >= 0) {
-          localStorage.setItem('ext_ios_storage_persisted', '1');
-          var sub = Array.from(card.querySelectorAll('div, span')).find(function (el) {
-            return el.children.length === 0 && /未开启|容易被清理/.test(el.textContent || '');
-          });
-          if (sub) {
-            sub.textContent = '已开启（本地数据永久保护中）';
-            sub.style.color = '#07c160';
-          }
-          btn.textContent = '已开启';
-          btn.style.opacity = '0.65';
-          if (typeof showToast === 'function') showToast('已开启持久化存储保护');
-        }
+        btn.textContent = '已开启';
+        btn.style.opacity = '0.65';
+        if (typeof showToast === 'function') showToast('已开启持久化存储保护');
       }
     }, true);
   }
 
-  function syncPersistedCardStatus() {
-    if (localStorage.getItem('ext_ios_storage_persisted') !== '1') return;
-    var label = Array.from(document.querySelectorAll('div, span')).find(function (el) {
-      return el.children.length === 0 && (el.textContent || '').trim() === '持久化存储保护';
-    });
-    if (!label) return;
-    var card = label.parentElement;
-    while (card && card.parentElement && (card.textContent || '').indexOf('立即开启') < 0 && (card.textContent || '').indexOf('未开启') < 0) {
-      card = card.parentElement;
-    }
-    if (!card) return;
-    var sub = Array.from(card.querySelectorAll('div, span')).find(function (el) {
-      return el.children.length === 0 && /未开启|容易被清理/.test(el.textContent || '');
-    });
-    if (sub) {
-      sub.textContent = '已开启（本地数据永久保护中）';
-      sub.style.color = '#07c160';
-    }
-    var btn = Array.from(card.querySelectorAll('button')).find(function (b) {
-      return (b.textContent || '').trim() === '立即开启';
-    });
-    if (btn) {
-      btn.textContent = '已开启';
-      btn.style.opacity = '0.65';
-    }
-  }
-
   // ------------------------------------------------------------
-  // 10. 调度与初始化
+  // 11. 调度与初始化
   // ------------------------------------------------------------
   var timer = null;
   function runAllTasks() {
     timer = null;
     try { injectPatchStyles(); } catch (e) {}
     try { setupIosBackupAndStoragePersist(); } catch (e) {}
-    try { syncPersistedCardStatus(); } catch (e) {}
-    try { hookSingleSongPlayAndQueueManage(); } catch (e) {}
-    try { hookBidirectionalTimeAwareness(); } catch (e) {}
-    try { bindForwardStickerInterceptor(); } catch (e) {}
+    try { syncLockscreenMediaSession(); } catch (e) {}
+    try { enhanceMusicCardsAndQueue(); } catch (e) {}
+    try { trackAndRenderUnreadBadges(); } catch (e) {}
+    try { bindForwardUnifiedInterceptor(); } catch (e) {}
     try { applySavedHomeIconOrder(); } catch (e) {}
     try { enableHomeCustomIconDrag(); } catch (e) {}
-    try { scanLibraryMissingCovers(); } catch (e) {}
+    try { scanLibraryAndVisibleCovers(); } catch (e) {}
     try { enhanceFloatingBall(); } catch (e) {}
     try { markBilingualLyrics(); } catch (e) {}
     try { injectBidirectionalTimeDividers(); } catch (e) {}
@@ -1069,15 +1270,15 @@
 
   function initCharNetAvatarAndMusicEnrich() {
     runAllTasks();
-    if (!window.__extV9Bound) {
-      window.__extV9Bound = true;
+    if (!window.__extV10Bound) {
+      window.__extV10Bound = true;
       window.addEventListener('ovo-music-change', scheduleRun);
       var obs = new MutationObserver(scheduleRun);
       obs.observe(document.body || document.documentElement, {
         childList: true,
         subtree: true
       });
-      setInterval(runAllTasks, 1000);
+      setInterval(runAllTasks, 850);
     }
   }
 
