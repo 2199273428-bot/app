@@ -94,6 +94,7 @@
       '#ovo-lumen-lyrics[data-ext-bilingual="1"] .mp-lyric-line[data-ext-foreign="1"]:has(+ .mp-lyric-line[data-ext-cn="1"][data-active]) { font-size: 18px !important; font-weight: 700 !important; color: #ffffff !important; }',
 
       '#music-floating-ball .music-float-title { max-width: 124px !important; overflow: hidden !important; white-space: nowrap !important; text-overflow: clip !important; display: inline-block !important; vertical-align: middle !important; }',
+      '.music-song-duration { display: none !important; }',
       '.ext-fb-marquee-track { display: inline-flex !important; white-space: nowrap !important; }',
       '.ext-fb-marquee-track.is-scrolling { animation: extFbMarquee var(--ext-fb-dur, 9s) linear infinite; }',
       '.ext-fb-marquee-seg { display: inline-block; white-space: nowrap; }',
@@ -339,7 +340,7 @@
           var res = d && d.results;
           if (!Array.isArray(res) || !res.length) return '';
           var targetN = norm(name);
-          var hit = res.find(function (it) { return norm(it.trackName) === targetN; }) || res[0];
+          var hit = res.find(function (it) { return norm(it.trackName) === targetN && (!artist || norm(it.artistName).indexOf(norm(artist)) >= 0); });
           var art = hit && hit.artworkUrl100;
           return isDirectImageUrl(art) ? art.replace('100x100bb', '400x400bb') : '';
         })
@@ -351,7 +352,7 @@
         window.MusicProviders.run('search', q, 'netease', { page: 1 })
           .then(function (res) {
             var list = (res && res.tracks) || [];
-            var hit = list.find(function (t) { return isDirectImageUrl(t.cover); });
+            var hit = list.find(function (t) { return isDirectImageUrl(t.cover) && norm(t.name) === norm(name) && (!artist || norm(String(t.artist)).indexOf(norm(artist)) >= 0); });
             return hit ? hit.cover : '';
           })
           .catch(function () { return ''; })
@@ -722,9 +723,9 @@
     if (!msg) return '';
     if (msg.musicTogether) return '[邀请你一起听]';
     if (msg.musicShare) return '[音乐]';
-    if (msg.fileCard && msg.fileCard.name) return '[文件] ' + String(msg.fileCard.name).trim();
-    if (msg.contactCard && msg.contactCard.name) return '[个人名片] ' + String(msg.contactCard.name).trim();
-    if (msg.location) return '[位置]';
+    if (msg.fileCard && msg.fileCard.name) return '[檔案]' + String(msg.fileCard.name).trim();
+    if (msg.contactCard && msg.contactCard.name) return '[個人名片]' + String(((typeof db !== 'undefined' && db.characters.find(function (c) { return c.id === msg.contactCard.charId; })) || {}).remarkName || msg.contactCard.name).trim();
+    if (msg.location) return '[位置]' + String(msg.location.name || '').trim();
 
     var raw = String(msg.content || msg.text || '').trim();
     if (!raw) return '';
@@ -769,6 +770,80 @@
         }
       }
     });
+  }
+
+  // 空时间戳自动移除
+  function dropEmptyDividers() {
+    var area = document.getElementById('message-area'); if (!area) return;
+    area.querySelectorAll('.time-divider').forEach(function (d) {
+      var n = d.nextElementSibling;
+      while (n && !n.classList.contains('time-divider') && getComputedStyle(n).display === 'none') n = n.nextElementSibling;
+      if (!n || n.classList.contains('time-divider')) d.remove();
+    });
+  }
+  var areaEl = document.getElementById('message-area');
+  if (areaEl) new MutationObserver(function () { setTimeout(dropEmptyDividers, 30); }).observe(areaEl, { childList: true });
+
+  // AI 隔了很久主动发消息时，也插入真实的时间提示（可多选删除）
+  var origAdd = window.addMessageBubble;
+  if (typeof origAdd === 'function') window.addMessageBubble = function (msg, chatId, chatType) {
+    try {
+      var chat = (chatType === 'group' ? db.groups : db.characters).find(function (c) { return c.id === chatId; });
+      var i = chat ? chat.history.indexOf(msg) : -1;
+      if (i > 0 && msg.role === 'assistant' && db.apiSettings.timePerceptionEnabled && Date.now() - msg.timestamp < 5000) {
+        var gap = msg.timestamp - chat.history[i - 1].timestamp;
+        if (gap > 30 * 60 * 1000) {
+          var note = { id: 'msg_visual_timesense_' + msg.timestamp, role: 'system', content: '[system-display:距离上次聊天已经过去 ' + formatTimeGap(gap) + ']', parts: [], timestamp: msg.timestamp - 2 };
+          chat.history.splice(i, 0, note);
+          chat.lastUserMessageTimestamp = msg.timestamp;
+          origAdd.call(this, note, chatId, chatType);
+        }
+      }
+    } catch (e) {}
+    return origAdd.apply(this, arguments);
+  };
+
+  // 键盘弹出时把聊天设置里的输入框顶上来
+  document.addEventListener('focusin', function (e) {
+    var t = e.target, scr = t.closest && t.closest('#chat-settings-screen');
+    if (!scr || !t.matches('textarea, input[type="text"]')) return;
+    var box = t.parentElement;
+    while (box && box !== scr && !/auto|scroll/.test(getComputedStyle(box).overflowY)) box = box.parentElement;
+    box = box || scr;
+    box.style.paddingBottom = '50vh';
+    setTimeout(function () { box.scrollTop += t.getBoundingClientRect().top - window.innerHeight * 0.22; }, 350);
+    t.addEventListener('blur', function () { box.style.paddingBottom = ''; }, { once: true });
+  });
+
+  // 直连网易云（走原生请求，避开跨域）
+  function netease(path) {
+    var http = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.CapacitorHttp;
+    if (!http) return Promise.resolve(null);
+    return Promise.race([
+      http.get({ url: 'https://music.163.com' + path, headers: { Referer: 'https://music.163.com/' } })
+        .then(function (r) { return typeof r.data === 'string' ? JSON.parse(r.data) : r.data; }),
+      new Promise(function (ok) { setTimeout(ok, 2500, null); })
+    ]).catch(function () { return null; });
+  }
+  window.__neteaseRandomPlaylists = function () {
+    return netease('/api/personalized/playlist?limit=30').then(function (d) {
+      return ((d && d.result) || []).sort(function () { return Math.random() - 0.5; }).slice(0, 4);
+    });
+  };
+  var mp = window.MusicProviders;
+  if (mp && mp.run) {
+    var origRun = mp.run;
+    mp.run = async function (op) {
+      var res = await origRun.apply(this, arguments);
+      if (op === 'search' && res && res.tracks) {
+        var list = res.tracks.filter(function (t) { return t.platform === 'netease' && /^\d+$/.test(String(t.id)); });
+        var d = list.length && await netease('/api/song/detail?ids=[' + list.map(function (t) { return t.id; }).join(',') + ']');
+        ((d && d.songs) || []).forEach(function (s) {
+          list.forEach(function (t) { if (String(t.id) === String(s.id) && s.album && s.album.picUrl) t.cover = s.album.picUrl.replace(/^http:/, 'https:') + '?param=300y300'; });
+        });
+      }
+      return res;
+    };
   }
 
   // 桌面重绘后，匿名信/音乐仍可点开
