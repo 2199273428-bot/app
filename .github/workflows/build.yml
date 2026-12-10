@@ -1752,41 +1752,47 @@ jobs:
                 return lines.join('\n');
               }
 
-              if (!window.__stringifyHooked) {
+                            if (!window.__stringifyHooked) {
                 var origStringify = JSON.stringify, inHook = false;
                 JSON.stringify = function(val) {
-                  if (!inHook && val && typeof val === 'object' && Array.isArray(val.messages) && val.messages.length > 0 && val.model) {
-                    inHook = true;
-                    try {
-                      var isTogetherReq = val.messages.some(function(m) {
-                        return m && m.role === 'system' && typeof m.content === 'string' && m.content.indexOf('开启“一起听”并实时聊天') >= 0;
-                      });
-                      var st = getExtTogetherState();
-                      var chat = isTogetherReq ? (st ? findCharById(st.charId) : getCurrentPrivateChat()) : getCurrentPrivateChat();
-                      var uNick = (chat && chat.userNickname) ? chat.userNickname : (chat && chat.myName ? chat.myName : '我');
-                      var cNick = (chat && chat.charNickname) ? chat.charNickname : (chat && chat.realName ? chat.realName : 'TA');
-                      var nextMsgs = val.messages.map(function(m) {
-                        if (m && typeof m.content === 'string') {
-                          var c = m.content.replace(/\{\{user_nickname\}\}/gi, uNick).replace(/\{\{char_nickname\}\}/gi, cNick);
-                          if (c !== m.content) return Object.assign({}, m, { content: c });
-                        }
-                        return m;
-                      });
-                      if (isTogetherReq) {
-                        var togNote = buildTogetherExclusiveNote(chat);
-                        if (togNote && !nextMsgs.some(function(m) { return m && typeof m.content === 'string' && m.content.indexOf('【一起听界面严格规则】') >= 0; })) {
-                          nextMsgs.splice(nextMsgs.length - 1, 0, { role: 'system', content: togNote });
-                        }
-                      } else {
-                        var extraNote = buildRealtimeAwarenessNote();
-                        if (extraNote && !nextMsgs.some(function(m) { return m && typeof m.content === 'string' && m.content.indexOf('【商店原生下单与代付指令】') >= 0; })) {
-                          nextMsgs.splice(nextMsgs.length - 1, 0, { role: 'system', content: extraNote });
-                        }
-                      }
-                      var cloned = Object.assign({}, val, { messages: nextMsgs });
-                      return origStringify.call(this, cloned);
-                    } catch (e) {} finally { inHook = false; }
+                  if (inHook || !val || typeof val !== 'object' || !val.model || !Array.isArray(val.messages) || !val.messages.length) {
+                    return origStringify.apply(this, arguments);
                   }
+                  inHook = true;
+                  try {
+                    var isTogetherReq = val.messages.some(function(m) {
+                      return m && m.role === 'system' && typeof m.content === 'string' && m.content.indexOf('开启“一起听”并实时聊天') >= 0;
+                    });
+                    var st = getExtTogetherState();
+                    var activeTog = !!(st && st.status === 'active' && st.charId);
+                    var chat = isTogetherReq ? (st ? findCharById(st.charId) : getCurrentPrivateChat()) : getCurrentPrivateChat();
+                    var uNick = (chat && chat.userNickname) ? chat.userNickname : (chat && chat.myName ? chat.myName : '我');
+                    var cNick = (chat && chat.charNickname) ? chat.charNickname : (chat && chat.realName ? chat.realName : 'TA');
+                    var nextMsgs = val.messages.map(function(m) {
+                      if (!m || typeof m.content !== 'string') return m;
+                      var c = m.content.replace(/\{\{user_nickname\}\}/gi, uNick).replace(/\{\{char_nickname\}\}/gi, cNick);
+                      if (!activeTog && !isTogetherReq) {
+                        if (/（Music听歌动态）|\(Music听歌动态\)/.test(c)) return null;
+                        c = c.replace(/【(?:Music 控歌|对方音乐主页与听歌品味|Music听歌动态|当前播放器实时状态|听歌状态|音乐状态|音乐播放器)[^】]*】[\s\S]*?(?=\n【|$)/g, '');
+                        c = c.split('\n').filter(function(line) {
+                          return !/(?:播放器|听歌状态|音乐状态).*(?:静止模式|暂停|正在播放|最后一条|循环|未播放)/.test(line);
+                        }).join('\n');
+                      }
+                      return c !== m.content ? Object.assign({}, m, { content: c }) : m;
+                    }).filter(Boolean);
+                    if (isTogetherReq) {
+                      var togNote = buildTogetherExclusiveNote(chat);
+                      if (togNote && !nextMsgs.some(function(m) { return m && typeof m.content === 'string' && m.content.indexOf('【一起听界面严格规则】') >= 0; })) {
+                        nextMsgs.splice(nextMsgs.length - 1, 0, { role: 'system', content: togNote });
+                      }
+                    } else {
+                      var extraNote = buildRealtimeAwarenessNote();
+                      if (extraNote && !nextMsgs.some(function(m) { return m && typeof m.content === 'string' && m.content.indexOf('【商店原生下单与代付指令】') >= 0; })) {
+                        nextMsgs.splice(nextMsgs.length - 1, 0, { role: 'system', content: extraNote });
+                      }
+                    }
+                    return origStringify.call(this, Object.assign({}, val, { messages: nextMsgs }));
+                  } catch (e) {} finally { inHook = false; }
                   return origStringify.apply(this, arguments);
                 };
                 window.__stringifyHooked = true;
