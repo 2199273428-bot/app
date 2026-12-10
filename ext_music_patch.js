@@ -2,8 +2,8 @@
 // MiniPhone 完整整合扩展补丁 (ext_music_patch.js)
 // ============================================================
 (function () {
-  if (window.__extMusicPatchV17Loaded) return;
-  window.__extMusicPatchV17Loaded = true;
+  if (window.__extMusicPatchV18Loaded) return;
+  window.__extMusicPatchV18Loaded = true;
 
   var DEFAULT_SVG_PREFIX = 'data:image/svg+xml';
   var IDLE_LOCKSCREEN_ICON = 'https://i.postimg.cc/WbKN356r/IMG-9990.jpg';
@@ -18,12 +18,12 @@
   );
 
   // ------------------------------------------------------------
-  // 1. 样式补丁（输入栏层级、匿名箱滚动、双语歌词、悬浮球轮播、队列高亮）
+  // 1. 样式补丁（输入栏层级、匿名箱滚动、双语歌词、悬浮球轮播、队列按钮）
   // ------------------------------------------------------------
   function injectPatchStyles() {
-    if (document.getElementById('ext-music-patch-v17-style')) return;
+    if (document.getElementById('ext-music-patch-v18-style')) return;
     var style = document.createElement('style');
-    style.id = 'ext-music-patch-v17-style';
+    style.id = 'ext-music-patch-v18-style';
     style.textContent = [
       '#chat-room-screen, #chat-screen, #message-area {',
       '  overflow-x: hidden !important;',
@@ -144,9 +144,9 @@
   }
 
   // ------------------------------------------------------------
-  // 2. 封面真实地址解包 + 精确双键缓存 + 4路并发抓取
+  // 2. 封面真实地址解包 + 精确双键缓存 + 4路并发抓取（含全球曲库）
   // ------------------------------------------------------------
-  var COVER_CACHE_KEY = 'ext_ovo_cover_map_v17';
+  var COVER_CACHE_KEY = 'ext_ovo_cover_map_v18';
   var coverMap = {};
   try {
     coverMap = JSON.parse(localStorage.getItem(COVER_CACHE_KEY) || '{}') || {};
@@ -215,7 +215,7 @@
     var q = (String(name || '') + ' ' + cleanArtist).trim();
     if (q) {
       tasks.push(
-        fetch('https://itunes.apple.com/search?term=' + encodeURIComponent(q) + '&entity=song&limit=2&country=CN')
+        fetch('https://itunes.apple.com/search?term=' + encodeURIComponent(q) + '&entity=song&limit=3')
           .then(function (r) { return r.ok ? r.json() : null; })
           .then(function (d) {
             var res = d && d.results;
@@ -227,24 +227,22 @@
           })
           .catch(function () { return ''; })
       );
-      tasks.push(
-        fetch('https://music.163.com/api/search/get/web?s=' + encodeURIComponent(q) + '&type=1&limit=3')
-          .then(function (r) { return r.ok ? r.json() : null; })
-          .then(function (d) {
-            var songs = d && d.result && d.result.songs;
-            if (!Array.isArray(songs) || !songs.length) return '';
-            var targetN = norm(name);
-            var hit = songs.find(function (s) { return norm(s.name) === targetN; }) || songs[0];
-            var pic = hit && hit.album && hit.album.picUrl;
-            return isDirectImageUrl(pic) ? pic.replace(/^http:/, 'https:') + '?param=300y300' : '';
-          })
-          .catch(function () { return ''; })
-      );
+      if (window.MusicProviders && typeof window.MusicProviders.run === 'function') {
+        tasks.push(
+          window.MusicProviders.run('search', q, 'netease', { page: 1 })
+            .then(function (res) {
+              var list = (res && res.tracks) || [];
+              var hit = list.find(function (t) { return isDirectImageUrl(t.cover); });
+              return hit ? hit.cover : '';
+            })
+            .catch(function () { return ''; })
+        );
+      }
     }
     if (!tasks.length) return Promise.resolve('');
     return new Promise(function (resolve) {
       var settled = 0, done = false;
-      var timer = setTimeout(function () { if (!done) { done = true; resolve(''); } }, 3000);
+      var timer = setTimeout(function () { if (!done) { done = true; resolve(''); } }, 3500);
       tasks.forEach(function (p) {
         p.then(function (url) {
           if (!done && isDirectImageUrl(url)) { done = true; clearTimeout(timer); resolve(url); }
@@ -430,7 +428,7 @@
 
   // ------------------------------------------------------------
   // 4. 严格隔离：非“一起听”状态下彻底禁止 AI 感知听歌与控制播放器
-  //    并自动清理历史中残留的未一起听状态污染
+  //    但保留（Music一起听记忆）以便退出一起听后 404 聊天仍记得一起听对话
   // ------------------------------------------------------------
   function isInActiveTogether() {
     return !!(window.__extTogetherState && window.__extTogetherState.status === 'active' && window.__extTogetherState.charId);
@@ -468,15 +466,12 @@
             if (!isInActiveTogether()) {
               var cleanedMsgs = val.messages.filter(function (m) {
                 if (!m || typeof m.content !== 'string') return true;
-                if (m.content.indexOf('【Music 控歌与一起听实时指令】') >= 0) return false;
-                if (m.content.indexOf('【对方音乐主页与听歌品味】') >= 0) return false;
-                if (m.content.indexOf('（Music听歌动态）') >= 0) return false;
-                if (m.content.indexOf('（Music互动记录）') >= 0) return false;
+                if (/Music 控歌|对方音乐主页与听歌品味|Music听歌动态|Music互动记录|当前播放器实时状态/.test(m.content)) {
+                  return false;
+                }
                 return true;
               });
-              if (cleanedMsgs.length !== val.messages.length) {
-                val = Object.assign({}, val, { messages: cleanedMsgs });
-              }
+              val = Object.assign({}, val, { messages: cleanedMsgs });
             }
           } catch (e) {} finally {
             inPrivacyHook = false;
@@ -488,7 +483,7 @@
   }
 
   // ------------------------------------------------------------
-  // 5. AI 分享卡片点击跳转确认 + 封面 + 队列切歌不丢列表 + 歌单添加
+  // 5. AI 分享卡片微信样式跳转确认 + 封面 + 队列切歌不丢列表 + 歌单添加
   // ------------------------------------------------------------
   function enhanceMusicCardsAndQueue() {
     var msgArea = document.getElementById('message-area');
@@ -527,7 +522,7 @@
       }
     }
 
-    // 拦截点击聊天里的音乐分享卡片：弹出确认后再跳转播放
+    // 拦截点击聊天里的音乐分享卡片：弹出微信样式确认弹窗后再跳转播放
     if (!window.__extMusicCardClickConfirmBound) {
       window.__extMusicCardClickConfirmBound = true;
       document.addEventListener('click', function (e) {
@@ -545,10 +540,28 @@
         var covImg = card.querySelector('.wx-music-cover');
         var covSrc = covImg ? covImg.src : '';
 
-        if (!confirm('是否跳转到音乐播放《' + tName + '》？')) return;
-        if (typeof window.__playMusicByMeta === 'function') {
-          window.__playMusicByMeta({ name: tName, artist: tArt, cover: covSrc });
-        }
+        var old = document.getElementById('ext-wx-jump-confirm');
+        if (old) old.remove();
+        var ov = document.createElement('div');
+        ov.id = 'ext-wx-jump-confirm';
+        ov.style.cssText = 'position:fixed;inset:0;z-index:100020;background:rgba(0,0,0,0.45);display:flex;align-items:center;justify-content:center;padding:24px;';
+        ov.innerHTML =
+          '<div style="width:100%;max-width:300px;background:#ffffff;border-radius:12px;overflow:hidden;box-shadow:0 8px 28px rgba(0,0,0,0.18);text-align:center;">' +
+            '<div style="padding:26px 20px 24px;font-size:16px;font-weight:500;color:#191919;line-height:1.5;">是否跳转到音乐播放《' + tName.replace(/</g, '&lt;') + '》？</div>' +
+            '<div style="display:flex;border-top:1px solid #e5e5e5;height:48px;">' +
+              '<button type="button" id="ext-jump-cancel" style="flex:1;border:0;background:transparent;font-size:16px;font-weight:500;color:#191919;border-right:1px solid #e5e5e5;cursor:pointer;">取消</button>' +
+              '<button type="button" id="ext-jump-ok" style="flex:1;border:0;background:transparent;font-size:16px;font-weight:600;color:#576b95;cursor:pointer;">继续</button>' +
+            '</div>' +
+          '</div>';
+        document.body.appendChild(ov);
+        ov.querySelector('#ext-jump-cancel').onclick = function () { ov.remove(); };
+        ov.addEventListener('click', function (ev) { if (ev.target === ov) ov.remove(); });
+        ov.querySelector('#ext-jump-ok').onclick = function () {
+          ov.remove();
+          if (typeof window.__playMusicByMeta === 'function') {
+            window.__playMusicByMeta({ name: tName, artist: tArt, cover: covSrc });
+          }
+        };
       }, true);
     }
 
@@ -706,12 +719,11 @@
     var myName = chat.myName || '我';
     var orderTagRe = /[\[【［]\s*[^\[\]】］]+?(?:为[^\[\]】］]+?下单了|向[^\[\]】］]+?发起了代付请求)\s*[:：]\s*[^\[\]】］]+?[\]】］]/;
 
-    for (var i = chat.history.length - 1; i >= Math.max(0, chat.history.length - 30); i--) {
+    for (var i = chat.history.length - 1; i >= Math.max(0, chat.history.length - 120); i--) {
       var m = chat.history[i];
       if (!m || typeof m.content !== 'string' || m.role === 'system') continue;
       var txt = m.content.trim();
 
-      // 情况 A：编辑保存后外层括号丢失的纯参数行
       if (/^(?:即时送达|30分钟后送达|普通快递[^|]*|自提口令[^|]*)\s*\|\s*\d+(?:\.\d+)?\s*\|\s*.+$/.test(txt)) {
         m.content = '[' + charName + '为' + myName + '下单了：' + txt + ']';
         if (Array.isArray(m.parts)) m.parts = [{ type: 'text', text: m.content }];
@@ -719,7 +731,6 @@
         continue;
       }
 
-      // 情况 B：AI 把聊天气泡前缀和下单卡片合并在了一条消息里（会导致渲染出空气泡）
       var inner = txt.replace(/^\[[^\[\]：:]+?的消息[：:]\s*([\s\S]+?)\]$/, '$1').trim();
       var match = inner.match(orderTagRe);
       if (match) {
@@ -807,7 +818,7 @@
   var notifSeq = 1;
   function patchNotifications() {
     var ln = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications;
-    if (ln && typeof ln.schedule === 'function' && !ln.__extPatchedV17) {
+    if (ln && typeof ln.schedule === 'function' && !ln.__extPatchedV18) {
       var origSchedule = ln.schedule.bind(ln);
       ln.schedule = function (options) {
         if (options && Array.isArray(options.notifications)) {
@@ -827,7 +838,7 @@
         }
         return origSchedule(options);
       };
-      ln.__extPatchedV17 = true;
+      ln.__extPatchedV18 = true;
     }
   }
 
@@ -1091,8 +1102,8 @@
   }
 
   function bindForwardUnifiedInterceptor() {
-    if (window.__extFwdUnifiedV17Bound) return;
-    window.__extFwdUnifiedV17Bound = true;
+    if (window.__extFwdUnifiedV18Bound) return;
+    window.__extFwdUnifiedV18Bound = true;
 
     document.addEventListener('click', function (e) {
       var item = e.target && e.target.closest ? e.target.closest('#ext-wc-forward-sheet .ext-fwd-char-item') : null;
@@ -1229,8 +1240,8 @@
   }
 
   function setupIosBackupAndStoragePersist() {
-    if (window.__extBackupAndPersistV17Bound) return;
-    window.__extBackupAndPersistV17Bound = true;
+    if (window.__extBackupAndPersistV18Bound) return;
+    window.__extBackupAndPersistV18Bound = true;
 
     var blobRegistry = {};
     if (typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function' && !URL.createObjectURL.__extTracked) {
@@ -1321,11 +1332,11 @@
   }
 
   // ------------------------------------------------------------
-  // 11. 桌面图标排序持久化 + 切后台黑屏恢复 + 教程秒注入 + 自定义菜单刷新 + 匿名箱收提问API
+  // 11. 桌面图标排序持久化（落点坐标重排防弹回）
   // ------------------------------------------------------------
   function setupHomeIconPersistence() {
-    if (window.__extHomeIconOrderV17Bound) return;
-    window.__extHomeIconOrderV17Bound = true;
+    if (window.__extHomeIconOrderV18Bound) return;
+    window.__extHomeIconOrderV18Bound = true;
 
     function getIconKey(el) {
       if (!el) return '';
@@ -1337,7 +1348,7 @@
 
     function applySavedHomeOrder() {
       try {
-        var saved = JSON.parse(localStorage.getItem('ext_home_icon_order_v17') || 'null');
+        var saved = JSON.parse(localStorage.getItem('ext_home_icon_order_v18') || 'null');
         if (!Array.isArray(saved) || !saved.length) return;
         var grids = document.querySelectorAll('#home-screen .app-grid, #home-screen .desktop-grid, .home-grid');
         grids.forEach(function (grid) {
@@ -1357,21 +1368,39 @@
       } catch (e) {}
     }
 
-    function saveCurrentHomeOrder() {
+    function saveCurrentHomeOrder(grid) {
       try {
-        var grid = document.querySelector('#home-screen .app-grid, #home-screen .desktop-grid, .home-grid');
+        if (!grid) grid = document.querySelector('#home-screen .app-grid, #home-screen .desktop-grid, .home-grid');
         if (!grid) return;
         var keys = Array.from(grid.children).map(getIconKey).filter(Boolean);
         if (keys.length >= 2) {
-          localStorage.setItem('ext_home_icon_order_v17', JSON.stringify(keys));
+          localStorage.setItem('ext_home_icon_order_v18', JSON.stringify(keys));
         }
       } catch (e) {}
     }
 
     document.addEventListener('touchend', function (e) {
-      if (e.target && e.target.closest && e.target.closest('#home-screen')) {
-        setTimeout(saveCurrentHomeOrder, 120);
-        setTimeout(saveCurrentHomeOrder, 450);
+      var draggedItem = e.target && e.target.closest ? e.target.closest('#app-ohni-item, #app-music-item, [data-id="app-ohni"], [data-id="app-music"]') : null;
+      var touch = e.changedTouches && e.changedTouches[0];
+      if (draggedItem && touch && draggedItem.parentElement) {
+        var grid = draggedItem.parentElement;
+        var hitEls = document.elementsFromPoint ? document.elementsFromPoint(touch.clientX, touch.clientY) : [];
+        var dropTarget = hitEls.find(function (el) {
+          return el !== draggedItem && el.parentElement === grid && !draggedItem.contains(el);
+        });
+        if (dropTarget) {
+          var rect = dropTarget.getBoundingClientRect();
+          if (touch.clientX > rect.left + rect.width / 2) {
+            dropTarget.insertAdjacentElement('afterend', draggedItem);
+          } else {
+            dropTarget.insertAdjacentElement('beforebegin', draggedItem);
+          }
+          saveCurrentHomeOrder(grid);
+        }
+        setTimeout(applySavedHomeOrder, 60);
+        setTimeout(applySavedHomeOrder, 260);
+      } else if (e.target && e.target.closest && e.target.closest('#home-screen')) {
+        setTimeout(function () { saveCurrentHomeOrder(); }, 120);
       }
     }, true);
 
@@ -1380,9 +1409,24 @@
     window.__extApplySavedHomeOrder = applySavedHomeOrder;
   }
 
+  // ------------------------------------------------------------
+  // 12. 切后台黑屏恢复 + 教程秒注入 + 自定义菜单刷新 + 加载更早消息/调试滚动修复 + 匿名箱收提问API
+  // ------------------------------------------------------------
+  function unlockAndRepaintMessageArea() {
+    var area = document.getElementById('message-area');
+    if (!area) return;
+    area.style.overflowY = 'auto';
+    area.style.touchAction = 'pan-y';
+    area.style.pointerEvents = 'auto';
+    area.style.webkitTransform = 'translateZ(0)';
+    void area.offsetHeight;
+    area.style.webkitTransform = '';
+    if (typeof scheduleUpgradeBubbles === 'function') scheduleUpgradeBubbles();
+  }
+
   function setupResumeRecoveryAndUiTriggers() {
-    if (window.__extResumeAndTriggersV17Bound) return;
-    window.__extResumeAndTriggersV17Bound = true;
+    if (window.__extResumeAndTriggersV18Bound) return;
+    window.__extResumeAndTriggersV18Bound = true;
 
     // 切后台切回防黑屏恢复
     document.addEventListener('visibilitychange', function () {
@@ -1396,7 +1440,6 @@
       }
     });
 
-    // 教程页点击零延迟注入 + 自定义菜单「完成」立即刷新面板 + 匿名箱「收提问」调用 API
     document.addEventListener('click', function (e) {
       var target = e.target;
       if (!target || !target.closest) return;
@@ -1424,7 +1467,17 @@
         }, 30);
       }
 
-      // 匿名箱（Oh!匿）点击「收提问」直接调用 API 生成提问（支持 user 与 AI 箱子）
+      // 加载更早消息 / 退出消息调试窗后解除滚动锁定并强制重绘上方下单卡片
+      var actionBtn = target.closest('button, [role="button"], .load-more-btn, [id*="load-more"], [class*="modal"] button');
+      if (actionBtn) {
+        var bTxt = (actionBtn.textContent || '').trim();
+        if (/加载更早|更早消息|关闭|取消|保存|完成|确定/.test(bTxt) || actionBtn.closest('[id*="debug"], [class*="debug"], [id*="edit-msg"]')) {
+          setTimeout(unlockAndRepaintMessageArea, 40);
+          setTimeout(unlockAndRepaintMessageArea, 240);
+        }
+      }
+
+      // 匿名箱（Oh!匿）点击「收提问」单次防抖调用 API 生成提问（兼容 user 与 AI 提问箱）
       var ohniBtn = target.closest('#ohni-standalone-screen button, #ohni-standalone-screen [role="button"]');
       if (ohniBtn && /收提问/.test((ohniBtn.textContent || '').trim())) {
         e.preventDefault();
@@ -1449,13 +1502,13 @@
         return c && [c.remarkName, c.realName, c.name, c.charNickname].filter(Boolean).some(function (n) {
           return headerText.indexOf(n) >= 0;
         });
-      }) || chars[0] || null;
+      }) || null;
 
       var isUserBox = !targetChar || /我的提问箱|user/i.test(headerText) ||
         (db && db.userProfile && db.userProfile.name && headerText.indexOf(db.userProfile.name + ' 的提问箱') >= 0);
 
       var ownerName = isUserBox
-        ? ((db && db.userProfile && db.userProfile.name) || (targetChar && targetChar.myName) || '我')
+        ? ((db && db.userProfile && db.userProfile.name) || (chars[0] && chars[0].myName) || '我')
         : (targetChar.realName || targetChar.name || 'TA');
 
       var charContext = chars.slice(0, 5).map(function (c) {
@@ -1500,35 +1553,74 @@
 
       if (!Array.isArray(items) || !items.length) throw new Error('未解析到提问内容');
 
-      // 写入 ohni 数据存储（兼容 db.ohniData / localStorage）
       var targetOwnerId = isUserBox ? 'user' : String(targetChar.id);
-      if (typeof db !== 'undefined') {
-        if (!db.ohniData || typeof db.ohniData !== 'object') db.ohniData = { questions: [], boxes: {} };
-        if (!Array.isArray(db.ohniData.questions)) db.ohniData.questions = [];
-        items.forEach(function (it, idx) {
-          db.ohniData.questions.unshift({
-            id: 'q_' + Date.now() + '_' + idx,
-            boxId: targetOwnerId,
-            targetId: targetOwnerId,
-            to: ownerName,
-            from: it.sender || ('匿名网友#' + Math.floor(1000 + Math.random() * 9000)),
-            sender: it.sender || ('匿名网友#' + Math.floor(1000 + Math.random() * 9000)),
-            question: String(it.question || '').trim(),
-            content: String(it.question || '').trim(),
-            answer: '',
-            status: 'pending',
-            createdAt: Date.now() + idx,
-            time: Date.now() + idx
-          });
+      var nowTs = Date.now();
+      var newEntries = items.map(function (it, idx) {
+        var senderName = it.sender || ('匿名网友#' + Math.floor(1000 + Math.random() * 9000));
+        var qText = String(it.question || '').trim();
+        return {
+          id: 'q_' + nowTs + '_' + idx,
+          boxId: targetOwnerId,
+          targetId: targetOwnerId,
+          charId: isUserBox ? '' : targetOwnerId,
+          to: ownerName,
+          toName: ownerName,
+          from: senderName,
+          sender: senderName,
+          author: senderName,
+          question: qText,
+          text: qText,
+          content: qText,
+          answer: '',
+          reply: '',
+          status: 'pending',
+          answered: false,
+          createdAt: nowTs + idx,
+          timestamp: nowTs + idx,
+          time: nowTs + idx
+        };
+      });
+
+      if (typeof db !== 'undefined' && db) {
+        Object.keys(db).forEach(function (k) {
+          if (/ohni|ask|anon|box/i.test(k) && db[k] && typeof db[k] === 'object') {
+            if (Array.isArray(db[k].questions)) db[k].questions = newEntries.concat(db[k].questions);
+            else if (Array.isArray(db[k].inbox)) db[k].inbox = newEntries.concat(db[k].inbox);
+            else if (Array.isArray(db[k])) db[k] = newEntries.concat(db[k]);
+          }
         });
-        if (typeof saveData === 'function') await saveData();
+        if (!db.ohniData) db.ohniData = { questions: [] };
+        db.ohniData.questions = newEntries.concat(db.ohniData.questions || []);
       }
 
-      if (window.OhniApp && typeof window.OhniApp.render === 'function') {
-        window.OhniApp.render();
-      } else if (typeof window.renderOhni === 'function') {
-        window.renderOhni();
-      }
+      try {
+        for (var lsIdx = 0; lsIdx < localStorage.length; lsIdx++) {
+          var lsKey = localStorage.key(lsIdx);
+          if (!lsKey || !/ohni|ask|anon|box/i.test(lsKey)) continue;
+          var parsed = JSON.parse(localStorage.getItem(lsKey) || 'null');
+          if (!parsed || typeof parsed !== 'object') continue;
+          var touched = false;
+          if (Array.isArray(parsed)) {
+            parsed = newEntries.concat(parsed);
+            touched = true;
+          } else {
+            if (Array.isArray(parsed.questions)) { parsed.questions = newEntries.concat(parsed.questions); touched = true; }
+            if (Array.isArray(parsed.inbox)) { parsed.inbox = newEntries.concat(parsed.inbox); touched = true; }
+            if (parsed.boxes && parsed.boxes[targetOwnerId]) {
+              var bx = parsed.boxes[targetOwnerId];
+              if (Array.isArray(bx.inbox)) { bx.inbox = newEntries.concat(bx.inbox); touched = true; }
+              if (Array.isArray(bx.questions)) { bx.questions = newEntries.concat(bx.questions); touched = true; }
+            }
+          }
+          if (touched) localStorage.setItem(lsKey, JSON.stringify(parsed));
+        }
+      } catch (e) {}
+
+      if (typeof saveData === 'function') await saveData();
+      if (window.OhniApp && typeof window.OhniApp.render === 'function') window.OhniApp.render();
+      else if (typeof window.renderOhni === 'function') window.renderOhni();
+      else if (typeof window.initOhni === 'function') window.initOhni();
+
       if (typeof showToast === 'function') showToast('收到 ' + items.length + ' 条新匿名提问');
     } catch (err) {
       if (typeof showToast === 'function') showToast((err && err.message) || '收提问失败');
@@ -1539,7 +1631,7 @@
   }
 
   // ------------------------------------------------------------
-  // 12. 轻量定时同步（移除全局 MutationObserver 彻底消除卡顿）
+  // 13. 轻量定时同步（无全局 MutationObserver，防止卡顿）
   // ------------------------------------------------------------
   var timer = null;
   function runAllTasks() {
@@ -1571,8 +1663,8 @@
 
     setTimeout(function () {
       runAllTasks();
-      if (!window.__extV17Bound) {
-        window.__extV17Bound = true;
+      if (!window.__extV18Bound) {
+        window.__extV18Bound = true;
         window.addEventListener('ovo-music-change', scheduleRun);
         setInterval(runAllTasks, 2200);
       }
