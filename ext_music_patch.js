@@ -712,8 +712,7 @@
       window.createMessageBubbleElement.__orderHookedV21 = true;
     }
   }
-
-  // ------------------------------------------------------------
+    // ------------------------------------------------------------
   // 7. 聊天列表外显精准标签（[邀请你一起听] [音乐] [外卖] [礼物] [转账] [红包] [亲属卡]）
   // ------------------------------------------------------------
   function formatSpecialChatListPreview(msg) {
@@ -722,17 +721,28 @@
     if (msg.musicShare) return '[音乐]';
     // 檔案 / 名片 / 位置 的预览只由 chat_list.js（fix_patch.js）生成，这里不再改写，避免来回覆盖
     if (msg.fileCard || msg.contactCard || msg.location) return '';
-    if (window.__chatListSpecialSummary && window.__chatListSpecialSummary(msg)) return '';
 
     var raw = String(msg.content || msg.text || '').trim();
-    if (!raw) return '';
     var inner = raw.replace(/^\[[^\[\]：:]+?的消息[：:]\s*([\s\S]+?)\]$/, '$1').trim();
+
+    // 亲属卡优先拦截（覆盖原生/其他补丁的“2000元；留言：...”格式），列表统一只显示 [亲属卡]
+    if (
+      msg.familyCard ||
+      msg.type === 'family_card' ||
+      msg.cardType === 'family_card' ||
+      /亲属卡|FAMILY_/i.test(inner) ||
+      /^\d+(?:\.\d+)?\s*元\s*[；;，,]\s*留言\s*[:：]/.test(inner)
+    ) {
+      return '[亲属卡]';
+    }
+
+    if (window.__chatListSpecialSummary && window.__chatListSpecialSummary(msg)) return '';
+    if (!inner) return '';
 
     if (/邀请你一起听|@@MUSIC_TOGETHER\b/i.test(inner)) return '[邀请你一起听]';
     if (/分享了歌曲|@@MUSIC_SHARE\b/i.test(inner)) return '[音乐]';
     if (/为你下单了|为[^\[\]]+?下单了[：:]|发起了代付请求|即时送达|30分钟后送达|普通快递|自提口令/.test(inner)) return '[外卖]';
     if (/送给[^\[\]]+?礼物|赠送了礼物|您有一份礼物|@@GIFT\b/i.test(inner)) return '[礼物]';
-    if (/亲属卡|FAMILY_/i.test(inner)) return '[亲属卡]';
     if (/转账/.test(inner)) return '[转账]';
     if (/红包/.test(inner)) return '[红包]';
     return '';
@@ -756,13 +766,16 @@
         targetLabel = formatSpecialChatListPreview(m);
         break;
       }
-      if (!targetLabel) return;
 
       var candidates = item.querySelectorAll('[class*="preview"], [class*="last-msg"], [class*="last-message"], [class*="subtitle"], [class*="desc"], [class*="msg"]');
       for (var j = 0; j < candidates.length; j++) {
         var c = candidates[j];
         if (c.children.length === 0 && !c.closest('[class*="time"], [class*="badge"], [class*="unread"], [class*="name"], [class*="title"]')) {
-          if (c.textContent !== targetLabel) c.textContent = targetLabel;
+          var resolved = targetLabel;
+          if (!resolved && /^\d+(?:\.\d+)?\s*元\s*[；;，,]\s*留言\s*[:：]/.test((c.textContent || '').trim())) {
+            resolved = '[亲属卡]';
+          }
+          if (resolved && c.textContent !== resolved) c.textContent = resolved;
           break;
         }
       }
