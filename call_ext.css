@@ -1,0 +1,32 @@
+
+/* ===== 通话悬浮窗 + 缩小按钮 ===== */
+.vc-floating-window {
+    width: 76px; height: auto; box-sizing: border-box;
+    flex-direction: column; align-items: center;
+    background: #fff; border-radius: 14px; cursor: pointer;
+    box-shadow: 0 4px 18px rgba(0,0,0,.22);
+    user-select: none; -webkit-user-select: none;
+    transition: width .2s, border-radius .2s;
+}
+.vc-floating-window .vc-float-avatar { width: 76px; height: 76px; pointer-events: none; }
+.vc-floating-window .vc-float-timer {
+    position: static; padding: 3px 0 5px; text-shadow: none;
+    font: 11px/14px -apple-system, sans-serif; font-variant-numeric: tabular-nums; color: #333;
+}
+.vc-float-phone { display: none; fill: #2fbd5b; pointer-events: none; }
+.vc-floating-window.vc-float-voice { height: 76px; justify-content: center; }
+.vc-float-voice .vc-float-avatar { display: none; }
+.vc-float-voice .vc-float-phone { display: block; width: 32px; height: 32px; }
+.vc-float-voice .vc-float-timer { color: #2fbd5b; font-size: 14px; line-height: 18px; padding: 5px 0 0; }
+
+/* 收到边上 */
+.vc-floating-window.vc-tuck-left, .vc-floating-window.vc-tuck-right { width: 42px; }
+.vc-floating-window.vc-tuck-left { border-radius: 0 14px 14px 0; }
+.vc-floating-window.vc-tuck-right { border-radius: 14px 0 0 14px; }
+.vc-floating-window[class*="vc-tuck"] .vc-float-avatar { width: 30px; height: 30px; border-radius: 50%; margin-top: 6px; }
+.vc-floating-window[class*="vc-tuck"] .vc-float-timer { font-size: 9px; }
+.vc-floating-window.vc-float-voice[class*="vc-tuck"] { height: 52px; }
+.vc-float-voice[class*="vc-tuck"] .vc-float-phone { width: 20px; height: 20px; }
+
+.vc-minimize-btn { background: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; z-index: 2; }
+.vc-minimize-btn svg { width: 24px; height: 24px; fill: none; }
