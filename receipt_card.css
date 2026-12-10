@@ -1,0 +1,319 @@
+/* ========================== 自动日夜变量 ========================== */
+@media (prefers-color-scheme: light) {
+  :root {
+    --receipt-bg: #fff;
+    --receipt-gradient-start: #Ffcf33;
+    --receipt-gradient-end: #E3DFD7;
+    --receipt-price-bg: #fff;
+    --receipt-text: rgba(0, 0, 0, 0.9);
+    --receipt-sub: #888;
+    --receipt-card-border: #e5e5e5;
+    --receipt-green: #07c160;
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --receipt-bg: #2c2c2c;
+    --receipt-gradient-start: #FED161;
+    --receipt-gradient-end: #E3DFD7;
+    --receipt-price-bg: #fff;
+    --receipt-text: #000;
+    --receipt-sub: #888;
+    --receipt-card-border: #5e5e5e;
+    --receipt-item-text: #fff;
+    --receipt-section-title: #000;
+    --receipt-price-label: #888;
+    --receipt-btn-text: #000;
+    --receipt-btn-bg: #FED161;
+    --receipt-green: #07c160;
+  }
+}
+
+/* ========================== 代付卡片外层容器 ========================== */
+.receipt-bubble {
+  background-color: var(--receipt-bg) !important;
+  width: 220px !important;
+  height: 250px !important;
+  padding: 10px 0 0 0 !important;
+  margin: 0 8px;
+  position: relative !important;
+  filter: none !important;
+  box-shadow: none !important;
+  border: none !important;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif !important;
+  color: var(--receipt-text);
+  overflow: hidden;
+  border-radius: 3px !important;
+  display: flex;
+  flex-direction: column;
+}
+
+/* 盾牌交易保障 */
+.receipt-bubble::before {
+  content: "交易保障";
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  color: var(--receipt-green);
+  font-size: 11px;
+  line-height: 19px;
+  padding-left: 14px;
+  background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%2307c160'%3E%3Cpath fill='%2307c160' d='M19.97 8.685v-.8a2.74 2.74 0 0 0-.83-2a2.88 2.88 0 0 0-1.23-.71v-.37a2.768 2.768 0 0 0-.82-2a2.82 2.82 0 0 0-2-.8H8.92a2.8 2.8 0 0 0-2.81 2.77v.37a2.88 2.88 0 0 0-1.23.71a2.74 2.74 0 0 0-.82 2v.8a4 4 0 0 0-2.06 3.5v5.84a4.07 4.07 0 0 0 4.08 4h11.84a4.07 4.07 0 0 0 4.08-4v-5.84a4 4 0 0 0-2.03-3.47m-3.09 5.28a2.781 2.781 0 0 1-2.8 2.78H9.97a2.81 2.81 0 0 1-2.62-1.725a2.76 2.76 0 0 1-.21-1.085v-1a.75.75 0 0 1 1.5 0v1a1.27 1.27 0 0 0 .38.9c.248.244.582.381.93.38h4.11a1.32 1.32 0 0 0 .92-.38a1.22 1.22 0 0 0 .38-.9v-1a.75.75 0 1 1 1.5 0zm1.59-5.78a3.08 3.08 0 0 0-.53 0H6.1a3 0 0 0-.52 0v-.3a1.23 1.23 0 0 1 .38-.9a1.32 1.32 0 0 1 .92-.38h10.28c.348 0 .682.136.93.38a1.27 1.27 0 0 1 .38.9z'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: left center;
+  background-size: 12px 12px;
+  z-index: 10;
+}
+
+.receipt-header,
+.receipt-dots,
+.receipt-item-qty,
+.receipt-bubble::after,
+.receipt-status-icon,
+.receipt-total-label {
+  display: none !important;
+}
+
+.receipt-footer {
+  visibility: hidden !important;
+  position: static !important;
+  height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+.pay-status-text {
+  visibility: visible !important;
+  display: flex !important;
+  justify-content: center !important;
+  align-items: center !important;
+  position: absolute !important;
+  bottom: 30px !important;
+  left: 24px !important;
+  right: 24px !important;
+  height: 28px !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  color: var(--receipt-text) !important;
+  z-index: 50 !important;
+  pointer-events: none !important;
+}
+
+/* 口令区 */
+.receipt-pickup-code {
+  visibility: visible !important;
+  display: block !important;
+  text-align: center !important;
+  line-height: 28px !important;
+  position: absolute !important;
+  bottom: 30px !important;
+  left: 24px !important;
+  right: 24px !important;
+  height: 28px !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  color: var(--receipt-text) !important;
+  z-index: 60 !important;
+  pointer-events: none !important;
+  background: transparent !important;
+  border: none !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  box-shadow: none !important;
+}
+.receipt-pickup-code::before {
+  display: none !important;
+  content: none !important;
+}
+.receipt-pickup-code::first-letter {
+  font-size: 0 !important;
+  color: transparent !important;
+}
+
+.receipt-actions {
+  visibility: visible !important;
+  display: flex !important;
+  position: absolute !important;
+  bottom: 30px !important;
+  left: 24px !important;
+  right: 24px !important;
+  height: 28px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  opacity: 0 !important;
+  z-index: 100 !important;
+}
+.receipt-action-btn {
+  flex: 1;
+  height: 100% !important;
+  border: none !important;
+  background: transparent !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  cursor: pointer !important;
+}
+
+/* 商品列表 */
+.receipt-items {
+  padding: 0 75px 0 10px !important;
+  box-sizing: border-box !important;
+  display: block !important;
+  position: relative !important;
+  height: 52px !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+}
+.receipt-item-row {
+  display: inline-block !important;
+  vertical-align: middle !important;
+  margin-right: -14px !important;
+  margin-bottom: 0 !important;
+}
+.receipt-item-name {
+  color: var(--receipt-sub) !important;
+  font-size: 12px !important;
+  display: inline-block !important;
+  vertical-align: middle !important;
+  max-width: 105px !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  line-height: 18px !important;
+  padding-right: 0 !important;
+}
+.receipt-item-row:first-child .receipt-item-name::before {
+  content: "";
+  display: inline-block;
+  vertical-align: middle;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background-image: url('shturl.cc/O49xGhSVDWujeLgYPDL0sO1urbEm3Y2IWKV9V');
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  margin-right: 2px;
+  position: relative;
+  top: -1px;
+}
+.receipt-item-row:not(:first-child) .receipt-item-name::before {
+  display: none !important;
+}
+
+/* 黄底金额区块 */
+.receipt-total-section {
+  flex: 1;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: space-between !important;
+  align-items: stretch !important;
+  background: linear-gradient(to bottom, var(--receipt-gradient-start), var(--receipt-gradient-end)) !important;
+  border-radius: 3px !important;
+  margin: 8px 12px !important;
+  padding: 12px !important;
+  border: none !important;
+}
+.receipt-total-price {
+  background-color: var(--receipt-price-bg) !important;
+  border-radius: 8px !important;
+  padding: 12px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  font-weight: 900 !important;
+  font-size: 22px !important;
+  color: var(--receipt-text) !important;
+}
+
+/* 通用伪元素占位容器 */
+.receipt-items::after {
+  display: block;
+  position: absolute;
+  bottom: 0;
+  left: 10px;
+  color: var(--receipt-text);
+  font-size: 14px;
+  font-weight: 600;
+  text-align: left;
+  white-space: normal !important;
+}
+.receipt-total-section::before {
+  display: block;
+  color: var(--receipt-text);
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 10px;
+  text-align: center !important;
+  width: 100% !important;
+}
+.receipt-total-price::before {
+  display: block;
+  color: var(--receipt-sub);
+  font-size: 11px;
+  font-weight: normal;
+  margin-bottom: 4px;
+}
+.receipt-total-price::after {
+  content: "" !important;
+  display: flex !important;
+  justify-content: center !important;
+  align-items: center !important;
+  background-color: var(--receipt-gradient-start);
+  width: 100%;
+  height: 28px !important;
+  margin-top: 8px;
+  border-radius: 4px;
+}
+
+/* -------- 三种卡片文案状态 -------- */
+/* 1.代付请求 */
+.receipt-bubble.pay-request .receipt-items::after { content: "Hi～请帮我代付一下吧～"; }
+.receipt-bubble.pay-request .receipt-total-section::before { content: "发起订单代付请求"; }
+.receipt-bubble.pay-request .receipt-total-price::before { content: "需付款"; }
+
+/* 2.带口令分享礼物订单 */
+.receipt-bubble:has(.receipt-pickup-code) .receipt-items::after { content: "为你准备了一份神秘礼物～"; }
+.receipt-bubble:has(.receipt-pickup-code) .receipt-total-section::before { content: "分享了订单"; }
+.receipt-bubble:has(.receipt-pickup-code) .receipt-total-price::before { content: "已付款"; }
+.receipt-bubble:has(.receipt-pickup-code) .receipt-total-price::after { content: "" !important; }
+
+/* 3.普通为你下单 */
+.receipt-bubble:not(.pay-request):not(:has(.receipt-pickup-code)) .receipt-items::after { content: "为你下单了什么，来看看吧～"; }
+.receipt-bubble:not(.pay-request):not(:has(.receipt-pickup-code)) .receipt-total-section::before { content: "分享了订单"; }
+.receipt-bubble:not(.pay-request):not(:has(.receipt-pickup-code)) .receipt-total-price::before { content: "已付款"; }
+.receipt-bubble:not(.pay-request):not(:has(.receipt-pickup-code)) .receipt-total-price::after {
+  content: "查看订单" !important;
+  color: var(--receipt-text);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.receipt-bubble:not(.pay-request) .pay-status-text {
+  display: none !important;
+}
+
+/* 气泡尖角尾巴 */
+.message-wrapper.sent .receipt-bubble::before {
+   right: -12px !important;
+}
+.message-wrapper.received .receipt-bubble::before {
+   left: -12px !important;
+}
+.receipt-bubble {
+    overflow: visible !important;
+}
+.message-wrapper.sent .receipt-bubble::before,
+.message-wrapper.received .receipt-bubble::before {
+    content: '';
+    position: absolute;
+    top: 10px !important;
+    width: 16px !important;
+    height: 16px !important;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%232c2c2c' stroke='%232c2c2c' stroke-width='1' stroke-linejoin='round' d='M6 3Q7 5.5 10.5 7Q11.2 8 10.5 8.5Q7.5 10.5 6 13Z'/%3E%3C/svg%3E") !important;
+    background-repeat: no-repeat;
+    z-index: 0;
+}
+.message-wrapper.received .receipt-bubble::before {
+    transform: scaleX(-1) !important;
+}
