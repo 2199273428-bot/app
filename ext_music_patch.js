@@ -720,9 +720,9 @@
     if (!msg) return '';
     if (msg.musicTogether) return '[邀请你一起听]';
     if (msg.musicShare) return '[音乐]';
-    if (msg.fileCard && msg.fileCard.name) return '[檔案]' + String(msg.fileCard.name).trim();
-    if (msg.contactCard && msg.contactCard.name) return '[個人名片]' + String(((typeof db !== 'undefined' && db.characters.find(function (c) { return c.id === msg.contactCard.charId; })) || {}).remarkName || msg.contactCard.name).trim();
-    if (msg.location) return '[位置]' + String(msg.location.name || '').trim();
+    // 檔案 / 名片 / 位置 的预览只由 chat_list.js（fix_patch.js）生成，这里不再改写，避免来回覆盖
+    if (msg.fileCard || msg.contactCard || msg.location) return '';
+    if (window.__chatListSpecialSummary && window.__chatListSpecialSummary(msg)) return '';
 
     var raw = String(msg.content || msg.text || '').trim();
     if (!raw) return '';
