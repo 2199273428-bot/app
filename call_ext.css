@@ -1,5 +1,4 @@
-
-/* ===== 通话悬浮窗 + 缩小按钮 ===== */
+/* ===== 通话悬浮窗 + 缩小按钮（含等待页） ===== */
 .vc-floating-window {
     width: 76px; height: auto; box-sizing: border-box;
     flex-direction: column; align-items: center;
@@ -30,3 +29,19 @@
 
 .vc-minimize-btn { background: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; z-index: 2; }
 .vc-minimize-btn svg { width: 24px; height: 24px; fill: none; }
+
+/* 等待页面左上角缩小按钮 */
+.vc-wait-min-btn {
+    display: none;
+    position: fixed;
+    top: calc(env(safe-area-inset-top, 12px) + 12px);
+    left: 16px;
+    width: 38px;
+    height: 38px;
+    border: none;
+    padding: 0;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    z-index: 10002;
+}
