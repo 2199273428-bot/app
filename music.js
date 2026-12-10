@@ -2070,9 +2070,14 @@ ${wbSnippet}${cotSnippet}${mem404 ? `【你们在微信(404)近期的聊天记�
         ui.searchError = '';
         renderApp();
         try {
-            const res = await MusicProviders.run('search', q, db.musicSettings.source || 'netease', { page: 1 });
+                        const res = await MusicProviders.run('search', q, db.musicSettings.source || 'netease', { page: 1 });
             if (seq !== searchReqSeq || !ui.searchQuery.trim()) return;
             ui.searchResults = rememberTracks(res.tracks || []);
+            if (typeof window.__extBackfillTrackListCovers === 'function') {
+                window.__extBackfillTrackListCovers(ui.searchResults, () => {
+                    if (seq === searchReqSeq && ui.subView === 'search') renderApp();
+                });
+            }
             if (typeof window.__extBackfillTrackListCovers === 'function') {
                 window.__extBackfillTrackListCovers(ui.searchResults, () => {
                     if (seq === searchReqSeq && ui.subView === 'search') renderApp();
@@ -4184,7 +4189,7 @@ ${wbSnippet}${cotSnippet}${mem404 ? `【你们在微信(404)近期的聊天记�
         return rememberTracks(res.tracks || []);
     };
 
-    window.__playMusicByMeta = async function (meta) {
+         window.__playMusicByMeta = async function (meta) {
         if (!meta) return;
         initMusicModule();
         ui.hasEnteredMusic = true;
@@ -4192,25 +4197,35 @@ ${wbSnippet}${cotSnippet}${mem404 ? `【你们在微信(404)近期的聊天记�
         ui.playerOpen = true;
         ui.playerAnimateIn = true;
         ui.playerMode = 'vinyl';
-        if (meta.platform && meta.trackId && findTrack(`${meta.platform}:${meta.trackId}`)) {
-            const k = `${meta.platform}:${meta.trackId}`;
+        const unifiedCov = typeof window.__extGetUnifiedCover === 'function'
+            ? window.__extGetUnifiedCover(meta.name, meta.artist, meta.cover)
+            : (meta.cover || '');
+        const applyCoverAndPlay = (targetTrack) => {
+            if (unifiedCov) targetTrack.cover = unifiedCov;
+            else if (typeof window.__extRequestTrackCover === 'function') {
+                window.__extRequestTrackCover(targetTrack.name, targetTrack.artist, targetTrack.cover, (url) => {
+                    targetTrack.cover = url;
+                    if (MusicPlayer.current()?.key === targetTrack.key) syncPlaybackDomInPlace();
+                });
+            }
+            const k = targetTrack.key;
             const q = libData().queue.includes(k) ? libData().queue.slice() : [k, ...libData().queue];
             void MusicPlayer.play(k, { queue: q, index: q.indexOf(k) });
             renderApp();
+        };
+        if (meta.platform && meta.trackId && findTrack(`${meta.platform}:${meta.trackId}`)) {
+            applyCoverAndPlay(findTrack(`${meta.platform}:${meta.trackId}`));
             return;
         }
         const found = await window.__searchOnlineMusicFn(`${meta.name || ''} ${meta.artist || ''}`);
         if (found[0]) {
-            const k = found[0].key;
-            const q = libData().queue.includes(k) ? libData().queue.slice() : [k, ...libData().queue];
-            void MusicPlayer.play(k, { queue: q, index: q.indexOf(k) });
-            renderApp();
+            applyCoverAndPlay(found[0]);
         } else {
             showToastMsg('暂未找到可播放音源');
         }
     };
 
-    window.__openMusicTogetherWith = function (charId, invMeta) {
+         window.__openMusicTogetherWith = function (charId, invMeta) {
         initMusicModule();
         ui.hasEnteredMusic = true;
         screenEl.classList.add('active');
