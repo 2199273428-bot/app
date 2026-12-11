@@ -1186,6 +1186,31 @@
       } catch (e) { spyLog.push('spy安装失败 ' + e.message); }
       var ok = await orig.apply(this, arguments);
       var lenAfter = c0 && c0.history ? c0.history.length : -1;
+      // ===== 兜底：付款/订单都成功了，但聊天里没有小票 → 按订单补写一条 =====
+      var patched = '否';
+      try {
+        if (ok && opts && opts.recipientId && opts.recipientId !== 'self' && opts.deliveryType !== 'pay-for-me') {
+          var cNow = (db.characters || []).find(function (c) { return c.id === opts.recipientId; });
+          var od = ((db.shopBag && db.shopBag.orders) || []).find(function (o) { return o.recipientId === opts.recipientId && Date.now() - o.createdAt < 20000; });
+          if (cNow && od) {
+            if (!Array.isArray(cNow.history)) cNow.history = [];
+            var has = cNow.history.some(function (m) { return typeof m.content === 'string' && /下单了[：:]/.test(m.content) && (m.timestamp || 0) >= od.createdAt - 15000; });
+            if (!has) {
+              var dn = { instant: '即时送达', standard: '普通快递，预计2-4天送达' }[od.deliveryType] || '30分钟后送达';
+              if (od.deliveryType === 'pickup') dn = '自提口令: ' + (od.pickupCode || '');
+              var itemsStr = (od.items || []).map(function (i) { return i.name + ' x' + i.qty; }).join(', ');
+              var content = '[' + cNow.myName + '为' + cNow.realName + '下单了：' + dn + '|' + Number(od.paid != null ? od.paid : od.total).toFixed(2) + '|' + itemsStr + ']';
+              var now = Date.now();
+              var msg = { id: 'msg_' + now + '_fb' + Math.random().toString(36).slice(2, 5), role: 'user', content: content, parts: [{ type: 'text', text: content }], timestamp: now };
+              cNow.history.push(msg);
+              patched = '是(已补写)';
+              if (currentChatId === cNow.id && currentChatType === 'private' && typeof addMessageBubble === 'function') { try { addMessageBubble(msg, cNow.id, 'private'); } catch (e) {} }
+              try { await saveData(); } catch (e) { patched = '补写后保存失败:' + e.message; }
+              try { if (typeof shopRefreshChatList === 'function') shopRefreshChatList(); } catch (e) {}
+            } else { patched = '不需要(已有)'; }
+          } else { patched = '找不到订单/角色'; }
+        }
+      } catch (e) { patched = '补写出错:' + e.message; }
       var arrSame = (arr0 === db.characters);
       var c1now = (db.characters || []).find(function (c) { return opts && c.id === opts.recipientId; });
       var objSame = (c0 === c1now);
@@ -1208,7 +1233,8 @@
               '\n聊天记录条数(现在): ' + h.length + '\n最后一条: ' + last +
               '\n页面卡片数: ' + dom + ' / 气泡数: ' + wrappers +
               '\n当前聊天id==收件人: ' + (currentChatId === opts.recipientId) +
-              '\n数据库里有小票: ' + inDb +
+              '\n数据库里有小票: ' + inDb + '\n兜底补写: ' + patched +
+              '\n下单函数: ' + (typeof window.shopPushUserMsg === 'function' ? ('len' + String(window.shopPushUserMsg).length + (/history\.push/.test(String(window.shopPushUserMsg)) ? ' 含push' : ' 无push')) : '不存在') +
               '\n间谍记录: ' + (spyLog.length ? spyLog.join('\n').slice(0, 700) : '无') +
               '\n当前页面: ' + Array.prototype.map.call(document.querySelectorAll('.screen.active'), function (s) { return s.id; }).join(','));
           } catch (e) { alert('诊断出错: ' + e.message); }
