@@ -222,3 +222,57 @@ add('www/css/modules/video_call.css', fs.readFileSync('call_ext.css', 'utf8'));
 edit('www/js/modules/chat_ai_call.js', /const messages = \[\];/, m => `systemPrompt += '\\n【挂断】你可以按角色性格和剧情自行决定结束这通电话（例如生气、有急事、道别完了）。要挂断时，先说完要说的话，再单独一行输出：[' + chat.realName + '挂断了通话]。没有理由时不要挂断。\\n';\n    ` + m);
 
 console.log('修补完成');
+// ---------- 修复 iOS 弹出键盘时输入栏被顶到最上方 ----------
+edit('www/index.html', /<\/body>/i, () => `<script id="ext-ios-keyboard-fix">
+(function () {
+  function syncChatViewport() {
+    const area = document.getElementById('message-area');
+    if (!area || !area.parentElement) return;
+    const screen = area.parentElement;
+    const inputWrap = area.nextElementSibling;
+    const vv = window.visualViewport;
+    const active = document.activeElement;
+    const isTyping = active && screen.contains(active) && /^(INPUT|TEXTAREA)$/.test(active.tagName);
+    const kbOpen = isTyping || (vv && window.innerHeight - vv.height > 120);
+
+    if (kbOpen && vv) {
+      screen.style.setProperty('position', 'fixed', 'important');
+      screen.style.setProperty('top', '0px', 'important');
+      screen.style.setProperty('left', '0px', 'important');
+      screen.style.setProperty('right', '0px', 'important');
+      screen.style.setProperty('bottom', 'auto', 'important');
+      screen.style.setProperty('height', vv.height + 'px', 'important');
+      screen.style.setProperty('display', 'flex', 'important');
+      screen.style.setProperty('flex-direction', 'column', 'important');
+      screen.style.setProperty('overflow', 'hidden', 'important');
+
+      area.style.setProperty('flex', '1 1 0%', 'important');
+      area.style.setProperty('min-height', '0px', 'important');
+      area.style.setProperty('overflow-y', 'auto', 'important');
+
+      if (inputWrap) {
+        inputWrap.style.setProperty('position', 'relative', 'important');
+        inputWrap.style.setProperty('top', 'auto', 'important');
+        inputWrap.style.setProperty('bottom', 'auto', 'important');
+        inputWrap.style.setProperty('transform', 'none', 'important');
+        inputWrap.style.setProperty('flex-shrink', '0', 'important');
+      }
+      window.scrollTo(0, 0);
+    } else {
+      ['position', 'top', 'left', 'right', 'bottom', 'height', 'display', 'flex-direction', 'overflow']
+        .forEach(p => screen.style.removeProperty(p));
+      ['flex', 'min-height', 'overflow-y'].forEach(p => area.style.removeProperty(p));
+      if (inputWrap) {
+        ['position', 'top', 'bottom', 'transform', 'flex-shrink'].forEach(p => inputWrap.style.removeProperty(p));
+      }
+    }
+  }
+
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', syncChatViewport);
+    window.visualViewport.addEventListener('scroll', syncChatViewport);
+  }
+  document.addEventListener('focusin', () => setTimeout(syncChatViewport, 60));
+  document.addEventListener('focusout', () => setTimeout(syncChatViewport, 120));
+})();
+</script>\n</body>`);
