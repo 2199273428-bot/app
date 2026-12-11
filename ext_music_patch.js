@@ -1093,3 +1093,64 @@
     initCharNetAvatarAndMusicEnrich();
   }
 })();
+
+// ============================================================
+// iOS 原生导出补丁：WKWebView 里 <a download> 不会真的保存文件，
+// 这里把带 download 的 blob/data 链接改成「写入缓存 + 系统分享面板（可存储到“文件”）」
+// ============================================================
+(function () {
+  if (window.__nativeDownloadHooked) return;
+  window.__nativeDownloadHooked = true;
+
+  var blobMap = {};
+  var origCreate = URL.createObjectURL;
+  URL.createObjectURL = function (obj) {
+    var u = origCreate.apply(URL, arguments);
+    try { if (obj instanceof Blob) blobMap[u] = obj; } catch (e) {}
+    return u;
+  };
+
+  function cap() { return window.Capacitor; }
+  function isNative() { var c = cap(); return !!(c && typeof c.isNativePlatform === 'function' && c.isNativePlatform()); }
+  function plugins() { var c = cap(); return (c && c.Plugins) || {}; }
+  function toast(m) { try { if (typeof showToast === 'function') showToast(m); } catch (e) {} }
+
+  function toBlob(href) {
+    if (blobMap[href]) return Promise.resolve(blobMap[href]);
+    return fetch(href).then(function (r) { return r.blob(); });
+  }
+  function toBase64(blob) {
+    return new Promise(function (resolve, reject) {
+      var fr = new FileReader();
+      fr.onload = function () { resolve(String(fr.result).split(',')[1] || ''); };
+      fr.onerror = function () { reject(fr.error); };
+      fr.readAsDataURL(blob);
+    });
+  }
+
+  function saveAndShare(href, name) {
+    var P = plugins();
+    if (!P.Filesystem || !P.Share) return Promise.reject(new Error('缺少 Filesystem/Share 插件'));
+    var safe = String(name || ('export_' + Date.now())).replace(/[\\\/:*?"<>|]/g, '_');
+    return toBlob(href).then(toBase64).then(function (b64) {
+      return P.Filesystem.writeFile({ path: safe, data: b64, directory: 'CACHE' });
+    }).then(function (r) {
+      return P.Share.share({ title: safe, url: r.uri, dialogTitle: '保存文件' });
+    });
+  }
+
+  var origClick = HTMLAnchorElement.prototype.click;
+  HTMLAnchorElement.prototype.click = function () {
+    var a = this, name = a.getAttribute('download');
+    if (name !== null && isNative() && /^(blob:|data:)/.test(a.href || '')) {
+      saveAndShare(a.href, name || a.download).catch(function (e) {
+        var msg = String((e && e.message) || e || '');
+        if (/cancel/i.test(msg)) return;
+        console.warn('原生导出失败:', e);
+        toast('保存失败：' + msg.slice(0, 40));
+      });
+      return;
+    }
+    return origClick.apply(this, arguments);
+  };
+})();
