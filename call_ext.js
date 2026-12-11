@@ -5,17 +5,8 @@
     const MIN_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 3.5l7 7M10.5 4.5v6h-6M20.5 20.5l-7-7M13.5 19.5v-6h6"/></svg>';
     const PHONE_SVG = '<svg class="vc-float-phone" viewBox="0 0 24 24"><path d="M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/></svg>';
 
-    // 获取等待连接画面层及其隐藏的父容器
-    function getConnectingLayers() {
-        const main = document.getElementById('vc-status-main');
-        if (!main) return {};
-        let screen = main.parentElement;
-        while (screen && screen.parentElement && screen.offsetHeight < window.innerHeight * 0.7) {
-            screen = screen.parentElement;
-        }
-        const modal = screen && screen.parentElement && screen.parentElement !== document.body ? screen.parentElement : screen;
-        return { screen, modal };
-    }
+    // 只认等待页本身，不再往上找父容器（以前会误藏整个 App，导致黑屏）
+    const getLoading = () => document.getElementById('vc-scene-loading');
 
     function ensureWaitMinBtn() {
         let btn = document.getElementById('vc-wait-min-btn');
@@ -36,7 +27,7 @@
 
     function syncWaitMinBtn() {
         const btn = ensureWaitMinBtn();
-        const { screen } = getConnectingLayers();
+        const screen = getLoading();
         const show = !!(M.state.isCallActive && !M.state.connectedAt && !M.state.isMinimized && screen && screen.style.display !== 'none');
         btn.style.display = show ? 'flex' : 'none';
     }
@@ -49,6 +40,19 @@
         if (r < 0.95) return 'rejected';   // 10% 拒绝
         return 'busy';                     // 5% 忙线
     };
+
+    // 对方 10 分钟内答应过会接，就一定接通；以最近一次表态为准
+    function promisedToAnswer(chat) {
+        const yes = /打给我|打过来|打来吧|你打吧|我接|接你的?(电话|视频|语音)|等你的?(电话|视频|打)/;
+        const no = /不接|接不了|没法接|不方便|别打|不要打|先别|晚点再打/;
+        const recent = (chat.history || []).filter(m => m.role === 'assistant' && Date.now() - m.timestamp < 600000);
+        for (let i = recent.length - 1; i >= 0; i--) {
+            const text = String(recent[i].content || '').replace(/<thinking>[\s\S]*?<\/thinking>/g, '');
+            if (no.test(text)) return false;
+            if (yes.test(text)) return true;
+        }
+        return false;
+    }
 
     M.runConnectionSequence = async function (chat, type, isIncoming) {
         const seq = this.state.callSeq;
@@ -63,7 +67,7 @@
         syncWaitMinBtn();
 
         if (!isIncoming) {
-            const result = this.rollCallResult();
+            const result = promisedToAnswer(chat) ? 'answered' : this.rollCallResult();
             say('正在连线中...', 'HANDSHAKE_INIT');
             await sleep(1500);
             if (!alive()) return;
@@ -190,10 +194,11 @@
         el.classList.toggle('vc-float-voice', this.state.callType === 'voice');
         if (typeof origMin === 'function') origMin.call(this);
 
-        // 确保等待页的容器也一并收起
-        const { screen, modal } = getConnectingLayers();
-        if (screen) screen.style.display = 'none';
-        if (modal) modal.style.display = 'none';
+        // 等待页和通话页都收起
+        ['vc-scene-loading', 'vc-scene-call'].forEach(id => {
+            const scene = document.getElementById(id);
+            if (scene) { scene.classList.add('vc-hidden'); scene.style.display = 'none'; }
+        });
         syncWaitMinBtn();
 
         el.style.display = 'flex';
@@ -204,10 +209,11 @@
         M.state.isMinimized = false;
         const el = document.getElementById('vc-floating-window');
         if (el) el.style.display = 'none';
-        const { screen, modal } = getConnectingLayers();
-        if (modal) modal.style.display = '';
+        const screen = getLoading();
         if (!M.state.connectedAt && screen) {
-            screen.style.display = '';
+            screen.classList.remove('vc-hidden');
+            screen.style.display = 'flex';
+            screen.style.opacity = 1;
             syncWaitMinBtn();
             return true;
         }
