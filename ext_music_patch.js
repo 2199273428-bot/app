@@ -636,7 +636,12 @@
     var prefix = m[1].trim();
     var body = m[2].trim();
     var parts = body.split(/[|｜]/).map(function (s) { return s.trim(); }).filter(Boolean);
-    if (parts.length === 2) {
+    var isPayRequest = /发起了代付请求$/.test(prefix);
+    if (isPayRequest) {
+      // 代付请求本来就是「金额|商品清单」两段，不能补成 下单 的三段格式，否则小票会把“即时送达”当成金额
+      if (parts.length >= 3 && /^(?:即时送达|30分钟后送达|普通快递[^|]*|自提口令[^|]*)$/.test(parts[0])) parts.shift();
+      if (parts.length >= 1) parts[0] = parts[0].replace(/[^\d.]/g, '') || parts[0];
+    } else if (parts.length === 2) {
       var amt = parts[0].replace(/[^\d.]/g, '') || '38';
       parts = ['即时送达', amt, parts[1]];
     } else if (parts.length >= 3) {
