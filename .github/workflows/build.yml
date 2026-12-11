@@ -4646,7 +4646,7 @@ jobs:
                 }
 
                 Object.keys(window).forEach(function(fnName) {
-                  if (/notif|banner|push/i.test(fnName) && typeof window[fnName] === 'function' && !window[fnName].__bannerGuarded) {
+                  if (/notif|banner|push/i.test(fnName) && !/^(shop|peek|moment|workshop)|UserMsg|Msg$|History/i.test(fnName) && typeof window[fnName] === 'function' && !window[fnName].__bannerGuarded) {
                     var origFn = window[fnName];
                     window[fnName] = function(arg1, arg2) {
                       var muted = getMutedCharsList();
