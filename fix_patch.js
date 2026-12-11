@@ -199,8 +199,35 @@ add('www/js/modules/chat_render.js', `window.__extAddTimeGapNote = function (cha
 edit('www/js/modules/video_call.js', /(chat\.history\.push\(msg\);\s*await saveData\(\);)/, m => m + "\n        if (typeof renderChatList === 'function') { try { renderChatList(); } catch (e) {} }");
 edit('www/js/modules/video_call.js', /(chat\.history\.push\(summaryMsg\);\s*await saveData\(\);)/, m => m + "\n        if (typeof renderChatList === 'function') { try { renderChatList(); } catch (e) {} }");
 
-// ---------- 商店给角色下单：同样补「距离上次聊天已经过去…」 ----------
-edit('www/js/modules/shop.js', /(function shopPushUserMsg\(chat, content, extra\) \{)/, m => m + "\n    try { if (typeof window.__extAddTimeGapNote === 'function') window.__extAddTimeGapNote(chat, chat.id, 'private'); } catch (e) {}");
+// ---------- 商店给角色下单：补「距离上次聊天已经过去…」 + 挂载小票卡片数据与 AI 必读上下文 ----------
+edit('www/js/modules/shop.js', /(function shopPushUserMsg\(chat, content, extra\) \{)/, m => m + `
+    try { if (typeof window.__extAddTimeGapNote === 'function') window.__extAddTimeGapNote(chat, chat.id, 'private'); } catch (e) {}
+    try {
+      const mOrd = String(content || '').match(/^\\[([^\\]]+?)为([^\\]]+?)下单了[：:]\\s*([^|]+)\\|([^|]+)\\|(.+)\\]$/);
+      const mPay = String(content || '').match(/^\\[([^\\]]+?)向([^\\]]+?)发起了代付请求[：:]\\s*([^|]+)\\|(.+)\\]$/);
+      if (mOrd || mPay) {
+        extra = Object.assign({}, extra || {}, {
+          shopOrderCard: mOrd
+            ? { kind: 'order', from: mOrd[1], to: mOrd[2], delivery: mOrd[3].trim(), amount: mOrd[4].trim(), items: mOrd[5].trim() }
+            : { kind: 'pay', from: mPay[1], to: mPay[2], amount: mPay[3].trim(), items: mPay[4].trim() }
+        });
+        const aiTip = mOrd
+          ? \`[system: \${mOrd[1]}刚刚在商店为\${mOrd[2]}下单购买了：\${mOrd[5].trim()}（实付 ¥\${mOrd[4].trim()}，\${mOrd[3].trim()}）。请按人设自然回应收到订单/外卖。]\`
+          : \`[system: \${mPay[1]}刚刚在商店向\${mPay[2]}发起了代付请求：商品为 \${mPay[4].trim()}，金额 ¥\${mPay[3].trim()}。请按人设自然决定是否代付。]\`;
+        setTimeout(() => {
+          if (Array.isArray(chat.history)) {
+            chat.history.push({
+              id: 'msg_shop_ctx_' + Date.now(),
+              role: 'user',
+              content: aiTip,
+              parts: [{ type: 'text', text: aiTip }],
+              timestamp: Date.now() + 2
+            });
+            if (typeof saveData === 'function') saveData();
+          }
+        }, 30);
+      }
+    } catch (e) {}`);
 
 // ---------- 音乐：去掉歌曲时长（直接从模板里删） ----------
 edit('www/ext/music.js', /\$\{t\.duration \? `<span class="music-song-duration">\$\{fmtDuration\(t\.duration\)\}<\/span>` : ''\}/, () => '');
@@ -221,58 +248,113 @@ add(VC, fs.readFileSync('call_ext.js', 'utf8'));
 add('www/css/modules/video_call.css', fs.readFileSync('call_ext.css', 'utf8'));
 edit('www/js/modules/chat_ai_call.js', /const messages = \[\];/, m => `systemPrompt += '\\n【挂断】你可以按角色性格和剧情自行决定结束这通电话（例如生气、有急事、道别完了）。要挂断时，先说完要说的话，再单独一行输出：[' + chat.realName + '挂断了通话]。没有理由时不要挂断。\\n';\n    ` + m);
 
-console.log('修补完成');
-// ---------- 修复 iOS 弹出键盘时输入栏被顶到最上方 ----------
-edit('www/index.html', /<\/body>/i, () => `<script id="ext-ios-keyboard-fix">
+// ---------- 商店订单小票渲染桥接 + iOS 键盘弹出输入栏视口锁定 ----------
+edit('www/index.html', /<\/body>/i, () => `<script id="ext-shop-order-card-bridge">
 (function () {
-  function syncChatViewport() {
+  function parseShopCard(msg) {
+    if (!msg) return null;
+    if (msg.shopOrderCard) return msg.shopOrderCard;
+    if (typeof msg.content !== 'string') return null;
+    const raw = msg.content.trim();
+    const mOrd = raw.match(/^\\[([^\\]]+?)为([^\\]]+?)下单了[：:]\\s*([^|]+)\\|([^|]+)\\|(.+)\\]$/);
+    if (mOrd) return { kind: 'order', from: mOrd[1], to: mOrd[2], delivery: mOrd[3].trim(), amount: mOrd[4].trim(), items: mOrd[5].trim() };
+    const mPay = raw.match(/^\\[([^\\]]+?)向([^\\]]+?)发起了代付请求[：:]\\s*([^|]+)\\|(.+)\\]$/);
+    if (mPay) return { kind: 'pay', from: mPay[1], to: mPay[2], amount: mPay[3].trim(), items: mPay[4].trim() };
+    return null;
+  }
+
+  function buildReceiptHtml(card) {
+    const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const isPay = card.kind === 'pay';
+    const title = isPay ? '帮我付这一单~' : '为你下单了什么，来看看吧~';
+    const tag = isPay ? '代付请求' : (card.delivery || '即时送达');
+    const rows = String(card.items || '').split(/[,，]/).map(s => s.trim()).filter(Boolean).map(line =>
+      \`<div class="receipt-item" style="display:flex;justify-content:space-between;gap:8px;font-size:12.5px;padding:3px 0;"><span>\${esc(line)}</span></div>\`
+    ).join('');
+    return \`
+      <div class="receipt-card order-card" style="width:232px;border-radius:12px;padding:12px 14px;box-sizing:border-box;">
+        <div class="receipt-header" style="font-size:13px;font-weight:600;margin-bottom:6px;">\${esc(title)}</div>
+        <div class="receipt-tag" style="font-size:11px;opacity:0.75;margin-bottom:8px;">\${esc(tag)}</div>
+        <div class="receipt-items" style="border-top:1px dashed rgba(128,128,128,0.3);border-bottom:1px dashed rgba(128,128,128,0.3);padding:6px 0;margin-bottom:8px;">\${rows}</div>
+        <div class="receipt-footer" style="display:flex;justify-content:space-between;align-items:center;font-size:12px;">
+          <span>合计</span>
+          <strong style="font-size:15px;">¥\${esc(card.amount)}</strong>
+        </div>
+      </div>\`;
+  }
+
+  function patchShopBubbles() {
     const area = document.getElementById('message-area');
-    if (!area || !area.parentElement) return;
-    const screen = area.parentElement;
-    const inputWrap = area.nextElementSibling;
+    if (!area || typeof db === 'undefined' || !Array.isArray(db.characters)) return;
+    const cid = (typeof currentChatId !== 'undefined' && currentChatId) || window.currentChatId;
+    const chat = db.characters.find(c => c && c.id === cid);
+    if (!chat || !Array.isArray(chat.history)) return;
+
+    area.querySelectorAll('.message-wrapper[data-id]').forEach(w => {
+      const msg = chat.history.find(m => m && m.id === w.dataset.id);
+      const card = parseShopCard(msg);
+      if (!card) return;
+      w.style.removeProperty('display');
+      const bubble = w.querySelector('.message-bubble, .bubble, .message-content');
+      if (bubble && !bubble.querySelector('.receipt-card')) {
+        bubble.style.background = 'transparent';
+        bubble.style.padding = '0';
+        bubble.style.boxShadow = 'none';
+        bubble.innerHTML = buildReceiptHtml(card);
+      }
+    });
+  }
+
+  setInterval(patchShopBubbles, 350);
+})();
+</script>
+
+<script id="ext-ios-keyboard-fix">
+(function () {
+  function fixChatKeyboard() {
+    const screen = document.getElementById('chat-room-screen');
+    const area = document.getElementById('message-area');
+    if (!screen || !area || !screen.classList.contains('active')) return;
+
     const vv = window.visualViewport;
     const active = document.activeElement;
-    const isTyping = active && screen.contains(active) && /^(INPUT|TEXTAREA)$/.test(active.tagName);
-    const kbOpen = isTyping || (vv && window.innerHeight - vv.height > 120);
+    const isInputFocused = active && screen.contains(active) && /^(INPUT|TEXTAREA)$/.test(active.tagName);
+    const vvHeight = vv ? vv.height : window.innerHeight;
+    const vvTop = vv ? vv.offsetTop : 0;
 
-    if (kbOpen && vv) {
+    if (isInputFocused || (window.screen.height - vvHeight > 180)) {
       screen.style.setProperty('position', 'fixed', 'important');
-      screen.style.setProperty('top', '0px', 'important');
+      screen.style.setProperty('top', vvTop + 'px', 'important');
       screen.style.setProperty('left', '0px', 'important');
       screen.style.setProperty('right', '0px', 'important');
       screen.style.setProperty('bottom', 'auto', 'important');
-      screen.style.setProperty('height', vv.height + 'px', 'important');
+      screen.style.setProperty('height', vvHeight + 'px', 'important');
+      screen.style.setProperty('max-height', vvHeight + 'px', 'important');
+      screen.style.setProperty('padding-bottom', '0px', 'important');
+      screen.style.setProperty('margin-bottom', '0px', 'important');
       screen.style.setProperty('display', 'flex', 'important');
       screen.style.setProperty('flex-direction', 'column', 'important');
       screen.style.setProperty('overflow', 'hidden', 'important');
 
       area.style.setProperty('flex', '1 1 0%', 'important');
-      area.style.setProperty('min-height', '0px', 'important');
+      area.style.setProperty('min-height', '60px', 'important');
+      area.style.setProperty('height', 'auto', 'important');
       area.style.setProperty('overflow-y', 'auto', 'important');
-
-      if (inputWrap) {
-        inputWrap.style.setProperty('position', 'relative', 'important');
-        inputWrap.style.setProperty('top', 'auto', 'important');
-        inputWrap.style.setProperty('bottom', 'auto', 'important');
-        inputWrap.style.setProperty('transform', 'none', 'important');
-        inputWrap.style.setProperty('flex-shrink', '0', 'important');
-      }
       window.scrollTo(0, 0);
     } else {
-      ['position', 'top', 'left', 'right', 'bottom', 'height', 'display', 'flex-direction', 'overflow']
+      ['position', 'top', 'left', 'right', 'bottom', 'height', 'max-height', 'padding-bottom', 'margin-bottom', 'display', 'flex-direction', 'overflow']
         .forEach(p => screen.style.removeProperty(p));
-      ['flex', 'min-height', 'overflow-y'].forEach(p => area.style.removeProperty(p));
-      if (inputWrap) {
-        ['position', 'top', 'bottom', 'transform', 'flex-shrink'].forEach(p => inputWrap.style.removeProperty(p));
-      }
+      ['flex', 'min-height', 'height', 'overflow-y'].forEach(p => area.style.removeProperty(p));
     }
   }
 
   if (window.visualViewport) {
-    window.visualViewport.addEventListener('resize', syncChatViewport);
-    window.visualViewport.addEventListener('scroll', syncChatViewport);
+    window.visualViewport.addEventListener('resize', fixChatKeyboard);
+    window.visualViewport.addEventListener('scroll', fixChatKeyboard);
   }
-  document.addEventListener('focusin', () => setTimeout(syncChatViewport, 60));
-  document.addEventListener('focusout', () => setTimeout(syncChatViewport, 120));
+  document.addEventListener('focusin', () => setTimeout(fixChatKeyboard, 50));
+  document.addEventListener('focusout', () => setTimeout(fixChatKeyboard, 120));
 })();
 </script>\n</body>`);
+
+console.log('修补完成');
