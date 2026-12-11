@@ -1165,7 +1165,15 @@
     if (typeof window.shopCheckout !== 'function' || window.shopCheckout.__diag) return false;
     var orig = window.shopCheckout;
     var wrapped = async function (opts) {
+      var arr0 = db.characters;
+      var c0 = (arr0 || []).find(function (c) { return opts && c.id === opts.recipientId; });
+      var len0 = c0 && c0.history ? c0.history.length : -1;
       var ok = await orig.apply(this, arguments);
+      var lenAfter = c0 && c0.history ? c0.history.length : -1;
+      var arrSame = (arr0 === db.characters);
+      var c1now = (db.characters || []).find(function (c) { return opts && c.id === opts.recipientId; });
+      var objSame = (c0 === c1now);
+      var sameIdCount = (db.characters || []).filter(function (c) { return opts && c.id === opts.recipientId; }).length;
       if (ok && opts && opts.recipientId && opts.recipientId !== 'self') {
         // 不阻塞下单流程：等页面跳回聊天、渲染完成后再弹诊断
         setTimeout(async function () {
@@ -1178,7 +1186,9 @@
             var wrappers = area ? area.querySelectorAll('.message-wrapper').length : -1;
             var inDb = false;
             try { var saved = await dexieDB.characters.get(opts.recipientId); inDb = !!(saved && (saved.history || []).some(function (m) { return /下单了|代付请求/.test(String(m.content || '')); })); } catch (e) { inDb = 'err:' + e.message; }
-            alert('【诊断】\n聊天记录条数: ' + h.length + '\n最后一条: ' + last +
+            alert('【诊断2】\n下单前条数: ' + len0 + ' → 下单后(原对象): ' + lenAfter +
+              '\n数组没被替换: ' + arrSame + ' / 角色对象没被替换: ' + objSame + ' / 同id个数: ' + sameIdCount +
+              '\n聊天记录条数(现在): ' + h.length + '\n最后一条: ' + last +
               '\n页面卡片数: ' + dom + ' / 气泡数: ' + wrappers +
               '\n当前聊天id==收件人: ' + (currentChatId === opts.recipientId) +
               '\n数据库里有小票: ' + inDb +
