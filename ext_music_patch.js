@@ -1187,7 +1187,7 @@
       var ok = await orig.apply(this, arguments);
       var lenAfter = c0 && c0.history ? c0.history.length : -1;
       // ===== 兜底：付款/订单都成功了，但聊天里没有小票 → 按订单补写一条 =====
-      var patched = '否';
+      var patched = '否', hadBefore = '?';
       try {
         if (ok && opts && opts.recipientId && opts.recipientId !== 'self' && opts.deliveryType !== 'pay-for-me') {
           var cNow = (db.characters || []).find(function (c) { return c.id === opts.recipientId; });
@@ -1195,6 +1195,7 @@
           if (cNow && od) {
             if (!Array.isArray(cNow.history)) cNow.history = [];
             var has = cNow.history.some(function (m) { return typeof m.content === 'string' && /下单了[：:]/.test(m.content) && (m.timestamp || 0) >= od.createdAt - 15000; });
+            hadBefore = has;
             if (!has) {
               var dn = { instant: '即时送达', standard: '普通快递，预计2-4天送达' }[od.deliveryType] || '30分钟后送达';
               if (od.deliveryType === 'pickup') dn = '自提口令: ' + (od.pickupCode || '');
@@ -1228,14 +1229,14 @@
             var wrappers = area ? area.querySelectorAll('.message-wrapper').length : -1;
             var inDb = false;
             try { var saved = await dexieDB.characters.get(opts.recipientId); inDb = !!(saved && (saved.history || []).some(function (m) { return /下单了|代付请求/.test(String(m.content || '')); })); } catch (e) { inDb = 'err:' + e.message; }
-            alert('【诊断2】\n下单前条数: ' + len0 + ' → 下单后(原对象): ' + lenAfter +
+            alert('【诊断3】\n下单前条数: ' + len0 + ' → 下单后(原对象): ' + lenAfter +
               '\n数组没被替换: ' + arrSame + ' / 角色对象没被替换: ' + objSame + ' / 同id个数: ' + sameIdCount +
               '\n聊天记录条数(现在): ' + h.length + '\n最后一条: ' + last +
               '\n页面卡片数: ' + dom + ' / 气泡数: ' + wrappers +
               '\n当前聊天id==收件人: ' + (currentChatId === opts.recipientId) +
               '\n数据库里有小票: ' + inDb + '\n兜底补写: ' + patched +
               '\n下单函数: ' + (typeof window.shopPushUserMsg === 'function' ? ('len' + String(window.shopPushUserMsg).length + (/history\.push/.test(String(window.shopPushUserMsg)) ? ' 含push' : ' 无push')) : '不存在') +
-              '\n间谍记录: ' + (spyLog.length ? spyLog.join('\n').slice(0, 700) : '无') +
+              '\n订单类型: ' + (opts && opts.deliveryType) + ' / 兜底前已有小票: ' + hadBefore + '\n最后3条: ' + h.slice(-3).map(function (m) { return (m.role || '?') + ':' + String(m.content || '').slice(0, 50); }).join(' | ') + '\n下单函数源码: ' + (typeof window.shopPushUserMsg === 'function' ? String(window.shopPushUserMsg).replace(/\s+/g, ' ').slice(0, 640) : '无') + '\n间谍记录: ' + (spyLog.length ? spyLog.join('\n').slice(0, 700) : '无') +
               '\n当前页面: ' + Array.prototype.map.call(document.querySelectorAll('.screen.active'), function (s) { return s.id; }).join(','));
           } catch (e) { alert('诊断出错: ' + e.message); }
         }, 2500);
