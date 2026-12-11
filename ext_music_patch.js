@@ -1154,3 +1154,43 @@
     return origClick.apply(this, arguments);
   };
 })();
+
+// ============================================================
+// 【临时诊断】商城下单后，弹窗显示聊天记录/页面里到底有没有小票（排查完可删除这一段）
+// ============================================================
+(function () {
+  if (window.__shopDiagHooked) return;
+  window.__shopDiagHooked = true;
+  function hook() {
+    if (typeof window.shopCheckout !== 'function' || window.shopCheckout.__diag) return false;
+    var orig = window.shopCheckout;
+    var wrapped = async function (opts) {
+      var ok = await orig.apply(this, arguments);
+      if (ok && opts && opts.recipientId && opts.recipientId !== 'self') {
+        // 不阻塞下单流程：等页面跳回聊天、渲染完成后再弹诊断
+        setTimeout(async function () {
+          try {
+            var chat = (db.characters || []).find(function (c) { return c.id === opts.recipientId; });
+            var h = chat && chat.history ? chat.history : [];
+            var last = h.length ? String(h[h.length - 1].content || '').slice(0, 60) : '(无)';
+            var area = document.getElementById('message-area');
+            var dom = area ? area.querySelectorAll('.receipt-bubble, .wx-order-card, [data-order-card]').length : -1;
+            var wrappers = area ? area.querySelectorAll('.message-wrapper').length : -1;
+            var inDb = false;
+            try { var saved = await dexieDB.characters.get(opts.recipientId); inDb = !!(saved && (saved.history || []).some(function (m) { return /下单了|代付请求/.test(String(m.content || '')); })); } catch (e) { inDb = 'err:' + e.message; }
+            alert('【诊断】\n聊天记录条数: ' + h.length + '\n最后一条: ' + last +
+              '\n页面卡片数: ' + dom + ' / 气泡数: ' + wrappers +
+              '\n当前聊天id==收件人: ' + (currentChatId === opts.recipientId) +
+              '\n数据库里有小票: ' + inDb +
+              '\n当前页面: ' + Array.prototype.map.call(document.querySelectorAll('.screen.active'), function (s) { return s.id; }).join(','));
+          } catch (e) { alert('诊断出错: ' + e.message); }
+        }, 2500);
+      }
+      return ok;
+    };
+    wrapped.__diag = true;
+    window.shopCheckout = wrapped;
+    return true;
+  }
+  var n = 0, t = setInterval(function () { if (hook() || ++n > 40) clearInterval(t); }, 500);
+})();
