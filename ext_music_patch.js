@@ -1168,6 +1168,22 @@
       var arr0 = db.characters;
       var c0 = (arr0 || []).find(function (c) { return opts && c.id === opts.recipientId; });
       var len0 = c0 && c0.history ? c0.history.length : -1;
+      // 间谍：记录谁把这个聊天的 history 换掉/清空了（诊断完会还原）
+      var spyLog = [], t0 = Date.now(), spyH = null;
+      function st() { try { return String(new Error().stack || '').split('\n').slice(2, 5).map(function (x) { return x.slice(0, 70); }).join(' < '); } catch (e) { return '?'; } }
+      try {
+        if (c0) {
+          spyH = c0.history = Array.isArray(c0.history) ? c0.history : [];
+          var cur = spyH;
+          Object.defineProperty(c0, 'history', { configurable: true, enumerable: true,
+            get: function () { return cur; },
+            set: function (v) { spyLog.push('[' + (Date.now() - t0) + 'ms] history被重新赋值 新长度=' + (v && v.length) + ' @ ' + st()); cur = v; } });
+          ['splice', 'shift', 'pop'].forEach(function (m) {
+            Object.defineProperty(spyH, m, { configurable: true, enumerable: false, writable: true,
+              value: function () { spyLog.push('[' + (Date.now() - t0) + 'ms] ' + m + ' @ ' + st()); return Array.prototype[m].apply(this, arguments); } });
+          });
+        }
+      } catch (e) { spyLog.push('spy安装失败 ' + e.message); }
       var ok = await orig.apply(this, arguments);
       var lenAfter = c0 && c0.history ? c0.history.length : -1;
       var arrSame = (arr0 === db.characters);
@@ -1178,6 +1194,7 @@
         // 不阻塞下单流程：等页面跳回聊天、渲染完成后再弹诊断
         setTimeout(async function () {
           try {
+            try { if (c0) { var keep = c0.history; Object.defineProperty(c0, 'history', { value: keep, writable: true, enumerable: true, configurable: true }); if (spyH) ['splice', 'shift', 'pop'].forEach(function (m) { try { delete spyH[m]; } catch (e) {} }); } } catch (e) {}
             var chat = (db.characters || []).find(function (c) { return c.id === opts.recipientId; });
             var h = chat && chat.history ? chat.history : [];
             var last = h.length ? String(h[h.length - 1].content || '').slice(0, 60) : '(无)';
@@ -1192,6 +1209,7 @@
               '\n页面卡片数: ' + dom + ' / 气泡数: ' + wrappers +
               '\n当前聊天id==收件人: ' + (currentChatId === opts.recipientId) +
               '\n数据库里有小票: ' + inDb +
+              '\n间谍记录: ' + (spyLog.length ? spyLog.join('\n').slice(0, 700) : '无') +
               '\n当前页面: ' + Array.prototype.map.call(document.querySelectorAll('.screen.active'), function (s) { return s.id; }).join(','));
           } catch (e) { alert('诊断出错: ' + e.message); }
         }, 2500);
