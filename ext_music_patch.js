@@ -1194,7 +1194,7 @@
           var od = ((db.shopBag && db.shopBag.orders) || []).find(function (o) { return o.recipientId === opts.recipientId && Date.now() - o.createdAt < 20000; });
           if (cNow && od) {
             if (!Array.isArray(cNow.history)) cNow.history = [];
-            var has = cNow.history.some(function (m) { return typeof m.content === 'string' && /下单了[：:]/.test(m.content) && (m.timestamp || 0) >= od.createdAt - 15000; });
+            var has = cNow.history.slice(Math.max(len0, 0)).some(function (m) { return typeof m.content === 'string' && /下单了[：:]/.test(m.content) && (m.timestamp || 0) >= od.createdAt - 15000; });
             hadBefore = has;
             if (!has) {
               var dn = { instant: '即时送达', standard: '普通快递，预计2-4天送达' }[od.deliveryType] || '30分钟后送达';
@@ -1216,31 +1216,6 @@
       var c1now = (db.characters || []).find(function (c) { return opts && c.id === opts.recipientId; });
       var objSame = (c0 === c1now);
       var sameIdCount = (db.characters || []).filter(function (c) { return opts && c.id === opts.recipientId; }).length;
-      if (ok && opts && opts.recipientId && opts.recipientId !== 'self') {
-        // 不阻塞下单流程：等页面跳回聊天、渲染完成后再弹诊断
-        setTimeout(async function () {
-          try {
-            try { if (c0) { var keep = c0.history; Object.defineProperty(c0, 'history', { value: keep, writable: true, enumerable: true, configurable: true }); if (spyH) ['splice', 'shift', 'pop'].forEach(function (m) { try { delete spyH[m]; } catch (e) {} }); } } catch (e) {}
-            var chat = (db.characters || []).find(function (c) { return c.id === opts.recipientId; });
-            var h = chat && chat.history ? chat.history : [];
-            var last = h.length ? String(h[h.length - 1].content || '').slice(0, 60) : '(无)';
-            var area = document.getElementById('message-area');
-            var dom = area ? area.querySelectorAll('.receipt-bubble, .wx-order-card, [data-order-card]').length : -1;
-            var wrappers = area ? area.querySelectorAll('.message-wrapper').length : -1;
-            var inDb = false;
-            try { var saved = await dexieDB.characters.get(opts.recipientId); inDb = !!(saved && (saved.history || []).some(function (m) { return /下单了|代付请求/.test(String(m.content || '')); })); } catch (e) { inDb = 'err:' + e.message; }
-            alert('【诊断3】\n下单前条数: ' + len0 + ' → 下单后(原对象): ' + lenAfter +
-              '\n数组没被替换: ' + arrSame + ' / 角色对象没被替换: ' + objSame + ' / 同id个数: ' + sameIdCount +
-              '\n聊天记录条数(现在): ' + h.length + '\n最后一条: ' + last +
-              '\n页面卡片数: ' + dom + ' / 气泡数: ' + wrappers +
-              '\n当前聊天id==收件人: ' + (currentChatId === opts.recipientId) +
-              '\n数据库里有小票: ' + inDb + '\n兜底补写: ' + patched +
-              '\n下单函数: ' + (typeof window.shopPushUserMsg === 'function' ? ('len' + String(window.shopPushUserMsg).length + (/history\.push/.test(String(window.shopPushUserMsg)) ? ' 含push' : ' 无push')) : '不存在') +
-              '\n订单类型: ' + (opts && opts.deliveryType) + ' / 兜底前已有小票: ' + hadBefore + '\n最后3条: ' + h.slice(-3).map(function (m) { return (m.role || '?') + ':' + String(m.content || '').slice(0, 50); }).join(' | ') + '\n下单函数源码: ' + (typeof window.shopPushUserMsg === 'function' ? String(window.shopPushUserMsg).replace(/\s+/g, ' ').slice(0, 640) : '无') + '\n间谍记录: ' + (spyLog.length ? spyLog.join('\n').slice(0, 700) : '无') +
-              '\n当前页面: ' + Array.prototype.map.call(document.querySelectorAll('.screen.active'), function (s) { return s.id; }).join(','));
-          } catch (e) { alert('诊断出错: ' + e.message); }
-        }, 2500);
-      }
       return ok;
     };
     wrapped.__diag = true;
