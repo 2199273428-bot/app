@@ -1,32 +1,20 @@
 /* ========================== 自动日夜变量 ========================== */
-@media (prefers-color-scheme: light) {
-  :root {
-    --receipt-bg: #fff;
-    --receipt-gradient-start: #Ffcf33;
-    --receipt-gradient-end: #E3DFD7;
-    --receipt-price-bg: #fff;
-    --receipt-text: rgba(0, 0, 0, 0.9);
-    --receipt-sub: #888;
-    --receipt-card-border: #e5e5e5;
-    --receipt-green: #07c160;
-  }
+:root {
+  --receipt-bg: #fff;
+  --receipt-gradient-start: #FFCF33;
+  --receipt-gradient-end: #E3DFD7;
+  --receipt-price-bg: #fff;
+  --receipt-text: rgba(0, 0, 0, 0.9);
+  --receipt-hint: rgba(0, 0, 0, 0.9); /* “为你下单…”这类文案 */
+  --receipt-sub: #888;
+  --receipt-green: #07c160;
 }
-
 @media (prefers-color-scheme: dark) {
   :root {
     --receipt-bg: #2c2c2c;
     --receipt-gradient-start: #FED161;
-    --receipt-gradient-end: #E3DFD7;
-    --receipt-price-bg: #fff;
     --receipt-text: #000;
-    --receipt-sub: #888;
-    --receipt-card-border: #5e5e5e;
-    --receipt-item-text: #fff;
-    --receipt-section-title: #000;
-    --receipt-price-label: #888;
-    --receipt-btn-text: #000;
-    --receipt-btn-bg: #FED161;
-    --receipt-green: #07c160;
+    --receipt-hint: #fff;
   }
 }
 
@@ -83,16 +71,21 @@
   padding: 0 !important;
 }
 
-.pay-status-text {
+/* 底部状态、口令、按钮共用位置 */
+.pay-status-text,
+.receipt-pickup-code,
+.receipt-actions {
   visibility: visible !important;
-  display: flex !important;
-  justify-content: center !important;
-  align-items: center !important;
   position: absolute !important;
   bottom: 30px !important;
   left: 24px !important;
   right: 24px !important;
   height: 28px !important;
+}
+.pay-status-text {
+  display: flex !important;
+  justify-content: center !important;
+  align-items: center !important;
   font-size: 12px !important;
   font-weight: 500 !important;
   color: var(--receipt-text) !important;
@@ -102,15 +95,9 @@
 
 /* 口令区 */
 .receipt-pickup-code {
-  visibility: visible !important;
   display: block !important;
   text-align: center !important;
   line-height: 28px !important;
-  position: absolute !important;
-  bottom: 30px !important;
-  left: 24px !important;
-  right: 24px !important;
-  height: 28px !important;
   font-size: 12px !important;
   font-weight: 600 !important;
   color: var(--receipt-text) !important;
@@ -132,13 +119,7 @@
 }
 
 .receipt-actions {
-  visibility: visible !important;
   display: flex !important;
-  position: absolute !important;
-  bottom: 30px !important;
-  left: 24px !important;
-  right: 24px !important;
-  height: 28px !important;
   margin: 0 !important;
   padding: 0 !important;
   opacity: 0 !important;
@@ -189,7 +170,7 @@
   width: 22px;
   height: 22px;
   border-radius: 50%;
-  background-image: url('shturl.cc/O49xGhSVDWujeLgYPDL0sO1urbEm3Y2IWKV9V');
+  background-image: url('https://shturl.cc/O49xGhSVDWujeLgYPDL0sO1urbEm3Y2IWKV9V');
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;
@@ -232,7 +213,7 @@
   position: absolute;
   bottom: 0;
   left: 10px;
-  color: var(--receipt-text);
+  color: var(--receipt-hint);
   font-size: 14px;
   font-weight: 600;
   text-align: left;
@@ -291,29 +272,4 @@
 
 .receipt-bubble:not(.pay-request) .pay-status-text {
   display: none !important;
-}
-
-/* 气泡尖角尾巴 */
-.message-wrapper.sent .receipt-bubble::before {
-   right: -12px !important;
-}
-.message-wrapper.received .receipt-bubble::before {
-   left: -12px !important;
-}
-.receipt-bubble {
-    overflow: visible !important;
-}
-.message-wrapper.sent .receipt-bubble::before,
-.message-wrapper.received .receipt-bubble::before {
-    content: '';
-    position: absolute;
-    top: 10px !important;
-    width: 16px !important;
-    height: 16px !important;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%232c2c2c' stroke='%232c2c2c' stroke-width='1' stroke-linejoin='round' d='M6 3Q7 5.5 10.5 7Q11.2 8 10.5 8.5Q7.5 10.5 6 13Z'/%3E%3C/svg%3E") !important;
-    background-repeat: no-repeat;
-    z-index: 0;
-}
-.message-wrapper.received .receipt-bubble::before {
-    transform: scaleX(-1) !important;
 }
