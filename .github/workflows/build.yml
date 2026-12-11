@@ -40,24 +40,6 @@ jobs:
             }
           '
 
-          # 1.1 去掉底包 ui.js 里的键盘诊断框，以及与补丁冲突的旧外壳高度同步
-          node -e '
-            const fs = require("fs");
-            const p = "www/js/ui.js";
-            if (fs.existsSync(p)) {
-              let s = fs.readFileSync(p, "utf8");
-              const a = s.indexOf("// 临时诊断框");
-              if (a > -1) s = s.slice(0, a) + "\n";
-              const b = s.indexOf("// 键盘弹出时，让外壳高度和位置跟随实际可见区域");
-              const c = s.indexOf("(function () {", b);
-              if (b > -1 && c > -1) {
-                const d = s.indexOf("})();", c);
-                if (d > -1) s = s.slice(0, b) + s.slice(d + 5);
-              }
-              fs.writeFileSync(p, s, "utf8");
-            }
-          '
-
           # 2. 解压 qqdffumu 功能包（自动处理套娃 zip）
           QQ_ARCHIVE=$(ls *qqdffumu*.zip 2>/dev/null | head -n 1)
           if [ -z "$QQ_ARCHIVE" ]; then
@@ -4260,9 +4242,8 @@ jobs:
                     if (stkInfo) {
                       var stkName = stkInfo.name || '表情包';
                       var stkMy = (targetChar.myName || targetChar.userName || '我');
-                      // 和底包 sendSticker 保持同一种格式：content 用「发送的表情包」，图片放 stickerData，渲染/聊天列表/AI 才认得
-                      var stkContent = '[' + stkMy + '发送的表情包：' + stkName + ']';
-                      newMsg = { content: stkContent, parts: [{ type: 'text', text: stkContent }], stickerData: imgSrc };
+                      var stkContent = '[' + stkMy + '的表情包：' + stkName + ']';
+                      newMsg = { type: 'sticker', stickerUrl: imgSrc, stickerName: stkName, content: stkContent, parts: [{ type: 'text', text: stkContent }] };
                     } else {
                       newMsg = sampleImgMsg ? Object.assign({}, sampleImgMsg) : { type: 'image' };
                     }
@@ -4275,10 +4256,7 @@ jobs:
                       if ('imgUrl' in newMsg) newMsg.imgUrl = imgSrc;
                       if ('url' in newMsg) newMsg.url = imgSrc;
                     }
-                    // 转发也要补「距离上次聊天已经过去…」
-                    try { if (typeof window.__extAddTimeGapNote === 'function') window.__extAddTimeGapNote(targetChar, targetChar.id, 'private'); } catch (e) {}
                     targetChar.history.push(newMsg);
-                    targetChar.lastUserMessageTimestamp = Date.now();
                     if (typeof saveData === 'function') saveData();
                     if (typeof renderChatList === 'function') { try { renderChatList(); } catch (e) {} }
                     if (typeof renderMessages === 'function' && String((typeof currentChatId !== 'undefined' && currentChatId) || window.currentChatId) === String(targetId)) {
@@ -4947,30 +4925,6 @@ jobs:
                       }
                     });
                     stkAnchor.insertAdjacentElement('afterend', bannerRow);
-                  }
-                }
-
-                // 消息顶部弹窗下面：通话中断时保存记录（和上面几行同一排版）。
-                // 底包原来的独立「通话设置」分组藏起来，但复选框留在 DOM 里，底包的读取/保存逻辑照常用它，两边保持同步
-                var nativeCallGroup = document.getElementById('call-extra-settings');
-                if (nativeCallGroup) nativeCallGroup.style.display = 'none';
-                var existCallSw = document.getElementById('ext-call-interrupt-row');
-                if (existCallSw) {
-                  var callBtn0 = existCallSw.querySelector('.ext-toggle');
-                  if (callBtn0) callBtn0.classList.toggle('on', !!chat.saveCallOnInterrupt);
-                } else {
-                  var callAnchor = document.getElementById('ext-msg-banner-row');
-                  if (callAnchor && callAnchor.parentElement) {
-                    var callRow = makeSwitchRow('ext-call-interrupt-row', '通话中断时保存记录', '通话因闪退、退后台或刷新中断时，仍保存记录并生成总结', function() { var c = getCurrentPrivateChat(); return !!(c && c.saveCallOnInterrupt); }, false, async function(on) {
-                      var c = getCurrentPrivateChat();
-                      if (c) {
-                        c.saveCallOnInterrupt = on;
-                        var nativeCb = document.getElementById('setting-save-call-on-interrupt');
-                        if (nativeCb) nativeCb.checked = on;
-                        if (typeof saveData === 'function') await saveData();
-                      }
-                    });
-                    callAnchor.insertAdjacentElement('afterend', callRow);
                   }
                 }
 
@@ -6324,27 +6278,21 @@ jobs:
                     if (musicScr && musicScr.classList.contains('active')) return false;
                     return !!(chatScr && chatScr.classList.contains('active'));
                   }
-                  function ensureKbStyle() {
-                    if (document.getElementById('ext-kb-style')) return;
-                    var st = document.createElement('style');
-                    st.id = 'ext-kb-style';
-                    st.textContent = 'body.ext-kb-open .phone-screen { height: var(--ext-kb-top) !important; top: 0 !important; }' +
-                      'body.ext-kb-open #chat-room-screen .message-input-area { padding-bottom: 8px !important; }' +
-                      'body.ext-kb-open #chat-room-screen .content { min-height: 0 !important; }';
-                    document.head.appendChild(st);
-                  }
                   function resetChatInputBarPosition() {
                     currentKbH = 0;
-                    document.body.classList.remove('ext-kb-open');
-                    document.documentElement.style.removeProperty('--ext-kb-top');
                     var area = document.getElementById('message-area'), inputEl = document.getElementById('message-input');
                     var inputBar = inputEl ? (inputEl.closest('.chat-input-container, .chat-input-wrapper, .chat-input-bar, .input-area') || inputEl.parentElement) : null;
                     var panel = document.getElementById('chat-expansion-panel');
                     var pinBar = document.getElementById('ext-pinned-panel-bar');
-                    if (inputBar) { inputBar.style.transform = ''; inputBar.style.bottom = ''; }
+                    if (inputBar) {
+                      inputBar.style.transform = '';
+                      inputBar.style.bottom = '';
+                    }
                     if (pinBar) pinBar.style.transform = '';
                     if (panel) panel.style.transform = '';
-                    if (area) area.style.paddingBottom = area.dataset.origPadBottom ? (area.dataset.origPadBottom + 'px') : '';
+                    if (area) {
+                      area.style.paddingBottom = area.dataset.origPadBottom ? (area.dataset.origPadBottom + 'px') : '';
+                    }
                   }
                   function setKeyboardOffset(nextH) {
                     if (!isChatRoomVisible()) {
@@ -6352,29 +6300,37 @@ jobs:
                       return;
                     }
                     nextH = Math.max(0, Math.round(nextH || 0));
-                    if (nextH === 0) { resetChatInputBarPosition(); return; }
-                    // 键盘高度上限，防止异常值把整个界面压没
-                    nextH = Math.min(nextH, Math.round(window.innerHeight * 0.6));
-                    if (Math.abs(nextH - currentKbH) < 2) return;
-                    var firstOpen = currentKbH === 0;
-                    currentKbH = nextH;
-                    ensureKbStyle();
-                    // 不再平移输入栏、不再给消息区加 padding：直接把外壳高度缩到键盘上沿，由 flex 布局自然把输入栏放在键盘上方
-                    var area = document.getElementById('message-area');
-                    var inputEl = document.getElementById('message-input');
-                    var wasAtBottom = area ? (area.scrollHeight - area.scrollTop - area.clientHeight < 80) : false;
-                    document.documentElement.style.setProperty('--ext-kb-top', (window.innerHeight - nextH) + 'px');
-                    document.body.classList.add('ext-kb-open');
-                    var inputBar = inputEl ? (inputEl.closest('.chat-input-container, .chat-input-wrapper, .chat-input-bar, .input-area') || inputEl.parentElement) : null;
-                    if (inputBar) { inputBar.style.transform = ''; }
-                    var pinBar = document.getElementById('ext-pinned-panel-bar'); if (pinBar) pinBar.style.transform = '';
-                    var panel = document.getElementById('chat-expansion-panel'); if (panel) panel.style.transform = '';
-                    if (area && (firstOpen ? true : wasAtBottom)) {
-                      requestAnimationFrame(function() { area.scrollTop = area.scrollHeight; });
-                      setTimeout(function() { area.scrollTop = area.scrollHeight; }, 260);
+                    if (nextH > 0) {
+                      // 扣掉底部安全区(home 条)，并限制最大偏移，防止输入栏被顶出屏幕
+                      var sabProbe = document.createElement('div');
+                      sabProbe.style.cssText = 'position:fixed;left:0;bottom:0;width:0;height:env(safe-area-inset-bottom,0px);visibility:hidden;pointer-events:none;';
+                      document.body.appendChild(sabProbe);
+                      var safeB = sabProbe.offsetHeight || 0;
+                      sabProbe.remove();
+                      nextH = Math.min(Math.max(0, nextH - safeB), Math.round(window.innerHeight * 0.45));
                     }
+                    if (nextH === 0) {
+                      resetChatInputBarPosition();
+                      return;
+                    }
+                    var delta = nextH - currentKbH; if (Math.abs(delta) < 2) return;
+                    currentKbH = nextH;
+                    var area = document.getElementById('message-area'), inputEl = document.getElementById('message-input');
+                    var inputBar = inputEl ? (inputEl.closest('.chat-input-container, .chat-input-wrapper, .chat-input-bar, .input-area') || inputEl.parentElement) : null;
+                    var panel = document.getElementById('chat-expansion-panel');
+                    var pinBar = document.getElementById('ext-pinned-panel-bar');
                     var suggestBar = document.getElementById('ext-sticker-suggest-bar');
+                    var val = 'translateY(-' + nextH + 'px)';
+                    if (inputBar) { inputBar.style.transition = 'transform 0.22s cubic-bezier(0.2, 0.9, 0.3, 1)'; inputBar.style.transform = val; }
+                    if (pinBar) { pinBar.style.transition = 'transform 0.22s cubic-bezier(0.2, 0.9, 0.3, 1)'; pinBar.style.transform = val; }
+                    if (panel) panel.style.transform = val;
                     if (suggestBar && suggestBar.classList.contains('visible') && inputEl) setTimeout(function() { positionSuggestBar(suggestBar, inputEl); }, 230);
+                    if (area) {
+                      if (!area.dataset.origPadBottom) area.dataset.origPadBottom = parseFloat(window.getComputedStyle(area).paddingBottom) || 12;
+                      var basePad = parseFloat(area.dataset.origPadBottom) || 12;
+                      area.style.paddingBottom = (basePad + nextH) + 'px';
+                      if (delta > 0) area.scrollTop = Math.max(0, area.scrollTop + delta);
+                    }
                   }
                   document.addEventListener('focusout', function(e) {
                     if (e.target && e.target.id === 'message-input') {
@@ -6485,7 +6441,7 @@ jobs:
       - name: Initialize Capacitor iOS Project
         run: |
           npm init -y
-          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/ios@6 @capacitor/keyboard@6 @capacitor/device@6 @capacitor/local-notifications@6
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/ios@6 @capacitor/keyboard@6 @capacitor/device@6 @capacitor/local-notifications@6 @capacitor/filesystem@6 @capacitor/share@6
           cat << 'EOF' > capacitor.config.json
           {
             "appId": "com.custom.miniphone",
