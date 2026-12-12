@@ -1,5 +1,5 @@
 // ============================================================
-// MiniPhone 完整整合扩展补丁 (ext_music_patch.js - v21 修复版)
+// MiniPhone 完整整合扩展补丁
 // ============================================================
 (function () {
   if (window.__extMusicPatchV21Loaded) return;
@@ -627,7 +627,7 @@
   // ------------------------------------------------------------
   // 6. 下单卡片完整还原（保留原版小票样式与完整宽度，仅剥离外层文字壳）
   // ------------------------------------------------------------
-  var ORDER_TAG_GLOBAL_RE = /[\[【［]\s*[^\[\]】］]+?(?:为[^\[\]】］]+?下单了|向[^\[\]】］]+?发起了代付请求)\s*[:：]\s*[^\[\]】］]+?[\]】］]/g;
+  var ORDER_TAG_GLOBAL_RE = /(?:[\[［]\s*[^\[\]］]+?(?:为[^\[\]］]+?下单了|向[^\[\]］]+?发起了代付请求)\s*[:：]\s*[^\[\]］]+?[\]］]|【\s*[^【】]+?(?:为[^【】]+?下单了|向[^【】]+?发起了代付请求)\s*[:：]\s*[^【】]+?】)/g;
 
   function normalizeOrderTagFormat(tagStr) {
     var clean = tagStr.replace(/^[\[【［]/, '').replace(/[\]】］]$/, '').trim();
@@ -706,7 +706,7 @@
       window.createMessageBubbleElement = function (message) {
         if (message && typeof message.content === 'string' && message.role !== 'system') {
           var inner = message.content.trim().replace(/^\[[^\[\]：:]+?的消息[：:]\s*([\s\S]+?)\]$/, '$1').trim();
-          var m = inner.match(/[\[【［]\s*[^\[\]】］]+?(?:为[^\[\]】］]+?下单了|向[^\[\]】］]+?发起了代付请求)\s*[:：]\s*[^\[\]】］]+?[\]】］]/);
+          var m = inner.match(/(?:[\[［]\s*[^\[\]］]+?(?:为[^\[\]］]+?下单了|向[^\[\]］]+?发起了代付请求)\s*[:：]\s*[^\[\]］]+?[\]］]|【\s*[^【】]+?(?:为[^【】]+?下单了|向[^【】]+?发起了代付请求)\s*[:：]\s*[^【】]+?】)/);
           if (m && inner === m[0]) {
             message.content = normalizeOrderTagFormat(m[0]);
             if (Array.isArray(message.parts)) message.parts = [{ type: 'text', text: message.content }];
@@ -724,6 +724,9 @@
     if (!msg) return '';
     if (msg.musicTogether) return '[邀请你一起听]';
     if (msg.musicShare) return '[音乐]';
+    if (msg.forwardCard) return '[聊天记录]';
+    if (msg.vote || /^\[[^\[\]]{0,40}?发起了投票[：:]/.test(String(msg.content || '').trim())) return '[投票]';
+    if (msg.qn || /^\[[^\[\]]{0,40}?发起了(?:单向|双向)?问卷[：:]/.test(String(msg.content || '').trim())) return '[问卷]';
     // 檔案 / 名片 / 位置 的预览只由 chat_list.js（fix_patch.js）生成，这里不再改写，避免来回覆盖
     if (msg.fileCard || msg.contactCard || msg.location) return '';
 
@@ -822,6 +825,7 @@
   document.addEventListener('focusin', function (e) {
     var t = e.target, scr = t.closest && t.closest('#chat-settings-screen, #group-settings-screen, .screen.active');
     if (!scr || !t.matches('textarea, input[type="text"]')) return;
+    if (t.closest('#chat-room-screen') || t.id === 'message-input') return;   // 聊天输入栏不要加这个底部留白，否则输入栏会被顶到屏幕上半部分
     var box = t.parentElement;
     while (box && box !== scr && !/auto|scroll/.test(getComputedStyle(box).overflowY)) box = box.parentElement;
     box = box || scr;
@@ -837,7 +841,7 @@
     return Promise.race([
       http.get({ url: 'https://music.163.com' + path, headers: { Referer: 'https://music.163.com/' } })
         .then(function (r) { return typeof r.data === 'string' ? JSON.parse(r.data) : r.data; }),
-      new Promise(function (ok) { setTimeout(ok, 2500, null); })
+      new Promise(function (ok) { setTimeout(ok, 6000, null); })
     ]).catch(function () { return null; });
   }
   window.__neteaseRandomPlaylists = function () {
@@ -1223,4 +1227,700 @@
     return true;
   }
   var n = 0, t = setInterval(function () { if (hook() || ++n > 40) clearInterval(t); }, 500);
+})();
+
+// ============================================================
+// 代付小票：状态（需付款 → 已付款 / 已过期 / 已拒绝）+ 点开看详情（15 分钟内有效）
+// ============================================================
+(function () {
+  if (window.__payCardV2) return;
+  window.__payCardV2 = true;
+  var PAY_TTL = 15 * 60 * 1000;
+
+  var css = document.createElement('style');
+  css.textContent =
+    '.receipt-bubble.pay-request{cursor:pointer}' +
+    '.receipt-bubble.pay-request.is-paid .receipt-total-price::before{content:"已付款"!important}' +
+    '.receipt-bubble.pay-request.is-expired .receipt-total-price::before{content:"已过期"!important}' +
+    '.receipt-bubble.pay-request.is-rejected .receipt-total-price::before{content:"已拒绝"!important}' +
+    '#pay-detail-ov{position:fixed;left:0;top:0;right:0;bottom:0;z-index:100000;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center}' +
+    '#pay-detail-ov .pd-sheet{width:100%;max-width:520px;max-height:88%;overflow:auto;background:#f7f7f7;border-radius:18px 18px 0 0;padding:26px 20px calc(22px + env(safe-area-inset-bottom));box-sizing:border-box;color:#222;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif}' +
+    '.pd-state{display:flex;align-items:center;justify-content:center;gap:8px;font-size:18px;font-weight:700}' +
+    '.pd-dot{width:26px;height:26px;border-radius:50%;background:#ffd02e;display:inline-flex;align-items:center;justify-content:center;font-size:15px}' +
+    '.pd-dot.gray{background:#bbb;color:#fff}' +
+    '.pd-amt{text-align:center;font-size:46px;font-weight:800;margin:14px 0 2px}' +
+    '.pd-amt small{font-size:26px;margin-right:4px}' +
+    '.pd-sub{text-align:center;color:#888;font-size:14px}' +
+    '.pd-timer b{display:inline-block;background:#444;color:#fff;border-radius:4px;padding:1px 6px;margin:0 2px}' +
+    '.pd-items{background:#fff;border-radius:12px;padding:6px 14px;margin:18px 0 12px}' +
+    '.pd-item{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid #f0f0f0;font-size:14px}' +
+    '.pd-item:last-child{border-bottom:none}.pd-item span:first-child{flex:1;word-break:break-all}' +
+    '.pd-notice{background:#fff5d6;color:#9a6b1d;border-radius:12px;padding:14px 16px;font-size:13px;line-height:1.7}' +
+    '.pd-notice p{margin:0}.pd-notice .t{font-size:14px;margin-bottom:4px}' +
+    '.pd-btn{display:block;width:100%;margin-top:18px;padding:14px 0;border:none;border-radius:12px;background:#ffe34a;color:#222;font-size:17px;font-weight:700}';
+  document.head.appendChild(css);
+
+  function curChat() {
+    try { return (currentChatType === 'private') ? db.characters.find(function (c) { return c.id === currentChatId; }) : null; } catch (e) { return null; }
+  }
+  function parsePay(content) {
+    var m = String(content || '').match(/发起了代付请求[：:]\s*([\d.,]+)\s*[|｜]([\s\S]*?)\]?\s*$/);
+    if (!m) return null;
+    var items = m[2].replace(/\]\s*$/, '').split(/,\s*|，\s*/).filter(Boolean).map(function (x) {
+      var q = x.match(/^(.+?)\s*x(\d+)$/i);
+      return q ? { name: q[1], qty: q[2] } : { name: x, qty: '1' };
+    });
+    return { amount: Number(m[1].replace(/,/g, '')).toFixed(2), items: items };
+  }
+  function statusOf(msg) {
+    if (msg.payStatus === 'paid') return 'paid';
+    if (msg.payStatus === 'rejected') return 'rejected';
+    if (msg.payStatus === 'expired') return 'expired';
+    if (Date.now() - (msg.timestamp || 0) > PAY_TTL) return 'expired';
+    return 'pending';
+  }
+  // 超时后才被「同意代付」的，不算数：还原成已过期
+  function settle(chat, msg) {
+    var changed = false;
+    if (msg.payStatus === 'paid' && !msg.payPaidAt) { msg.payPaidAt = Date.now(); changed = true; }
+    if (msg.payStatus === 'paid' && msg.payPaidAt && msg.payPaidAt - (msg.timestamp || 0) > PAY_TTL) {
+      msg.payStatus = 'expired'; changed = true; notifyExpired(chat, msg, true);
+    } else if (!msg.payStatus && Date.now() - (msg.timestamp || 0) > PAY_TTL) {
+      msg.payStatus = 'expired'; changed = true; notifyExpired(chat, msg, false);
+    }
+    return changed;
+  }
+  function notifyExpired(chat, msg, wasLate) {
+    if (msg.payExpireNotified) return;
+    msg.payExpireNotified = true;
+    var text = '[system: 之前那条代付请求已经超过15分钟，订单自动取消了，现在不能再支付。' + (wasLate ? '你刚才的代付没有生效，对方没有被扣款。' : '') + '如果还想要，需要重新下单。不必复述这条提示。]';
+    chat.history.push({ id: 'msg_payexp_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5), role: 'user', content: text, parts: [{ type: 'text', text: text }], timestamp: Date.now() });
+  }
+
+  var scanning = false;
+  function scan() {
+    if (scanning) return; scanning = true;
+    try {
+      var chat = curChat();
+      var area = document.getElementById('message-area');
+      if (!chat || !area) return;
+      var dirty = false;
+      area.querySelectorAll('.receipt-bubble.pay-request').forEach(function (b) {
+        var w = b.closest('.message-wrapper'); if (!w) return;
+        var msg = (chat.history || []).find(function (m) { return m.id === w.dataset.id; });
+        if (!msg) return;
+        if (settle(chat, msg)) dirty = true;
+        var st = statusOf(msg);
+        b.classList.toggle('is-paid', st === 'paid');
+        b.classList.toggle('is-expired', st === 'expired');
+        b.classList.toggle('is-rejected', st === 'rejected');
+        var t = b.querySelector('.pay-status-text');
+        var label = { pending: '待支付', paid: '已付款', expired: '已过期', rejected: '已拒绝' }[st];
+        if (t && t.textContent !== label) t.textContent = label;
+        if (st !== 'pending') { var ac = b.querySelector('.receipt-actions'); if (ac) ac.remove(); }
+      });
+      if (dirty && typeof saveData === 'function') { try { saveData(); } catch (e) {} }
+    } catch (e) {} finally { scanning = false; }
+  }
+  var tmr = null;
+  new MutationObserver(function () { clearTimeout(tmr); tmr = setTimeout(scan, 120); }).observe(document.body, { childList: true, subtree: true });
+  setInterval(function () { if (!document.hidden) scan(); }, 10000);
+
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  var clock = null;
+  function closeDetail() { var o = document.getElementById('pay-detail-ov'); if (o) o.remove(); clearInterval(clock); }
+  function openDetail(msg) {
+    var info = parsePay(msg.content); if (!info) return;
+    closeDetail();
+    var st = statusOf(msg);
+    var ov = document.createElement('div'); ov.id = 'pay-detail-ov';
+    var head, sub = '';
+    if (st === 'paid') { head = '<div class="pd-state"><span class="pd-dot">✓</span>支付成功</div>'; sub = '他人代付'; }
+    else if (st === 'expired') { head = '<div class="pd-state"><span class="pd-dot gray">!</span>已过期</div>'; sub = '代付订单超过15分钟未付款，已自动取消，不能再支付'; }
+    else if (st === 'rejected') { head = '<div class="pd-state"><span class="pd-dot gray">×</span>已拒绝</div>'; sub = '对方拒绝了这次代付'; }
+    else { head = '<div class="pd-state">需付款</div>'; sub = '<span class="pd-timer">支付剩余时间 <b id="pd-mm">--</b>:<b id="pd-ss">--</b></span>'; }
+    var items = info.items.map(function (i) { return '<div class="pd-item"><span>' + esc(i.name) + '</span><span>x' + esc(i.qty) + '</span></div>'; }).join('');
+    ov.innerHTML = '<div class="pd-sheet">' + head +
+      '<div class="pd-amt"><small>¥</small>' + info.amount + '</div><div class="pd-sub">' + sub + '</div>' +
+      '<div class="pd-items">' + items + '</div>' +
+      '<div class="pd-notice"><p class="t">付款须知</p><p>1.代付订单创建成功后15分钟内未付款，订单会自动取消，你可以重新下单。</p><p>2.当代付订单退款成功后，实付金额将原路退还代付人。</p></div>' +
+      '<button class="pd-btn" type="button">' + (st === 'pending' ? '等待好友代付' : '完成') + '</button></div>';
+    document.body.appendChild(ov);
+    ov.addEventListener('click', function (e) { if (e.target === ov || e.target.className === 'pd-btn') closeDetail(); });
+    if (st === 'pending') {
+      var tick = function () {
+        var left = Math.max(0, PAY_TTL - (Date.now() - msg.timestamp));
+        var mm = document.getElementById('pd-mm'), ss = document.getElementById('pd-ss');
+        if (!mm) return;
+        mm.textContent = String(Math.floor(left / 60000)).padStart(2, '0');
+        ss.textContent = String(Math.floor(left / 1000) % 60).padStart(2, '0');
+        if (left <= 0) { closeDetail(); scan(); openDetail(msg); }
+      };
+      tick(); clock = setInterval(tick, 1000);
+    }
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('.receipt-bubble.pay-request');
+    if (!b || e.target.closest('.receipt-action-btn')) return;
+    var chat = curChat(), w = b.closest('.message-wrapper');
+    if (!chat || !w) return;
+    var msg = (chat.history || []).find(function (m) { return m.id === w.dataset.id; });
+    if (!msg) return;
+    if (typeof isInMultiSelectMode !== 'undefined' && isInMultiSelectMode) return;
+    e.stopPropagation();
+    settle(chat, msg);
+    openDetail(msg);
+  }, true);
+  setTimeout(scan, 1500);
+})();
+
+// ============================================================
+// 多选 → 转发聊天记录（微信样式卡片 + 详情页 + 引用样式）
+// ============================================================
+(function () {
+  if (window.__fwdV1) return;
+  window.__fwdV1 = true;
+
+  var css = document.createElement('style');
+  css.textContent =
+    '.fwd-card{width:236px;max-width:100%;background:#fff;border-radius:10px;padding:10px 12px 6px;box-sizing:border-box;cursor:pointer;color:#222;text-align:left;box-shadow:0 1px 3px rgba(0,0,0,.08)}' +
+    '.fwd-card .fc-title{font-size:15px;font-weight:600;line-height:1.35;margin-bottom:6px;word-break:break-all}' +
+    '.fwd-card .fc-line{font-size:12.5px;line-height:1.45;color:#888;word-break:break-all;display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden}' +
+    '.fwd-card .fc-line.hid{display:none}' +
+    '.fwd-card .fc-foot{font-size:11px;color:#aaa;border-top:1px solid #eee;margin-top:7px;padding-top:4px}' +
+    '#fwd-detail{position:fixed;left:0;top:0;right:0;bottom:0;z-index:100001;background:#fff;display:flex;flex-direction:column;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;color:#222}' +
+    '#fwd-detail .fd-head{padding:calc(env(safe-area-inset-top) + 8px) 16px 10px;background:#f0f0f0;display:flex;align-items:center;gap:8px;min-height:44px}' +
+    '#fwd-detail .fd-back{font-size:26px;line-height:1;padding:4px 10px 4px 0;border:none;background:none;color:#222}' +
+    '#fwd-detail .fd-tt{flex:1;text-align:center;margin-right:30px}#fwd-detail .fd-tt b{display:block;font-size:17px}#fwd-detail .fd-tt small{color:#888;font-size:12px}' +
+    '#fwd-detail .fd-list{flex:1;overflow:auto;padding:6px 18px calc(24px + env(safe-area-inset-bottom));-webkit-overflow-scrolling:touch}' +
+    '.fd-row{display:flex;gap:12px;padding:14px 0 0}.fd-av{width:42px;height:42px;border-radius:6px;object-fit:cover;flex:none;background:#ddd}.fd-av.sp{visibility:hidden}' +
+    '.fd-main{flex:1;min-width:0;padding-bottom:14px;border-bottom:1px solid #eee}' +
+    '.fd-top{display:flex;justify-content:space-between;font-size:13px;color:#999}' +
+    '.fd-txt{font-size:16px;line-height:1.5;margin-top:3px;word-break:break-all;white-space:pre-wrap}' +
+    '.fd-img{max-width:70%;max-height:260px;border-radius:6px;margin-top:6px;display:block}.fd-st{max-width:140px;max-height:140px}' +
+    '.fd-quote{margin-top:6px;border-left:3px solid #ddd;padding:1px 0 1px 10px;color:#999;font-size:14px;line-height:1.45;word-break:break-all}' +
+    '#fwd-pick{position:fixed;left:0;top:0;right:0;bottom:0;z-index:100002;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center}' +
+    '#fwd-pick .fp-sheet{width:100%;max-width:520px;max-height:75%;background:#fff;border-radius:16px 16px 0 0;display:flex;flex-direction:column;padding-bottom:env(safe-area-inset-bottom)}' +
+    '#fwd-pick .fp-h{padding:16px;text-align:center;font-weight:700;border-bottom:1px solid #eee}' +
+    '#fwd-pick .fp-l{overflow:auto}#fwd-pick .fp-i{display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid #f4f4f4}' +
+    '#fwd-pick .fp-i img{width:40px;height:40px;border-radius:50%;object-fit:cover;background:#ddd}' +
+    '#fwd-btn{width:auto;padding:8px 16px}';
+  document.head.appendChild(css);
+
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function srcChat() { try { return currentChatType === 'private' ? db.characters.find(function (c) { return c.id === currentChatId; }) : null; } catch (e) { return null; } }
+  function otherName(c) { return c.remarkName || c.realName || c.name || 'TA'; }
+  function unwrap(t) { var m = String(t || '').trim().match(/^\[[^\[\]：:]+?的消息[：:]\s*([\s\S]+)\]$/); return (m ? m[1] : String(t || '')).replace(/\[发送时间:.*?\]/g, '').trim(); }
+
+  function toItem(chat, m) {
+    var raw = String(m.content || '').trim();
+    var it = { who: m.role === 'user' ? 'me' : 'ai', t: m.timestamp || Date.now(), kind: 'text', text: '' };
+    var mt;
+    if ((mt = raw.match(/\[(?:.+?)发送的表情包[：:](.+?)\]/)) || (mt = raw.match(/\[(?:.*?的)?表情包[：:](.+?)\]/))) {
+      it.kind = 'sticker';
+      var src = m.stickerData || '';
+      if (!src) { try { var st = (db.myStickers || []).find(function (s) { return s.name === mt[1].trim(); }); if (st) src = st.data; } catch (e) {} }
+      it.img = src; it.text = '[表情包]';
+    } else if ((mt = raw.match(/\[(?:.+?)的语音[：:]([\s\S]+?)\]/))) {
+      var d = 0; try { d = typeof calculateVoiceDuration === 'function' ? calculateVoiceDuration(mt[1].trim()) : Math.max(1, Math.round(mt[1].length / 4)); } catch (e) { d = 1; }
+      it.kind = 'voice'; it.text = '[语音] ' + d + '"';
+    } else if (/^(https?:\/\/[^\s]+\.(?:jpg|jpeg|png|gif|webp|bmp|svg)|data:image\/[a-z]+;base64,)/i.test(raw)) {
+      it.kind = 'image'; it.img = raw; it.text = '[图片]';
+    } else if ((mt = raw.match(/\[(?:.+?)发来的照片\/视频[：:]([\s\S]+?)\]/))) {
+      it.kind = 'text'; it.text = '[图片] ' + mt[1].trim();
+    } else if (/下单了[：:]|发起了代付请求[：:]/.test(raw)) { it.text = '[外卖]';
+    } else if (/转账[：:]/.test(raw)) { it.text = '[转账]';
+    } else if (/红包/.test(raw) && /^\[/.test(raw)) { it.text = '[红包]';
+    } else if (/送来的礼物|送来了礼物/.test(raw)) { it.text = '[礼物]';
+    } else if (m.vote) { it.text = '[投票] ' + (m.vote.title || '');
+    } else if (m.qn) { it.text = '[问卷] ' + (m.qn.title || '');
+    } else if (m.forwardCard) { it.text = '[聊天记录]';
+    } else { it.text = unwrap(raw); }
+    if (m.quote && m.quote.content) {
+      var qn = m.quote.senderId === 'user_me' ? (chat.myName || '我') : otherName(chat);
+      it.quote = qn + '：' + unwrap(m.quote.content).slice(0, 80);
+    }
+    return it;
+  }
+
+  function buildCard(chat, ids) {
+    var list = (chat.history || []).filter(function (m) { return ids.indexOf(m.id) >= 0 && !m.isThinking && !m.isStatusUpdate && !/^\[system/i.test(String(m.content || '')); });
+    if (!list.length) return null;
+    var myN = chat.myName || '我';
+    var net = chat.charNickname || chat.realName || chat.name || 'TA';       // 对方的网名
+    var shown = chat.remarkName || net;                                          // 我给对方的备注名；没有就用网名
+    var firstMe = list[0].role === 'user';                                       // 谁先发的第一句，谁的名字在前
+    return {
+      title: (firstMe ? myN + '与' + shown : shown + '与' + myN) + '的聊天记录',
+      myName: myN, otherName: shown, myAvatar: chat.myAvatar || '', otherAvatar: chat.avatar || '',
+      items: list.map(function (m) { return toItem(chat, m); })
+    };
+  }
+  function previewLine(card, it) { return (it.name || (it.who === 'me' ? card.myName : card.otherName)) + ': ' + it.text; }
+
+  function asText(card) {
+    return card.items.map(function (it) { return previewLine(card, it) + (it.quote ? '（引用 ' + it.quote + '）' : ''); }).join('\n');
+  }
+
+  // ---------- AI 转发给我的聊天记录：按好友/备注规则显示名字 ----------
+  function findFriend(n) {
+    var cs = db.characters || [];
+    return cs.find(function (c) { return [c.realName, c.charNickname, c.name].filter(Boolean).indexOf(n) >= 0; }) ||
+           cs.find(function (c) { return c.remarkName && c.remarkName === n; });
+  }
+  function mapName(raw, chat) {
+    var n = String(raw || '').trim();
+    if (n === chat.myName || n === '我') return { name: chat.myName || '我', avatar: chat.myAvatar || '' };
+    if (n === chat.realName || n === chat.remarkName || n === chat.charNickname) return { name: chat.remarkName || chat.realName || n, avatar: chat.avatar || '' };  // 发给我的人：只显示备注名
+    var f = findFriend(n);
+    if (f) {
+      var nick = f.charNickname || f.realName || f.name || n, rem = f.remarkName;
+      return { name: rem && rem !== nick ? nick + '（' + rem + '）' : nick, avatar: f.avatar || '' };
+    }
+    return { name: n, avatar: '' };
+  }
+  function cardFromAi(chat, body) {
+    var lines = String(body || '').split('\n').filter(function (l) { return l.trim(); });
+    var items = [], names = [];
+    lines.forEach(function (l) {
+      var m = l.match(/^([^：:]+)[：:]([\s\S]+)$/);
+      var who = m ? mapName(m[1], chat) : null;
+      var it = { who: who && who.name === (chat.myName || '我') ? 'me' : 'ai', t: Date.now(), kind: 'text', text: (m ? m[2] : l).trim(), name: who ? who.name : '', avatar: who ? who.avatar : '' };
+      if (!m && items.length) { it.name = items[items.length - 1].name; it.avatar = items[items.length - 1].avatar; }
+      if (it.name && names.indexOf(it.name) < 0) names.push(it.name);
+      items.push(it);
+    });
+    if (!items.length) return null;
+    var title = names.length >= 3 ? '群聊的聊天记录' : names.length === 2 ? names[0] + '与' + names[1] + '的聊天记录' : (names[0] || '聊天') + '的聊天记录';
+    return { title: title, myName: chat.myName || '我', otherName: chat.remarkName || chat.realName || 'TA', myAvatar: chat.myAvatar || '', otherAvatar: chat.avatar || '', items: items };
+  }
+
+  // ---------- 卡片渲染 ----------
+  function cardHtml(card) {
+    var lines = card.items.slice(0, 6).map(function (it) { return '<div class="fc-line">' + esc(previewLine(card, it)) + '</div>'; }).join('');
+    return '<div class="fc-title">' + esc(card.title) + '</div>' + lines + '<div class="fc-foot">聊天记录</div>';
+  }
+  // 预览最多 3 行：前面的句子占满就少显示；后面还有内容时，最后一句加「…」
+  function fitCards() {
+    document.querySelectorAll('.fwd-card:not([data-fit="1"])').forEach(function (el) {
+      if (!el.clientWidth) return;
+      var lines = el.querySelectorAll('.fc-line'); if (!lines.length) return;
+      var total = (el.__card && el.__card.items.length) || lines.length;
+      var lh = parseFloat(getComputedStyle(lines[0]).lineHeight) || 18, used = 0, shown = 0;
+      for (var i = 0; i < lines.length; i++) {
+        lines[i].style.webkitLineClamp = 'unset';
+        var n = Math.max(1, Math.round(lines[i].getBoundingClientRect().height / lh));
+        if (used + n <= 3) { used += n; shown++; }
+        else {
+          if (shown === 0) { lines[i].style.webkitLineClamp = '3'; shown = 1; used = 3; }
+          break;
+        }
+      }
+      for (var j = 0; j < lines.length; j++) if (j >= shown) lines[j].classList.add('hid');
+      if (total > shown) { var last = lines[shown - 1]; if (last && !/…$/.test(last.textContent)) last.textContent += '…'; }
+      el.setAttribute('data-fit', '1');
+    });
+  }
+
+  // ---------- 详情页 ----------
+  function fmtDate(ts) { var d = new Date(ts); return d.getFullYear() + ' 年 ' + (d.getMonth() + 1) + ' 月 ' + d.getDate() + ' 日'; }
+  function hm(ts) { var d = new Date(ts); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+  function openDetail(card) {
+    var old = document.getElementById('fwd-detail'); if (old) old.remove();
+    var ov = document.createElement('div'); ov.id = 'fwd-detail';
+    var prev = null;
+    var rows = card.items.map(function (it) {
+      var name = it.name || (it.who === 'me' ? card.myName : card.otherName);
+      var av = it.avatar != null ? it.avatar : (it.who === 'me' ? card.myAvatar : card.otherAvatar);
+      var same = prev === name; prev = name;
+      var body;
+      if (it.kind === 'sticker' && it.img) body = '<img class="fd-img fd-st" src="' + esc(it.img) + '">';
+      else if (it.kind === 'image' && it.img) body = '<img class="fd-img" data-view="1" src="' + esc(it.img) + '">';
+      else body = '<div class="fd-txt">' + esc(it.text) + '</div>';
+      if (it.quote) body += '<div class="fd-quote">' + esc(it.quote) + '</div>';
+      return '<div class="fd-row"><img class="fd-av' + (same ? ' sp' : '') + '" src="' + esc(av) + '"><div class="fd-main"><div class="fd-top"><span>' + (same ? '' : esc(name)) + '</span><span>' + hm(it.t) + '</span></div>' + body + '</div></div>';
+    }).join('');
+    ov.innerHTML = '<div class="fd-head"><button class="fd-back" type="button">‹</button><div class="fd-tt"><b>' + esc(card.title) + '</b><small>' + fmtDate(card.items[0].t) + '</small></div></div><div class="fd-list">' + rows + '</div>';
+    document.body.appendChild(ov);
+    ov.querySelector('.fd-back').addEventListener('click', function () { ov.remove(); });
+    ov.addEventListener('click', function (e) {
+      var im = e.target; if (im && im.getAttribute && im.getAttribute('data-view') && typeof openImageViewer === 'function') openImageViewer(im.src);
+    });
+  }
+
+  // ---------- 替换气泡里的转发卡片 ----------
+  function hook() {
+    if (typeof window.createMessageBubbleElement !== 'function' || window.createMessageBubbleElement.__fwdHook) return false;
+    var orig = window.createMessageBubbleElement;
+    window.createMessageBubbleElement = function (message) {
+      var w = orig.apply(this, arguments);
+      try {
+        if (w && message && !message.forwardCard && message.role === 'assistant') {
+          var tEl = w.querySelector('.forwarded-chat-title'), ch = srcChat();
+          if (tEl && ch) {
+            var names = [], seen = {};
+            String(message.content || '').split('\n').forEach(function (ln) {
+              var mm = ln.match(/^([^：:<>]{1,30})[：:]/); if (mm && !seen[mm[1].trim()]) { seen[mm[1].trim()] = 1; names.push(mm[1].trim()); }
+            });
+            var net2 = ch.charNickname || ch.realName || ch.name || '', rem = ch.remarkName || '';
+            var fmt = function (n) { return (n === net2 || n === ch.realName) ? ((rem && rem !== net2) ? net2 + '（' + rem + '）' : net2) : n; };
+            if (names.length) tEl.textContent = (names.length > 1 ? fmt(names[0]) + '与' + fmt(names[1]) : fmt(names[0])) + '的聊天记录';
+          }
+        }
+        if (w && message && !message.forwardCard && message.role !== 'user') {
+          var oldAi = w.querySelector('.forwarded-chat-card');
+          var aiChat = srcChat();
+          var fm = aiChat && String(message.content || '').match(/<([^>\n]+?)转发的聊天记录>([\s\S]+?)<\/[^>\n]+?转发的聊天记录>/);
+          if (oldAi && fm) {
+            var aiCard = cardFromAi(aiChat, fm[2]);
+            if (aiCard) {
+              var el2 = document.createElement('div'); el2.className = 'fwd-card'; el2.innerHTML = cardHtml(aiCard); el2.__card = aiCard;
+              el2.addEventListener('click', function (e) { if (typeof isInMultiSelectMode !== 'undefined' && isInMultiSelectMode) return; e.stopPropagation(); openDetail(aiCard); });
+              oldAi.parentNode.replaceChild(el2, oldAi);
+            }
+          }
+        }
+        if (w && message && message.forwardCard) {
+          var old = w.querySelector('.forwarded-chat-card');
+          if (old) {
+            var card = message.forwardCard;
+            var el = document.createElement('div'); el.className = 'fwd-card'; el.innerHTML = cardHtml(card); el.__card = card;
+            el.addEventListener('click', function (e) { if (typeof isInMultiSelectMode !== 'undefined' && isInMultiSelectMode) return; e.stopPropagation(); openDetail(card); });
+            old.parentNode.replaceChild(el, old);
+          }
+        }
+      } catch (e) {}
+      return w;
+    };
+    window.createMessageBubbleElement.__fwdHook = true;
+    return true;
+  }
+  var hn = 0, ht = setInterval(function () { if (hook() || ++hn > 60) clearInterval(ht); }, 500);
+  var ft = null;
+  new MutationObserver(function () { clearTimeout(ft); ft = setTimeout(fitCards, 80); }).observe(document.body, { childList: true, subtree: true });
+  setInterval(function () { if (!document.hidden) fitCards(); }, 2000);
+
+  // ---------- 发送到目标聊天 ----------
+  async function sendTo(target, card) {
+    var tag = target.realName + '转发的聊天记录';
+    var content = '<' + tag + '>\n' + asText(card) + '\n</' + tag + '>';
+    var now = Date.now();
+    var msg = { id: 'msg_' + now + '_fw' + Math.random().toString(36).slice(2, 5), role: 'user', content: content, parts: [{ type: 'text', text: content }], timestamp: now, forwardCard: card };
+    if (!Array.isArray(target.history)) target.history = [];
+    target.history.push(msg);
+    if (currentChatId === target.id && currentChatType === 'private' && typeof addMessageBubble === 'function') { try { addMessageBubble(msg, target.id, 'private'); } catch (e) {} }
+    try { await saveData(); } catch (e) {}
+    try { if (typeof renderChatList === 'function') renderChatList(); } catch (e) {}
+  }
+
+  function pick(card) {
+    var old = document.getElementById('fwd-pick'); if (old) old.remove();
+    var ov = document.createElement('div'); ov.id = 'fwd-pick';
+    var chars = (db.characters || []).slice();
+    ov.innerHTML = '<div class="fp-sheet"><div class="fp-h">转发给</div><div class="fp-l">' + chars.map(function (c, i) {
+      return '<div class="fp-i" data-i="' + i + '"><img src="' + esc(c.avatar || '') + '"><span>' + esc(otherName(c)) + (c.id === currentChatId ? '（当前聊天）' : '') + '</span></div>';
+    }).join('') + '</div></div>';
+    document.body.appendChild(ov);
+    ov.addEventListener('click', async function (e) {
+      if (e.target === ov) return ov.remove();
+      var row = e.target.closest('.fp-i'); if (!row) return;
+      var t = chars[+row.getAttribute('data-i')]; ov.remove();
+      await sendTo(t, card);
+      if (typeof exitMultiSelectMode === 'function') exitMultiSelectMode();
+      if (typeof showToast === 'function') showToast('已转发给 ' + otherName(t));
+    });
+  }
+
+  function onForward() {
+    var chat = srcChat();
+    var ids = typeof selectedMessageIds !== 'undefined' ? Array.from(selectedMessageIds) : [];
+    if (!chat) return typeof showToast === 'function' && showToast('转发目前只支持私聊');
+    if (!ids.length) return typeof showToast === 'function' && showToast('请先选择消息');
+    var card = buildCard(chat, ids);
+    if (!card) return typeof showToast === 'function' && showToast('没有可转发的消息');
+    pick(card);
+  }
+
+  setInterval(function () {
+    var bar = document.getElementById('multi-select-bar');
+    if (!bar || document.getElementById('fwd-btn')) return;
+    var del = document.getElementById('delete-selected-btn'); if (!del) return;
+    var b = document.createElement('button'); b.id = 'fwd-btn'; b.type = 'button'; b.className = 'btn btn-primary'; b.textContent = '转发';
+    b.addEventListener('click', onForward);
+    var grp = document.createElement('div'); grp.style.cssText = 'display:flex;gap:8px;align-items:center';
+    del.parentNode.insertBefore(grp, del); grp.appendChild(b); grp.appendChild(del);
+  }, 1000);
+})();
+
+// ============================================================
+// 商店「匿名送达」：Ta 要等东西送到才知道，而且不知道是谁送的
+// ============================================================
+(function () {
+  if (window.__shopAnonV1) return;
+  window.__shopAnonV1 = true;
+  window.__shopAnon = false;
+
+  function activeType() { var a = document.querySelector('.delivery-option-card.active'); return a ? a.dataset.type : 'timed'; }
+  function injectToggle() {
+    var modal = document.getElementById('shop-delivery-modal'); if (!modal) return;
+    var row = document.getElementById('shop-anon-row');
+    if (!row) {
+      var anchor = document.getElementById('shop-coupon-row') || document.getElementById('shop-pay-summary'); if (!anchor) return;
+      row = document.createElement('div'); row.id = 'shop-anon-row';
+      row.style.cssText = 'margin-top:14px;padding:10px 12px;border-radius:10px;background:#f6f6f6;display:flex;align-items:center;gap:10px;font-size:13px;color:#444';
+      row.innerHTML = '<div style="flex:1"><div style="font-weight:600">匿名送达</div><div style="font-size:12px;color:#888;margin-top:2px">开启后：Ta 要等东西送到才知道，而且不确定是不是你送的</div></div><input type="checkbox" id="shop-anon-ck" style="width:20px;height:20px">';
+      anchor.parentNode.insertBefore(row, anchor);
+      row.querySelector('input').addEventListener('change', function (e) { window.__shopAnon = e.target.checked; });
+    }
+    var t = activeType();
+    var self = typeof shopState !== 'undefined' && shopState.recipient === 'self';
+    var show = !self && t !== 'pay-for-me' && t !== 'pickup';
+    row.style.display = show ? 'flex' : 'none';
+    if (!show) { var ck = row.querySelector('input'); if (ck) ck.checked = false; window.__shopAnon = false; }
+  }
+  setInterval(function () { if (!document.hidden) injectToggle(); }, 800);
+
+  function hook() {
+    if (typeof window.shopCheckout !== 'function' || window.shopCheckout.__anon) return false;
+    var orig = window.shopCheckout;
+    var w = async function (opts) {
+      var anon = !!window.__shopAnon && opts && opts.recipientId && opts.recipientId !== 'self' && opts.deliveryType !== 'pay-for-me' && opts.deliveryType !== 'pickup';
+      var ch0 = (db.characters || []).find(function (c) { return opts && c.id === opts.recipientId; });
+      var len0 = ch0 && Array.isArray(ch0.history) ? ch0.history.length : 0;
+      var ok = await orig.apply(this, arguments);
+      if (ok && anon) {
+        try {
+          var ch = (db.characters || []).find(function (c) { return c.id === opts.recipientId; });
+          var od = ((db.shopBag && db.shopBag.orders) || []).find(function (o) { return o.recipientId === opts.recipientId && Date.now() - o.createdAt < 30000; });
+          if (ch && od) {
+            od.anon = true; od.anonNotified = false;
+            (ch.history || []).slice(len0).forEach(function (m) {
+              var c = String(m.content || '');
+              if (/下单了[：:]/.test(c) || /^\[system: .*买下了你购物车里想要的东西/.test(c)) m.isContextDisabled = true;
+            });
+            await saveData();
+          }
+        } catch (e) {}
+      }
+      window.__shopAnon = false;
+      var ck = document.getElementById('shop-anon-ck'); if (ck) ck.checked = false;
+      return ok;
+    };
+    w.__anon = true; w.__diag = orig.__diag;
+    window.shopCheckout = w;
+    return true;
+  }
+  var n = 0, t = setInterval(function () { if ((window.shopCheckout && window.shopCheckout.__diag) && hook() || ++n > 80) clearInterval(t); }, 500);
+
+  var NAMES = { timed: '外卖', instant: '即时送达的外卖', standard: '快递' };
+  async function reveal() {
+    try {
+      var orders = (db.shopBag && db.shopBag.orders) || [], dirty = false;
+      orders.forEach(function (o) {
+        if (!o.anon || o.anonNotified) return;
+        if (Date.now() - o.createdAt < o.eta) return;
+        var ch = (db.characters || []).find(function (c) { return c.id === o.recipientId; });
+        o.anonNotified = true; dirty = true;
+        if (!ch) return;
+        var names = (o.items || []).map(function (i) { return i.name + ' x' + i.qty; }).join('、');
+        var text = '[system: 刚刚有一份' + (NAMES[o.deliveryType] || '快递') + '送到了你手上：' + names + '。单子上没有留寄件人，你不确定是谁送的——可以按你的人设自然反应：可能来问问用户是不是TA送的，也可能猜是别人送的。不必复述这条提示。]';
+        if (!Array.isArray(ch.history)) ch.history = [];
+        ch.history.push({ id: 'msg_anon_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5), role: 'user', content: text, parts: [{ type: 'text', text: text }], timestamp: Date.now() });
+      });
+      if (dirty) await saveData();
+    } catch (e) {}
+  }
+  setInterval(reveal, 20000); setTimeout(reveal, 4000);
+})();
+
+
+// ============================================================
+// 多选「选择到这里」：从上一次选的那条，一直选到当前屏幕底部那条（删除/转发/截图都适用）
+// ============================================================
+(function () {
+  if (window.__rangeSelV1) return;
+  window.__rangeSelV1 = true;
+  var css = document.createElement('style');
+  css.textContent =
+    '#range-sel-pill{position:fixed;left:12px;bottom:calc(env(safe-area-inset-bottom) + 76px);z-index:9999;display:none;align-items:center;gap:6px;padding:9px 16px;border-radius:20px;background:rgba(255,255,255,.96);color:#2a6df4;font-size:15px;box-shadow:0 2px 10px rgba(0,0,0,.18);border:none}' +
+    '#range-sel-pill.show{display:flex}';
+  document.head.appendChild(css);
+
+  var last = null;
+  function hookToggle() {
+    if (typeof window.toggleMessageSelection !== 'function' || window.toggleMessageSelection.__rs) return false;
+    var o = window.toggleMessageSelection;
+    window.toggleMessageSelection = function (id) { last = id; return o.apply(this, arguments); };
+    window.toggleMessageSelection.__rs = true;
+    return true;
+  }
+  var n = 0, ht = setInterval(function () { if (hookToggle() || ++n > 60) clearInterval(ht); }, 500);
+
+  var pill = document.createElement('button');
+  pill.id = 'range-sel-pill'; pill.type = 'button'; pill.innerHTML = '<span>↑</span><span>选择到这里</span>';
+  document.body.appendChild(pill);
+
+  function inMode() { try { return typeof isInMultiSelectMode !== 'undefined' && isInMultiSelectMode; } catch (e) { return false; } }
+  function refresh() {
+    var show = false;
+    try { show = inMode() && typeof selectedMessageIds !== 'undefined' && selectedMessageIds.size > 0; } catch (e) {}
+    pill.classList.toggle('show', show);
+    if (!show) last = null;
+  }
+  setInterval(function () { if (!document.hidden) refresh(); }, 500);
+
+  pill.addEventListener('click', function () {
+    var area = document.getElementById('message-area'); if (!area) return;
+    var ws = Array.prototype.slice.call(area.querySelectorAll('.message-wrapper[data-id]'));
+    if (!ws.length) return;
+    var ids = ws.map(function (w) { return w.dataset.id; });
+    var pr = pill.getBoundingClientRect();
+    // 终点：按钮上方最后一条
+    var end = -1;
+    for (var i = 0; i < ws.length; i++) { if (ws[i].getBoundingClientRect().top < pr.top) end = i; }
+    if (end < 0) return;
+    // 起点：上一次点选的那条；没有就用已选里最靠近终点的一条
+    var start = last ? ids.indexOf(last) : -1;
+    if (start < 0) {
+      for (var k = end; k >= 0; k--) { if (selectedMessageIds.has(ids[k])) { start = k; break; } }
+      if (start < 0) for (var k2 = end + 1; k2 < ids.length; k2++) { if (selectedMessageIds.has(ids[k2])) { start = k2; break; } }
+    }
+    if (start < 0) return;
+    var a = Math.min(start, end), b = Math.max(start, end), saved = last;
+    for (var j = a; j <= b; j++) {
+      var w = ws[j];
+      if (w.classList.contains('system-notification') && !w.dataset.id) continue;
+      if (!selectedMessageIds.has(ids[j])) toggleMessageSelection(ids[j]);
+    }
+    last = saved;
+  });
+})();
+
+// ============================================================
+// 环境与天气增强：标题旁加开关，平时收起，打开才展开里面的设置
+// ============================================================
+(function () {
+  if (window.__wxFoldV1) return;
+  window.__wxFoldV1 = true;
+  var css = document.createElement('style');
+  css.textContent = '#ext-weather-enhance-card .wx-head-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-right:16px}' +
+    '#ext-weather-enhance-card .wx-head-row>div:first-child{flex:1;min-width:0}';
+  document.head.appendChild(css);
+  setInterval(function () {
+    var card = document.getElementById('ext-weather-enhance-card');
+    if (!card || card.dataset.wxFold) return;
+    var head = card.firstElementChild; if (!head) return;
+    card.dataset.wxFold = '1';
+    var body = document.createElement('div'); body.id = 'ext-wx-body'; body.style.display = 'none';
+    Array.prototype.slice.call(card.children).slice(1).forEach(function (el) { body.appendChild(el); });
+    card.appendChild(body);
+    var row = document.createElement('div'); row.className = 'wx-head-row';
+    card.insertBefore(row, head); row.appendChild(head);
+    var sw = document.createElement('button'); sw.type = 'button'; sw.className = 'ext-toggle';
+    sw.addEventListener('click', function (e) {
+      e.preventDefault(); e.stopPropagation();
+      var on = !sw.classList.contains('on');
+      sw.classList.toggle('on', on); body.style.display = on ? 'block' : 'none';
+    });
+    row.appendChild(sw);
+  }, 600);
+})();
+
+// ============================================================
+// 聊天设置：开关 / 主按钮统一成黑色
+// ============================================================
+(function () {
+  var css = document.createElement('style');
+  css.textContent =
+    '#chat-settings-screen input:checked + .kkt-slider,#group-settings-screen input:checked + .kkt-slider{background-color:#2a3032!important}' +
+    '#chat-settings-screen .ext-toggle.on,#chat-settings-screen .ext-toggle.yellow.on{background:#2a3032!important}' +
+    '#chat-settings-screen .btn-primary,#group-settings-screen .btn-primary{background:#2a3032!important;color:#fff!important;border-color:#2a3032!important}';
+  document.head.appendChild(css);
+  // 以前被写成 100-100 的回复条数：回到默认
+  var n = 0, t = setInterval(function () {
+    try {
+      if (typeof db !== 'undefined' && Array.isArray(db.characters) && db.characters.length) {
+        var dirty = false;
+        db.characters.forEach(function (c) {
+          if ((c.replyCountMin > 20) || (c.replyCountMax > 20)) { c.replyCountMin = 3; c.replyCountMax = 8; dirty = true; }
+        });
+        if (dirty && typeof saveData === 'function') saveData();
+        clearInterval(t);
+      }
+    } catch (e) {}
+    if (++n > 40) clearInterval(t);
+  }, 1000);
+})();
+
+// ============================================================
+// 聊天设置：把「通话中断时保存记录」挪到「消息顶部弹窗」下面，样式和它一样
+// ============================================================
+(function () {
+  setInterval(function () {
+    try {
+      var banner = document.getElementById('ext-msg-banner-row');
+      var cb = document.getElementById('setting-save-call-on-interrupt');
+      if (!banner || !cb) return;
+      var row = document.getElementById('ext-call-save-row');
+      if (!row) {
+        row = document.createElement('div'); row.id = 'ext-call-save-row'; row.className = banner.className; row.style.cssText = banner.style.cssText;
+        row.innerHTML = '<div style="flex:1;min-width:0;"><div class="kkt-item-label" style="font-size:14px;">通话中断时保存记录</div><div style="font-size:11px;color:#8c9398;margin-top:2px;">闪退、退后台或刷新导致通话中断时，仍自动保存记录并生成总结</div></div><button type="button" class="ext-toggle"></button>';
+        row.querySelector('.ext-toggle').addEventListener('click', function (e) {
+          e.preventDefault(); e.stopPropagation();
+          cb.checked = !cb.checked;
+          cb.dispatchEvent(new Event('change', { bubbles: true }));
+        });
+        banner.insertAdjacentElement('afterend', row);
+        var grp = document.getElementById('call-extra-settings'); if (grp) grp.style.display = 'none';
+      }
+      row.querySelector('.ext-toggle').classList.toggle('on', !!cb.checked);
+    } catch (e) {}
+  }, 500);
+})();
+
+
+// ============================================================
+// 桌面图标：匿名箱/音乐图标偶尔显示成文字（图片还没装上）→ 立即补上默认图标
+// 切回前台防黑屏：强制重绘一次
+// ============================================================
+(function () {
+  function customUrl(key) { try { var m = JSON.parse(localStorage.getItem('uwu_ext_custom_icons') || '{}'); return m && m[key]; } catch (e) { return ''; } }
+  function fixIcons() {
+    [['app-ohni', 'ohni', window.__PIXEL_MAIL_SVG], ['app-music', 'music', window.__MUSIC_ICON_SVG]].forEach(function (a) {
+      document.querySelectorAll('[data-id="' + a[0] + '"] img, #' + a[0] + '-item img').forEach(function (im) {
+        im.alt = '';
+        var src = im.getAttribute('src');
+        var fb = a[2];
+        if ((!src || (im.complete && im.naturalWidth === 0)) && (customUrl(a[1]) || fb)) {
+          if (!im.__fbTried) { im.__fbTried = 1; im.src = customUrl(a[1]) || fb; }
+          else if (fb && im.src !== fb) im.src = fb;
+        }
+        if (!im.__fbBound) { im.__fbBound = 1; im.addEventListener('error', function () { if (fb && im.src !== fb) im.src = fb; }); }
+      });
+    });
+  }
+  var tm = null;
+  function watch() {
+    var hs = document.getElementById('home-screen');
+    if (!hs || hs.__iconObs) return !!hs;
+    hs.__iconObs = true;
+    new MutationObserver(function () { clearTimeout(tm); tm = setTimeout(fixIcons, 60); }).observe(hs, { childList: true, subtree: true });
+    fixIcons();
+    return true;
+  }
+  var n = 0, t = setInterval(function () { if (watch() || ++n > 60) clearInterval(t); }, 500);
+
+  function kick() {
+    var b = document.body; if (!b) return;
+    b.style.willChange = 'transform'; b.style.transform = 'translateZ(0)';
+    requestAnimationFrame(function () { b.style.transform = ''; b.style.willChange = ''; });
+    try { window.dispatchEvent(new Event('resize')); } catch (e) {}
+    fixIcons();
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) return;
+    kick(); setTimeout(kick, 250); setTimeout(kick, 900);
+    setTimeout(function () { var ps = document.querySelector('.phone-screen'); if (ps && ps.offsetHeight === 0) location.reload(); }, 1500);
+  });
+  window.addEventListener('pageshow', function (e) { if (e.persisted) kick(); });
 })();
