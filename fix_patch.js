@@ -8,8 +8,8 @@ function edit(file, from, to) {
 const add = (file, text) => fs.appendFileSync(file, '\n' + text + '\n');
 
 // 匿名信/音乐：登记进桌面原生布局，用原生长按拖动
-const icon = (id, name) => `'${id}': \`<div class="grid-item-1x1" data-id="${id}"><a href="#" class="app-icon"><img src="" alt="${name}" class="icon-img"><span class="app-name">${name}</span></a></div>\`,\n        `;
-edit('www/js/ui.js', /'app-placeholder': `/, m => icon('app-ohni', '匿名信') + icon('app-music', '音乐') + m);
+const icon = (id, name) => `'${id}': \`<div class="grid-item-1x1" data-id="${id}"><a href="#" class="app-icon"><img src="" alt="" class="icon-img"><span class="app-name">${name}</span></a></div>\`,\n        `;
+edit('www/js/ui.js', /'app-placeholder': `/, m => icon('app-ohni', '匿名箱') + icon('app-music', '音乐') + m);
 
 // 调试模式：停在原位置，且保留下面的消息
 add('www/js/modules/chat_render.js', `window.__rerenderKeepPosition = function () {
@@ -75,7 +75,7 @@ edit('www/js/modules/chat_ai.js', /const originalContent = withdrawMatch\[2\]\.t
 
 // 多选删除时，连同对应的隐藏调试内容一起删
 edit('www/js/modules/chat_ops.js', /chat\.history = chat\.history\.filter\(m => !selectedMessageIds\.has\(m\.id\)\);/, m => `{
-        const isTs = x => x && (/^msg_(?:visual|context)_timesense_/.test(x.id || '') || /^\\s*\\[system(?:-display)?[:：]\\s*距离上次聊天/.test(x.content || ''));\n        const hidden = x => x && (isTs(x) || x.isThinking || x.isStatusUpdate || /^\\s*\\[[^\\]]*?(?:向[^\\]]*?发起了|拒绝了[^\\]]*?的)(?:视频|语音)通话\\]/.test(x.content || '') || /^\\s*\\[system[:：]/.test(x.content || ''));
+        const isTs = x => x && (/^msg_(?:visual|context)_timesense_/.test(x.id || '') || /^\\s*\\[system(?:-display)?[:：]\\s*距离上次聊天/.test(x.content || ''));\n        const hidden = x => x && (isTs(x) || x.isThinking || x.isStatusUpdate || /^\\s*\\[system[:：]/.test(x.content || ''));
         const h = chat.history;
         h.forEach((x, i) => {
             if (!hidden(x)) return;
@@ -130,10 +130,8 @@ add('www/js/modules/chat_render.js', `(function () {
     raf = 0;
     const area = document.getElementById('message-area');
     if (!area) return;
-    const hid = el => el.classList.contains('call-invite-hidden') || el.style.display === 'none' || getComputedStyle(el).display === 'none';
     area.querySelectorAll('.time-divider').forEach(d => {
-      let n = d.nextElementSibling;
-      while (n && !n.classList.contains('time-divider') && hid(n)) n = n.nextElementSibling;
+      const n = d.nextElementSibling;
       if (!n || n.classList.contains('time-divider')) d.remove();
     });
   }
@@ -172,35 +170,6 @@ add('www/js/modules/chat_render.js', `(function () {
     return orig.apply(this, arguments);
   };
 })();`);
-
-// ---------- 通用：往聊天里直接塞用户消息（转发 / 商店等）前，补一条「距离上次聊天已经过去…」 ----------
-add('www/js/modules/chat_render.js', `window.__extAddTimeGapNote = function (chat, chatId, chatType) {
-  try {
-    if (!chat || !db.apiSettings || !db.apiSettings.timePerceptionEnabled || typeof formatTimeGap !== 'function') return;
-    if (!Array.isArray(chat.history)) chat.history = [];
-    const now = Date.now();
-    let last = chat.lastUserMessageTimestamp || 0;
-    if (!last) {
-      for (let i = chat.history.length - 1; i >= 0; i--) {
-        const x = chat.history[i];
-        if (x && !x.isThinking && !x.isStatusUpdate && x.timestamp && !/^\\s*\\[system/.test(String(x.content || ''))) { last = x.timestamp; break; }
-      }
-    }
-    chat.lastUserMessageTimestamp = now;
-    if (!last || now - last <= 30 * 60 * 1000) return;
-    const note = { id: 'msg_visual_timesense_' + now, role: 'system', content: '[system-display:距离上次聊天已经过去 ' + formatTimeGap(now - last) + ']', parts: [], timestamp: now - 2 };
-    if ((chatType || 'private') === 'group') note.senderId = 'user_me';
-    chat.history.push(note);
-    if (String(window.currentChatId || (typeof currentChatId !== 'undefined' ? currentChatId : '')) === String(chatId) && typeof addMessageBubble === 'function') addMessageBubble(note, chatId, chatType || 'private');
-  } catch (e) { console.warn('[time_gap_note]', e); }
-};`);
-
-// ---------- 通话记录写入后立刻刷新聊天列表（已取消 / 中断 / 通话时长） ----------
-edit('www/js/modules/video_call.js', /(chat\.history\.push\(msg\);\s*await saveData\(\);)/, m => m + "\n        if (typeof renderChatList === 'function') { try { renderChatList(); } catch (e) {} }");
-edit('www/js/modules/video_call.js', /(chat\.history\.push\(summaryMsg\);\s*await saveData\(\);)/, m => m + "\n        if (typeof renderChatList === 'function') { try { renderChatList(); } catch (e) {} }");
-
-// ---------- 商店给角色下单：同样补「距离上次聊天已经过去…」 ----------
-edit('www/js/modules/shop.js', /(function shopPushUserMsg\(chat, content, extra\) \{)/, m => m + "\n    try { if (typeof window.__extAddTimeGapNote === 'function') window.__extAddTimeGapNote(chat, chat.id, 'private'); } catch (e) {}");
 
 // ---------- 音乐：去掉歌曲时长（直接从模板里删） ----------
 edit('www/ext/music.js', /\$\{t\.duration \? `<span class="music-song-duration">\$\{fmtDuration\(t\.duration\)\}<\/span>` : ''\}/, () => '');
