@@ -1545,7 +1545,7 @@
       else if (it.kind === 'forward' && it.card) body = '<div class="fwd-card" data-nest="' + idx + '">' + cardHtml(it.card) + '</div>';
       else body = '<div class="fd-txt">' + esc(it.text) + '</div>';
       if (it.quote) body += '<div class="fd-quote">' + esc(it.quote) + '</div>';
-      return '<div class="fd-row"><img class="fd-av' + (same ? ' sp' : '') + '" src="' + esc(av) + '"><div class="fd-main"><div class="fd-top"><span>' + (same ? '' : esc(name)) + '</span><span>' + hm(it.t) + '</span></div>' + body + '</div></div>';
+      return '<div class="fd-row"><img class="fd-av' + (same ? ' sp' : '') + '" src="' + esc(av) + '"><div class="fd-main"><div class="fd-top"><span>' + esc(name) + '</span><span>' + hm(it.t) + '</span></div>' + body + '</div></div>';
     }).join('');
     ov.innerHTML = '<div class="fd-head"><button class="fd-back" type="button">‹</button><div class="fd-tt"><b>' + esc(card.title) + '</b><small>' + fmtDate(card.items[0].t) + '</small></div></div><div class="fd-list">' + rows + '</div>';
     document.body.appendChild(ov);
@@ -1553,7 +1553,7 @@
     ov.querySelectorAll('.fwd-card').forEach(function (el) { el.__card = card.items[+el.getAttribute('data-nest')].card; });
     ov.addEventListener('click', function (e) {
       var nc = e.target.closest && e.target.closest('.fwd-card');
-      if (nc && nc.__card) { openDetail(nc.__card, true); return; }
+      if (nc && nc.__card) { e.preventDefault(); e.stopPropagation(); var nowT = Date.now(); if (window.__fwdNestT && nowT - window.__fwdNestT < 700) return; window.__fwdNestT = nowT; openDetail(nc.__card, true); return; }
       var im = e.target; if (im && im.getAttribute && im.getAttribute('data-view') && typeof openImageViewer === 'function') openImageViewer(im.src);
     });
   }
@@ -1642,6 +1642,7 @@
   }
 
   window.__fwdOpen = function () { onForward(); };
+  window.__fwdToItem = toItem;
   function onForward() {
     var chat = srcChat();
     var ids = typeof selectedMessageIds !== 'undefined' ? Array.from(selectedMessageIds) : [];
@@ -1658,7 +1659,8 @@
     var del = document.getElementById('delete-selected-btn'); if (!del) return;
     var b = document.createElement('button'); b.id = 'fwd-btn'; b.type = 'button'; b.className = 'btn btn-primary'; b.textContent = '转发';
     b.addEventListener('click', onForward);
-    b.className = 'btn'; b.style.cssText = 'width:auto;padding:8px 16px;background:#222;color:#fff;margin-right:10px';
+    b.className = 'msb'; b.innerHTML = '<svg viewBox="0 0 24 24"><path d="M14 5l6 6-6 6"/><path d="M20 11H9a5 5 0 0 0-5 5v2"/></svg><span>转发</span>';
+    del.className = 'msb danger'; del.removeAttribute('style'); del.innerHTML = '<svg viewBox="0 0 24 24"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v6M14 11v6"/></svg><span>删除</span>';
     del.parentNode.insertBefore(b, del);
     var rt = document.createElement('div'); rt.style.cssText = 'display:flex;align-items:center'; bar.appendChild(rt); rt.appendChild(b); rt.appendChild(del);
   }, 1000);
@@ -1952,7 +1954,10 @@
     '.wx-menu .wx-it svg{width:22px;height:22px;stroke:#fff;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}' +
     '.wx-menu .wx-it.danger{color:#ff8a80}.wx-menu .wx-it.danger svg{stroke:#ff8a80}' +
     '.wx-menu .wx-arrow{position:absolute;width:12px;height:12px;background:#4c4c4c;transform:rotate(45deg);border-radius:2px}' +
-    '#multi-select-bar{gap:12px}#multi-select-bar #select-count{flex:1}';
+    '#multi-select-bar{gap:12px}#multi-select-bar #select-count{flex:1}' +
+    '#multi-select-bar .msb{background:none!important;box-shadow:none!important;border:0!important;width:auto!important;display:flex;flex-direction:column;align-items:center;gap:3px;padding:2px 16px!important;font-size:11px;color:#222;cursor:pointer}' +
+    '#multi-select-bar .msb svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}' +
+    '#multi-select-bar .msb.danger{color:#e5484d}#multi-select-bar .msb:disabled{opacity:.35}';
   document.head.appendChild(css);
 
   function P(d) { return '<svg viewBox="0 0 24 24">' + d + '</svg>'; }
@@ -1969,6 +1974,7 @@
     plus: P('<circle cx="12" cy="12" r="8.5"/><path d="M12 8v8M8 12h8"/>'),
     bug: P('<rect x="8" y="8" width="8" height="11" rx="4"/><path d="M9 6l1.5 2M15 6l-1.5 2M4 12h4M16 12h4M5 18l3-2M19 18l-3-2"/>'),
     branch: P('<circle cx="6" cy="5.5" r="2"/><circle cx="6" cy="18.5" r="2"/><circle cx="18" cy="9" r="2"/><path d="M6 7.5v9M18 11c0 4-6 2-12 6"/>'),
+    select: P('<path d="M5 6h14M5 12h8M5 18h11"/><path d="M17 10v5"/>'),
     other: P('<circle cx="6" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18" cy="12" r="1.3"/>')
   };
   function iconFor(label) {
@@ -1977,6 +1983,7 @@
     if (/收藏/.test(label)) return ICON.star;
     if (/删除/.test(label)) return ICON.trash;
     if (/多选/.test(label)) return ICON.multi;
+    if (/选字/.test(label)) return ICON.select;
     if (/引用/.test(label)) return ICON.quote;
     if (/编辑/.test(label)) return ICON.edit;
     if (/撤回/.test(label)) return ICON.undo;
@@ -2014,9 +2021,10 @@
       var list = [];
       var canCopy = msg && !msg.isWithdrawn && has('引用') && plainText(msg) && !/^\[.*?(的语音|的表情包|发来的照片|转账|礼物)/.test(plainText(msg));
       if (canCopy) list.push({ label: '复制', action: function () { showToast(copyText(plainText(msg)) ? '已复制' : '复制失败'); } });
-      if (has('引用') && typeof window.__fwdOpen === 'function') list.push({ label: '转发', action: function () { enterMultiSelectMode(id); setTimeout(window.__fwdOpen, 30); } });
+      if (has('引用') && typeof window.__fwdOpen === 'function') list.push({ label: '转发', action: function () { enterMultiSelectMode(id); } });
       items.forEach(function (it) {
         if (it.label === '删除') return;
+        if (it.label === '引用' && window.__quoteSelectable && window.__quoteSelectable(id)) { list.push(it); list.push({ label: '选字引用', action: function () { window.__quoteOpenSelect(id); } }); return; }
         if (it.label === '从这里创建分支' || /调试/.test(it.label)) return;
         list.push(it);
       });
@@ -2090,4 +2098,173 @@
       k.addListener('keyboardWillHide', function () { lastKb = 0; });
     } else if (++kn > 20) clearInterval(kt);
   }, 500);
+})();
+
+// ============================================================
+// 微信式引用：选几个字引用、引用框样式、AI 知道原话和片段
+// ============================================================
+(function () {
+  if (window.__quoteV1) return;
+  window.__quoteV1 = true;
+  var css = document.createElement('style');
+  css.textContent =
+    '#reply-preview-bar{margin:0 12px 6px!important;padding:7px 10px!important;background:#e9e9e9!important;border:0!important;border-radius:8px!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}' +
+    '#reply-preview-bar .reply-preview-content{border-left:0!important;padding-left:0!important}#reply-preview-bar .reply-preview-name,#reply-preview-bar .reply-preview-text{display:none!important}' +
+    '#reply-preview-bar .qb{font-size:14px;color:#666;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-all}' +
+    '.qb-img{height:36px;max-width:64px;object-fit:cover;border-radius:3px;vertical-align:middle}' +
+    '.qd-img{height:18px;max-width:30px;object-fit:cover;border-radius:2px;vertical-align:middle}' +
+    '.q-file{display:inline-flex;align-items:center;gap:4px;vertical-align:middle}.q-file svg{width:18px;height:18px}' +
+    '.qf{display:inline-block;width:.55em;overflow:hidden;vertical-align:bottom;opacity:.5;-webkit-mask-image:linear-gradient(90deg,#000,transparent);mask-image:linear-gradient(90deg,#000,transparent)}' +
+    '#cancel-reply-btn{width:20px!important;height:20px!important;min-width:20px;border-radius:50%!important;background:#aaa!important;color:#fff!important;font-size:14px!important;line-height:20px!important;padding:0!important;flex:none}' +
+    '#qsel{position:fixed;inset:0;z-index:100003;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center}' +
+    '#qsel .qs-sheet{width:100%;max-width:520px;background:#fff;border-radius:16px 16px 0 0;padding:14px 16px calc(14px + env(safe-area-inset-bottom));box-sizing:border-box}' +
+    '#qsel .qs-h{text-align:center;font-weight:700;margin-bottom:4px}#qsel .qs-t{text-align:center;color:#999;font-size:12px;margin-bottom:10px}' +
+    '#qsel .qs-body{max-height:42vh;overflow:auto;font-size:17px;line-height:1.7;word-break:break-all;background:#f6f6f6;border-radius:10px;padding:10px 12px;-webkit-user-select:none;user-select:none}' +
+    '#qsel .qs-body span.on{background:#cfe5ff;border-radius:2px}' +
+    '#qsel .qs-btns{display:flex;gap:10px;margin-top:12px}#qsel .qs-btns button{flex:1;padding:11px;border-radius:10px;border:0;font-size:15px;background:#eee;color:#222}#qsel .qs-btns .ok{background:#222;color:#fff}#qsel .qs-btns .ok:disabled{opacity:.35}';
+  document.head.appendChild(css);
+
+  function esc(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function curChat() { try { return currentChatType === 'private' ? db.characters.find(function (c) { return c.id === currentChatId; }) : db.groups.find(function (g) { return g.id === currentChatId; }); } catch (e) { return null; } }
+  function msgIn(chat, id) { return chat && (chat.history || []).find(function (m) { return m.id === id; }); }
+  function unwrap(t) { var m = String(t || '').trim().match(/^\[[^\[\]：:]+?的消息[：:]\s*([\s\S]+)\]$/); return (m ? m[1] : String(t || '')).replace(/\[发送时间:.*?\]/g, '').trim(); }
+  function describe(chat, msg) {
+    if (msg.fileCard) return { kind: 'file', text: '[檔案] ' + (msg.fileCard.name || ''), name: msg.fileCard.name || '' };
+    var it = null;
+    try { if (window.__fwdToItem) it = window.__fwdToItem(chat, msg); } catch (e) {}
+    if (!it) it = { kind: 'text', text: unwrap(msg.content) };
+    if (it.kind === 'text' && /^\[|^<[^>]+转发的聊天记录>/.test(String(msg.content || '').trim()) && it.text !== unwrap(msg.content)) it.kind = 'other';
+    return it;
+  }
+  window.__quoteSelectable = function (id) {
+    var ch = curChat(), m = msgIn(ch, id); if (!m || m.isWithdrawn) return false;
+    var d = describe(ch, m); var t = unwrap(m.content);
+    return d.kind === 'text' && !/^\[/.test(t) && !m.forwardCard && !m.vote && !m.qn && t.length >= 2;
+  };
+  function fileIconHtml(id) {
+    var el = document.querySelector('#message-area .message-wrapper[data-id="' + id + '"] .wx-file-icon');
+    return '<span class="q-file">' + (el ? el.innerHTML : '<svg viewBox="0 0 24 24" fill="none" stroke="#4a90e2" stroke-width="1.8"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/></svg>') + '</span>';
+  }
+  // 生成引用内容（输入栏和气泡共用）：thumb = 缩略图 class
+  function bodyHtml(chat, q, imgCls) {
+    var orig = q.messageId ? msgIn(chat, q.messageId) : null;
+    if (q.part) {
+      var full = q.full || '', after = (q.pe != null && q.pe < Array.from(full).length) ? Array.from(full)[q.pe] : '';
+      return esc(q.part) + (after ? '<span class="qf">' + esc(after) + '</span>' : '');
+    }
+    if (orig) {
+      var d = describe(chat, orig);
+      if ((d.kind === 'sticker' || d.kind === 'image') && d.img) return '<img class="' + imgCls + '" src="' + esc(d.img) + '">';
+      if (d.kind === 'file') return '[檔案] ' + fileIconHtml(orig.id);
+      if (d.kind === 'forward' || orig.forwardCard) return '[聊天记录]';
+      if (d.kind !== 'text') return esc(d.text);
+    }
+    return esc(q.content);
+  }
+
+  // ---------- 输入栏上的引用框 ----------
+  function paintBar() {
+    var bar = document.getElementById('reply-preview-bar'); if (!bar || typeof currentQuoteInfo === 'undefined' || !currentQuoteInfo) return;
+    var box = bar.querySelector('.reply-preview-content'); if (!box) return;
+    var chat = curChat(), q = currentQuoteInfo;
+    var old = box.querySelector('.qb'); if (old) old.remove();
+    var qb = document.createElement('div'); qb.className = 'qb';
+    qb.innerHTML = esc(q.senderName) + '：' + bodyHtml(chat, { messageId: q.id, part: q.part, full: q.full, pe: q.pe, content: q.content }, 'qb-img');
+    box.appendChild(qb);
+  }
+  var oq = window.startQuoteReply;
+  if (typeof oq === 'function') {
+    window.startQuoteReply = function (id, opt) {
+      oq.call(this, id);
+      try {
+        var chat = curChat(), m = msgIn(chat, id); if (!m || !currentQuoteInfo) return;
+        var d = describe(chat, m);
+        if (d.kind === 'file') currentQuoteInfo.content = '[文件：' + (d.name || '') + ']';
+        else if (m.forwardCard || d.kind === 'forward') currentQuoteInfo.content = '[聊天记录]';
+        else if (d.kind === 'image') currentQuoteInfo.content = '[图片]';
+        if (opt && opt.part) { currentQuoteInfo.part = opt.part; currentQuoteInfo.pe = opt.pe; currentQuoteInfo.content = opt.part.slice(0, 200); }
+        currentQuoteInfo.full = unwrap(m.content).slice(0, 600);
+        currentQuoteInfo.kind = d.kind;
+        paintBar();
+      } catch (e) {}
+    };
+  }
+  // 发送时把片段信息一起存进消息
+  var oa = window.addMessageBubble;
+  if (typeof oa === 'function') {
+    window.addMessageBubble = function (message) {
+      try {
+        if (message && message.role === 'user' && message.quote && typeof currentQuoteInfo !== 'undefined' && currentQuoteInfo && currentQuoteInfo.id === message.quote.messageId && message.quote.full == null) {
+          message.quote.full = currentQuoteInfo.full || ''; message.quote.kind = currentQuoteInfo.kind || 'text';
+          if (currentQuoteInfo.part) { message.quote.part = currentQuoteInfo.part; message.quote.pe = currentQuoteInfo.pe; }
+        }
+      } catch (e) {}
+      return oa.apply(this, arguments);
+    };
+  }
+
+  // ---------- 气泡下面的引用框 ----------
+  function hookBubble() {
+    if (typeof window.createMessageBubbleElement !== 'function' || window.createMessageBubbleElement.__qHook) return false;
+    var orig = window.createMessageBubbleElement;
+    window.createMessageBubbleElement = function (message) {
+      var w = orig.apply(this, arguments);
+      try {
+        if (w && message && message.quote) {
+          var qd = w.querySelector('.quoted-message'), chat = curChat();
+          if (qd && chat && !qd.dataset.qv) {
+            qd.dataset.qv = '1';
+            var nm = (qd.querySelector('.quoted-sender') || {}).textContent || '';
+            nm = nm.replace(/^回复\s*/, '');
+            qd.innerHTML = '<span class="quoted-sender">' + esc(nm) + '</span><span class="quoted-text">' + bodyHtml(chat, message.quote, 'qd-img') + '</span>';
+          }
+        }
+      } catch (e) {}
+      return w;
+    };
+    window.createMessageBubbleElement.__qHook = true;
+    return true;
+  }
+  var hn = 0, ht = setInterval(function () { if (hookBubble() || ++hn > 80) clearInterval(ht); }, 400);
+
+  // ---------- 选字引用面板 ----------
+  window.__quoteOpenSelect = function (id) {
+    var chat = curChat(), m = msgIn(chat, id); if (!m) return;
+    var chars = Array.from(unwrap(m.content)); if (!chars.length) return;
+    var old = document.getElementById('qsel'); if (old) old.remove();
+    var ov = document.createElement('div'); ov.id = 'qsel';
+    ov.innerHTML = '<div class="qs-sheet"><div class="qs-h">选择要引用的文字</div><div class="qs-t">点一下起点，再点一下终点</div><div class="qs-body"></div><div class="qs-btns"><button type="button" class="cc">取消</button><button type="button" class="all">全选</button><button type="button" class="ok" disabled>引用</button></div></div>';
+    var body = ov.querySelector('.qs-body'), a = -1, b = -1, spans = [];
+    chars.forEach(function (c, i) { var sp = document.createElement('span'); sp.textContent = c; sp.dataset.i = i; body.appendChild(sp); spans.push(sp); });
+    function paint() { var lo = Math.min(a, b), hi = Math.max(a, b); spans.forEach(function (sp, i) { sp.classList.toggle('on', a >= 0 && i >= lo && i <= hi); }); ov.querySelector('.ok').disabled = a < 0; }
+    body.addEventListener('click', function (e) {
+      var sp = e.target.closest('span'); if (!sp || !body.contains(sp)) return; var i = +sp.dataset.i;
+      if (a < 0 || (a >= 0 && b !== a)) { a = i; b = i; } else { b = i; }
+      paint();
+    });
+    ov.querySelector('.cc').addEventListener('click', function () { ov.remove(); });
+    ov.querySelector('.all').addEventListener('click', function () { a = 0; b = chars.length - 1; paint(); });
+    ov.querySelector('.ok').addEventListener('click', function () {
+      var lo = Math.min(a, b), hi = Math.max(a, b); ov.remove();
+      window.startQuoteReply(id, { part: chars.slice(lo, hi + 1).join(''), pe: hi + 1 });
+    });
+    ov.addEventListener('click', function (e) { if (e.target === ov) ov.remove(); });
+    document.body.appendChild(ov);
+  };
+
+  // ---------- 给 AI 的提示：原话 + 选中的片段 + 离现在多久 ----------
+  window.__quoteFull = function (chat, msg) { var q = msg.quote || {}; return q.full ? q.full : q.content; };
+  window.__quoteNote = function (chat, msg) {
+    try {
+      var q = msg.quote || {}, note = '';
+      if (q.part) note += '\n[system: 用户引用这句话时，只特别圈选了其中的片段“' + q.part + '”，整句原话是“' + (q.full || q.content) + '”。请主要针对这个片段回应，同时你清楚整句话原本的意思。]';
+      var hist = chat.history || [], oi = q.messageId ? hist.findIndex(function (m) { return m.id === q.messageId; }) : -1, ci = hist.indexOf(msg);
+      if (oi >= 0 && ci >= 0) {
+        note += (ci - oi > 40)
+          ? '\n[system: 被引用的这句话是较早之前的消息，你不一定记得自己说过，但现在能看到原文，按内容自然回应即可。]'
+          : '\n[system: 被引用的是最近几轮里的话，你应该记得。]';
+      }
+      return note;
+    } catch (e) { return ''; }
+  };
 })();
