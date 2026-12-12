@@ -2440,3 +2440,398 @@
   }
   var hn = 0, ht = setInterval(function () { if (hook() || ++hn > 80) clearInterval(ht); }, 400);
 })();
+
+/* ===== 微信风格搜索页（快速搜索 / 结果分组 / 聊天记录详情） ===== */
+;(function () {
+  if (window.__wxsV1) return; window.__wxsV1 = true;
+
+  var CSS = [
+    '#search-history-screen{--wbg:#ededed;--wsec:#fff;--wline:#e5e5e5;--wtx:#1a1a1a;--wsub:#737373;--wmut:#b2b2b2;--wlk:#576b95;--wgr:#06ae56;--wbox:#fff;--wdiv:#c9c9c9;--wchev:#c5c5c7;--wclr:#b2b2b2;--wclrx:#fff;--wtit:#b1b1b1;--wsat:env(safe-area-inset-top,0px);background:var(--wbg)!important;padding:0!important;}',
+    '@media (prefers-color-scheme:dark){#search-history-screen{--wbg:#111;--wsec:#191919;--wline:#303030;--wtx:rgba(255,255,255,.8);--wsub:#7f7f7f;--wmut:#5f5f5f;--wlk:#7d90a9;--wgr:#07c160;--wbox:#191919;--wdiv:#343434;--wchev:#5f5f5f;--wclr:#8a8a8a;--wclrx:#191919;--wtit:#b1b1b1}}',
+    '.wxs{display:flex;flex-direction:column;flex:1;min-height:0;height:100%;background:var(--wbg);color:var(--wtx);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue",sans-serif;-webkit-tap-highlight-color:transparent}',
+    '.wxs button{font-family:inherit;-webkit-appearance:none;appearance:none}',
+    '.wxs-hd{display:flex;align-items:center;flex:none;background:var(--wbg);padding:max(0px,calc(var(--wsat) - 1px)) 0 10px 8px}',
+    '.wxs[data-m="r"] .wxs-hd,.wxs[data-m="d"] .wxs-hd{padding-top:calc(var(--wsat) + 5px)}',
+    '.wxs-back{display:none;flex:none;width:33px;height:36px;padding:0;border:0;background:none;color:var(--wtx);align-items:center;justify-content:center}',
+    '.wxs[data-m="r"] .wxs-back,.wxs[data-m="d"] .wxs-back{display:flex}',
+    '.wxs-back svg{width:11px;height:19px}',
+    '.wxs-box{flex:1;min-width:0;height:36px;border-radius:6px;background:var(--wbox);display:flex;align-items:center;padding:0 9.7px 0 11px;box-sizing:border-box}',
+    '.wxs-box>svg{flex:none;width:16px;height:16px;margin-right:11px;color:var(--wmut)}',
+    '.wxs-chip{flex:none;max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--wgr);font-size:16px;margin-right:5px}',
+    '#search-history-screen .wxs-in{flex:1;min-width:0;width:auto;height:36px;border:0!important;outline:0!important;background:transparent!important;color:var(--wtx)!important;font-size:16px;padding:0!important;margin:0!important;border-radius:0!important;box-shadow:none!important;-webkit-appearance:none;appearance:none}',
+    '.wxs-in::placeholder{color:var(--wmut)}',
+    '.wxs-clr{display:none;flex:none;width:16px;height:16px;margin-left:8px;padding:0;border:0;border-radius:50%;background:var(--wclr);align-items:center;justify-content:center}',
+    '.wxs-clr.on{display:flex}',
+    '.wxs-clr svg{width:8px;height:8px}',
+    '.wxs-cancel{flex:none;border:0;background:none;color:var(--wlk);font-size:15.8px;height:36px;padding:0 9.7px 0 12px;margin:0;white-space:nowrap}',
+    '.wxs-bd{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:env(safe-area-inset-bottom,0px)}',
+    '.wxs-qt{text-align:center;font-size:13px;line-height:18px;color:var(--wtit);margin-top:38px}',
+    '.wxs-grid{width:300px;margin:14px auto 0;display:flex;flex-wrap:wrap}',
+    '.wxs-cell{position:relative;width:100px;height:48px;display:flex;align-items:center;justify-content:center;color:var(--wlk);font-size:14.6px;white-space:nowrap;cursor:pointer}',
+    '.wxs-cell:active{opacity:.5}',
+    '.wxs-cell::after{content:"";position:absolute;right:0;top:14.5px;height:19px;width:.5px;background:var(--wdiv)}',
+    '.wxs-cell:nth-child(3n)::after,.wxs-cell:last-child::after{display:none}',
+    '.wxs-cell input{position:absolute;left:0;top:0;width:100%;height:100%;opacity:0;border:0;padding:0;margin:0;font-size:16px}',
+    '.wxs-sec{background:var(--wsec)}',
+    '.wxs-sec.bd{border-top:.5px solid var(--wline);border-bottom:.5px solid var(--wline)}',
+    '.wxs-st{height:34px;line-height:38px;padding:0 16px;font-size:12.7px;color:var(--wsub);position:relative;box-sizing:border-box}',
+    '.wxs-st::after,.wxs-r::after,.wxs-d::after{content:"";position:absolute;left:16px;right:0;bottom:0;height:.5px;background:var(--wline)}',
+    '.wxs-sec.bd .wxs-st{height:42px;line-height:44px}',
+    '.wxs-r{position:relative;display:flex;align-items:flex-start;height:83px;padding:0 17px 0 16px;box-sizing:border-box;cursor:pointer}',
+    '.wxs-r.one{height:65px}',
+    '.wxs-r:active,.wxs-d:active,.wxs-ct:active{background:rgba(128,128,128,.12)}',
+    '.wxs-av{flex:none;width:37.5px;height:37.5px;margin-top:11.3px;border-radius:4px;object-fit:cover;background:#d9d9d9;overflow:hidden;display:flex;align-items:center;justify-content:center}',
+    '.wxs-av img{width:100%;height:100%;object-fit:cover;display:block}',
+    '.wxs-av.fav{background:#07c160;color:#fff}',
+    '.wxs-av.fav svg{width:20px;height:20px}',
+    '.wxs-tx{flex:1;min-width:0;margin-left:12.6px;padding-top:10px}',
+    '.wxs-l1{display:flex;align-items:center;justify-content:space-between}',
+    '.wxs-nm{flex:1;min-width:0;font-size:15.6px;line-height:22px;color:var(--wtx);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+    '.wxs-tm{flex:none;margin-left:10px;font-size:12.5px;line-height:22px;color:var(--wmut)}',
+    '.wxs-pv{font-size:14px;line-height:23px;color:var(--wsub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+    '.wxs-ct2{font-size:13px;line-height:17px;color:var(--wmut)}',
+    '.wxs-ct2 b{font-weight:400;color:var(--wgr)}',
+    '.wxs-h{color:var(--wgr)}',
+    '.wxs-ct{position:relative;display:flex;align-items:center;height:53px;padding:0 17px 0 16px;box-sizing:border-box;background:var(--wsec);cursor:pointer}',
+    '.wxs-ct .wxs-av2{flex:none;width:30px;height:30px;border-radius:4px;overflow:hidden;background:#d9d9d9;margin-right:13px}',
+    '.wxs-ct .wxs-av2 img{width:100%;height:100%;object-fit:cover;display:block}',
+    '.wxs-ct span{flex:1;min-width:0;font-size:15.6px;color:var(--wtx);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+    '.wxs-ct svg{flex:none;width:7px;height:12px;color:var(--wchev)}',
+    '.wxs-gap{height:6.7px;background:var(--wbg)}',
+    '.wxs-d{position:relative;display:flex;align-items:flex-start;height:60.3px;padding:0 17px 0 16px;box-sizing:border-box;cursor:pointer}',
+    '.wxs-d::after{left:60px}',
+    '.wxs-d .wxs-av2{flex:none;width:30px;height:30px;margin-top:13.3px;border-radius:4px;overflow:hidden;background:#d9d9d9}',
+    '.wxs-d .wxs-av2 img{width:100%;height:100%;object-fit:cover;display:block}',
+    '.wxs-d .wxs-tx{margin-left:13px;padding-top:13px}',
+    '.wxs-d .wxs-nm{font-size:11.5px;line-height:19px;color:var(--wsub)}',
+    '.wxs-d .wxs-tm{line-height:19px}',
+    '.wxs-d .wxs-pv{font-size:14px;line-height:19px;color:var(--wtx)}',
+    '.wxs-empty{text-align:center;color:var(--wmut);font-size:14px;padding-top:64px}'
+  ].join('\n');
+
+  var ICON_SEARCH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="7"/><line x1="15.8" y1="15.8" x2="21" y2="21"/></svg>';
+  var ICON_BACK = '<svg viewBox="0 0 11 19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="9.5 1.5 2 9.5 9.5 17.5"/></svg>';
+  var ICON_X = '<svg viewBox="0 0 8 8" fill="none" stroke="var(--wclrx)" stroke-width="1.5" stroke-linecap="round"><line x1="1" y1="1" x2="7" y2="7"/><line x1="7" y1="1" x2="1" y2="7"/></svg>';
+  var ICON_CHEV = '<svg viewBox="0 0 7 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 1 6 6 1 11"/></svg>';
+  var ICON_STAR = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3.5l2.6 5.3 5.9.9-4.25 4.1 1 5.8L12 16.9l-5.25 2.7 1-5.8L3.5 9.7l5.9-.9z"/></svg>';
+
+  var CATS = [
+    ['日期', 'date'], ['图片与视频', 'img'], ['文件', 'file'],
+    ['链接', 'link'], ['音乐与音频', 'voice'], ['交易', 'trade'],
+    ['小程序', 'none'], ['视频号', 'none'], ['名片', 'none'],
+    ['位置', 'none'], ['笔记', 'none'], ['商品与小店', 'none'],
+    ['礼物', 'gift'], ['表情', 'sticker']
+  ];
+
+  var S = { kw: '', scope: null, scopeType: null, cat: null, mode: 'q' };
+  var root = null, inp = null, bd = null, clr = null, chips = null, timer = null;
+
+  function esc(t) { return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
+  function p2(n) { return n < 10 ? '0' + n : '' + n; }
+  function flat(t) { return String(t == null ? '' : t).replace(/\s+/g, ' ').trim(); }
+
+  // ---------- 时间 ----------
+  function wxTime(ts) {
+    var d = new Date(ts), n = new Date();
+    var d0 = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+    var n0 = new Date(n.getFullYear(), n.getMonth(), n.getDate()).getTime();
+    var diff = Math.round((n0 - d0) / 86400000);
+    if (diff === 0) return p2(d.getHours()) + ':' + p2(d.getMinutes());
+    if (diff === 1) return '昨天';
+    if (diff > 1 && diff < 7) return '星期' + '日一二三四五六'.charAt(d.getDay());
+    return d.getFullYear() + '/' + (d.getMonth() + 1) + '/' + d.getDate();
+  }
+  function dayKey(ts) { var d = new Date(ts); return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()); }
+
+  // ---------- 文本处理 ----------
+  function hl(text, kw) {
+    text = String(text == null ? '' : text);
+    if (!kw) return esc(text);
+    var low = text.toLowerCase(), k = kw.toLowerCase(), out = '', i = 0, j;
+    while ((j = low.indexOf(k, i)) >= 0) {
+      out += esc(text.slice(i, j)) + '<span class="wxs-h">' + esc(text.slice(j, j + k.length)) + '</span>';
+      i = j + k.length;
+    }
+    return out + esc(text.slice(i));
+  }
+  function snippet(text, kw) {
+    text = flat(text);
+    var pre = '';
+    if (kw) {
+      var i = text.toLowerCase().indexOf(kw.toLowerCase());
+      if (i > 10) { text = text.slice(i - 10); pre = '...'; }
+    }
+    return pre + hl(text, kw).replace(/^\.\.\./, '...');
+  }
+
+  function plain(content) {
+    var t = String(content || '').trim();
+    var m = t.match(/^\[.*?：([\s\S]*)\]$/);
+    if (m && m[1]) t = m[1].trim();
+    return t.replace(/\[发送时间:.*?\]$/, '').trim();
+  }
+
+  // 把一条消息归类：{k, text, pre}
+  function classify(msg, statusRe) {
+    if (!msg || msg.isThinking) return null;
+    var c = String(msg.content || '');
+    if (/^\[system(-display)?:/.test(c)) return null;
+    if (msg.isWithdrawn) {
+      var o = plain(msg.originalContent || '');
+      if (!o) return null;
+      return { k: 'text', text: o, pre: '[已撤回] ' };
+    }
+    if (msg.fileCard && msg.fileCard.name) return { k: 'file', text: msg.fileCard.name, pre: '[文件] ' };
+    if (msg.forwardCard) return { k: 'fwd', text: String(msg.forwardCard.title || '聊天记录'), pre: '[聊天记录] ' };
+    if (msg.stickerData || /\[.*?(的表情包|发送的表情包)：.*?\]/.test(c)) return { k: 'sticker', text: '', pre: '[表情]' };
+    if (/\[.*?送来的礼物：.*?\]|\[.*?向.*?送来了礼物：.*?\]/.test(c)) return { k: 'gift', text: '', pre: '[礼物]' };
+    if (/\[.*?的转账：.*?元.*?\]|\[.*?给你转账：.*?元.*?\]|\[.*?向.*?转账：.*?元.*?\]/.test(c)) return { k: 'trade', text: plain(c), pre: '[转账] ' };
+    var vm = c.match(/\[.*?的语音：([\s\S]*?)\]/);
+    if (vm) return { k: 'voice', text: flat(vm[1]), pre: '[语音] ' };
+    var isImg = /\[.*?发来了一张图片：\]|\[.*?发来的照片\/视频：.*?\]/.test(c) || /^(https?:\/\/[^\s]+\.(?:jpg|jpeg|png|gif|webp|bmp|svg)|data:image\/)/i.test(c) || (msg.parts && msg.parts.some(function (p) { return p && p.type === 'image'; }));
+    if (isImg) return { k: 'img', text: '', pre: '[图片]' };
+    if ((msg.parts && msg.parts.some(function (p) { return p && p.type === 'html'; })) || /<[a-z][\s\S]*>/i.test(c)) return null;
+    if (msg.isStatusUpdate && statusRe) return null;
+    var t = c;
+    if (statusRe) { try { t = t.replace(statusRe, ''); } catch (e) {} }
+    t = plain(t);
+    if (!t) return null;
+    if (/https?:\/\/\S+/i.test(t)) return { k: 'link', text: t, pre: '' };
+    return { k: 'text', text: t, pre: '' };
+  }
+
+  // ---------- 搜索 ----------
+  function nameOfChat(chat, type) { return type === 'private' ? (chat.remarkName || chat.name || '') : (chat.name || '群聊'); }
+  function allChats() {
+    var out = [];
+    (db.characters || []).forEach(function (c) { out.push({ chat: c, type: 'private' }); });
+    (db.groups || []).forEach(function (g) { out.push({ chat: g, type: 'group' }); });
+    return out;
+  }
+  var CATK = { '图片与视频': 'img', '文件': 'file', '链接': 'link', '音乐与音频': 'voice', '交易': 'trade', '礼物': 'gift', '表情': 'sticker' };
+
+  function collect() {
+    var kw = S.kw.toLowerCase(), cat = S.cat, groups = [];
+    allChats().forEach(function (e) {
+      if (S.scope && e.chat.id !== S.scope) return;
+      var chat = e.chat; if (!chat.history || !chat.history.length) return;
+      var statusRe = null;
+      if (e.type === 'private' && chat.statusPanel && chat.statusPanel.regexPattern) { try { statusRe = new RegExp(chat.statusPanel.regexPattern, 'g'); } catch (x) {} }
+      var rows = [];
+      chat.history.forEach(function (m) {
+        var snapRe = statusRe;
+        if (m && m.statusSnapshot && m.statusSnapshot.regex) { try { snapRe = new RegExp(m.statusSnapshot.regex, 'g'); } catch (x) {} }
+        var info = classify(m, snapRe);
+        if (!info) return;
+        if (cat) {
+          if (cat.k === 'date') { if (dayKey(m.timestamp) !== cat.day) return; }
+          else if (info.k !== cat.k) return;
+        } else {
+          if (info.k === 'sticker' || info.k === 'gift' || info.k === 'img' || info.k === 'trade') return;
+        }
+        if (kw && (info.text || '').toLowerCase().indexOf(kw) < 0) return;
+        rows.push({ msg: m, info: info });
+      });
+      if (!rows.length) return;
+      rows.sort(function (a, b) { return b.msg.timestamp - a.msg.timestamp; });
+      groups.push({ chat: chat, type: e.type, name: nameOfChat(chat, e.type), rows: rows, at: rows[0].msg.timestamp });
+    });
+    groups.sort(function (a, b) { return b.at - a.at; });
+    return groups;
+  }
+
+  // ---------- 头像 / 名字 ----------
+  function senderOf(g, msg) {
+    var chat = g.chat;
+    if (msg.role === 'user') {
+      return { name: chat.myName || (chat.me && chat.me.nickname) || '我', av: g.type === 'private' ? (chat.myAvatar || '') : ((chat.me && chat.me.avatar) || '') };
+    }
+    if (g.type === 'private') return { name: g.name, av: chat.avatar || '' };
+    var mem = (chat.members || []).filter(function (m) { return m.id === msg.senderId; })[0];
+    return { name: mem ? (mem.groupNickname || mem.name || '成员') : '成员', av: (mem && mem.avatar) || chat.avatar || '' };
+  }
+  function img(src) { return src ? '<img src="' + esc(src) + '" alt="" onerror="this.style.display=\'none\'">' : ''; }
+
+  // ---------- 跳转 ----------
+  function jump(g, msg) {
+    try {
+      if (window.SearchSystem && typeof window.SearchSystem.jumpToMessage === 'function') window.SearchSystem.jumpToMessage(g.chat.id, g.type, msg.id);
+      else { openChatRoom(g.chat.id, g.type); setTimeout(function () { if (window.__locateMsg) window.__locateMsg(msg.id); }, 700); }
+    } catch (e) {}
+  }
+  function openChat(g) { try { openChatRoom(g.chat.id, g.type); } catch (e) {} }
+
+  // ---------- 渲染 ----------
+  function setMode(m) { S.mode = m; if (root) root.setAttribute('data-m', m); }
+
+  function paintChips() {
+    chips.innerHTML = '';
+    var names = [];
+    if (S.scope) {
+      var f = allChats().filter(function (e) { return e.chat.id === S.scope; })[0];
+      if (f) names.push(nameOfChat(f.chat, f.type));
+    }
+    if (S.cat) names.push(S.cat.label);
+    names.forEach(function (n) { var s = document.createElement('span'); s.className = 'wxs-chip'; s.textContent = n; chips.appendChild(s); });
+    inp.placeholder = names.length ? '' : '搜索';
+    clr.classList.toggle('on', !!(inp.value || names.length));
+  }
+
+  function renderQuick() {
+    setMode('q');
+    var h = ['<div class="wxs-qt">快速搜索聊天内容</div><div class="wxs-grid">'];
+    CATS.forEach(function (c, i) {
+      if (c[1] === 'date') h.push('<div class="wxs-cell" data-i="' + i + '">' + c[0] + '<input type="date" id="wxs-date"></div>');
+      else h.push('<div class="wxs-cell" data-i="' + i + '">' + c[0] + '</div>');
+    });
+    h.push('</div>');
+    bd.innerHTML = h.join('');
+    var d = bd.querySelector('#wxs-date');
+    if (d) d.addEventListener('change', function () {
+      if (!d.value) return;
+      var p = d.value.split('-');
+      S.cat = { k: 'date', label: p[0] + '年' + (+p[1]) + '月' + (+p[2]) + '日', day: d.value };
+      refresh();
+    });
+    [].forEach.call(bd.querySelectorAll('.wxs-cell'), function (el) {
+      el.addEventListener('click', function () {
+        var c = CATS[+el.getAttribute('data-i')];
+        if (c[1] === 'date') return;
+        S.cat = { k: c[1], label: c[0] };
+        refresh();
+      });
+    });
+  }
+
+  function emptyHtml() { return '<div class="wxs-empty">无搜索结果</div>'; }
+
+  function rowHtml(g) {
+    var n = g.rows.length, top = g.rows[0];
+    var pv = (top.info.pre || '') + (top.info.text || '');
+    var pvh = top.info.text ? esc(top.info.pre || '') + snippet(top.info.text, S.kw) : esc(top.info.pre || '');
+    var h = '<div class="wxs-r' + (n > 1 ? '' : ' one') + '">' +
+      '<div class="wxs-av">' + img(g.chat.avatar) + '</div>' +
+      '<div class="wxs-tx"><div class="wxs-l1"><div class="wxs-nm">' + hl(g.name, S.kw) + '</div><div class="wxs-tm">' + esc(wxTime(top.msg.timestamp)) + '</div></div>' +
+      '<div class="wxs-pv">' + pvh + '</div>' +
+      (n > 1 ? '<div class="wxs-ct2">共 <b>' + n + '</b> 则相关聊天记录</div>' : '') + '</div></div>';
+    return h;
+  }
+
+  function favRows() {
+    if (!S.kw || S.scope || S.cat || !window.FavoritesSystem || !window.FavoritesSystem.searchRows) return [];
+    try { return window.FavoritesSystem.searchRows(S.kw) || []; } catch (e) { return []; }
+  }
+
+  function renderResults(groups) {
+    setMode('r');
+    var favs = favRows();
+    if (!groups.length && !favs.length) { bd.innerHTML = emptyHtml(); return; }
+    var h = [];
+    if (groups.length) {
+      h.push('<div class="wxs-sec"><div class="wxs-st">聊天记录</div>');
+      groups.forEach(function (g, i) { h.push(rowHtml(g).replace('<div class="wxs-r', '<div data-g="' + i + '" class="wxs-r')); });
+      h.push('</div>');
+    }
+    if (favs.length) {
+      h.push('<div class="wxs-sec" style="margin-top:' + (groups.length ? 8 : 0) + 'px"><div class="wxs-st">收藏</div>');
+      favs.forEach(function (f, i) {
+        h.push('<div data-f="' + i + '" class="wxs-r"><div class="wxs-av fav">' + ICON_STAR + '</div><div class="wxs-tx"><div class="wxs-l1"><div class="wxs-nm">' + hl(f.title, S.kw) + '</div><div class="wxs-tm">' + esc(wxTime(f.at)) + '</div></div><div class="wxs-pv">' + snippet(f.text, S.kw) + '</div></div></div>');
+      });
+      h.push('</div>');
+    }
+    bd.innerHTML = h.join('');
+    [].forEach.call(bd.querySelectorAll('[data-g]'), function (el) {
+      el.addEventListener('click', function () {
+        var g = groups[+el.getAttribute('data-g')];
+        if (g.rows.length === 1) { jump(g, g.rows[0].msg); return; }
+        S.scope = g.chat.id; S.scopeType = g.type; refresh();
+      });
+    });
+    [].forEach.call(bd.querySelectorAll('[data-f]'), function (el) {
+      el.addEventListener('click', function () {
+        var f = favs[+el.getAttribute('data-f')];
+        try { window.FavoritesSystem.openDetail(f.coll); } catch (e) {}
+      });
+    });
+  }
+
+  function renderDetail(groups) {
+    setMode('d');
+    var g = groups[0];
+    if (!g) {
+      var f = allChats().filter(function (e) { return e.chat.id === S.scope; })[0];
+      bd.innerHTML = emptyHtml(); return;
+    }
+    var h = ['<div class="wxs-ct" id="wxs-ct"><div class="wxs-av2">' + img(g.chat.avatar) + '</div><span>' + esc(g.name) + '</span>' + ICON_CHEV + '</div>',
+      '<div class="wxs-gap"></div><div class="wxs-sec bd"><div class="wxs-st">相关聊天记录</div>'];
+    g.rows.forEach(function (r, i) {
+      var s = senderOf(g, r.msg);
+      var body = r.info.text ? esc(r.info.pre || '') + snippet(r.info.text, S.kw) : esc(r.info.pre || '');
+      h.push('<div class="wxs-d" data-i="' + i + '"><div class="wxs-av2">' + img(s.av) + '</div><div class="wxs-tx"><div class="wxs-l1"><div class="wxs-nm">' + esc(s.name) + '</div><div class="wxs-tm">' + esc(wxTime(r.msg.timestamp)) + '</div></div><div class="wxs-pv">' + body + '</div></div></div>');
+    });
+    h.push('</div>');
+    bd.innerHTML = h.join('');
+    bd.querySelector('#wxs-ct').addEventListener('click', function () { openChat(g); });
+    [].forEach.call(bd.querySelectorAll('.wxs-d'), function (el) {
+      el.addEventListener('click', function () { jump(g, g.rows[+el.getAttribute('data-i')].msg); });
+    });
+  }
+
+  function refresh() {
+    paintChips();
+    if (!S.kw && !S.cat) { S.scope = null; paintChips(); renderQuick(); bd.scrollTop = 0; return; }
+    var groups = collect();
+    if (S.scope) renderDetail(groups); else renderResults(groups);
+    bd.scrollTop = 0;
+  }
+
+  // ---------- 构建 ----------
+  function build() {
+    var scr = document.getElementById('search-history-screen');
+    if (!scr || !window.SearchSystem) return false;
+    if (!document.getElementById('wxs-style')) {
+      var st = document.createElement('style'); st.id = 'wxs-style'; st.textContent = CSS; document.head.appendChild(st);
+    }
+    scr.innerHTML = '<div class="wxs" data-m="q"><div class="wxs-hd"><button type="button" class="wxs-back" id="wxs-back">' + ICON_BACK + '</button>' +
+      '<div class="wxs-box">' + ICON_SEARCH + '<span id="wxs-chips" style="display:contents"></span><input class="wxs-in" id="search-history-input" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="搜索">' +
+      '<button type="button" class="wxs-clr" id="wxs-clr">' + ICON_X + '</button></div>' +
+      '<button type="button" class="wxs-cancel" id="search-cancel-btn">取消</button></div>' +
+      '<div class="wxs-bd" id="search-results-container"></div></div>';
+    root = scr.querySelector('.wxs'); inp = scr.querySelector('#search-history-input'); bd = scr.querySelector('#search-results-container');
+    clr = scr.querySelector('#wxs-clr'); chips = scr.querySelector('#wxs-chips');
+
+    inp.addEventListener('input', function () {
+      S.kw = inp.value.trim();
+      clearTimeout(timer); timer = setTimeout(refresh, 120);
+      paintChips();
+    });
+    inp.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { clearTimeout(timer); S.kw = inp.value.trim(); refresh(); inp.blur(); }
+      else if (e.key === 'Backspace' && !inp.value) {
+        if (S.scope) { S.scope = null; refresh(); }
+        else if (S.cat) { S.cat = null; refresh(); }
+      }
+    });
+    clr.addEventListener('click', function () { inp.value = ''; S.kw = ''; S.scope = null; S.cat = null; refresh(); inp.focus(); });
+    scr.querySelector('#wxs-back').addEventListener('click', function () {
+      if (S.scope) { S.scope = null; refresh(); }
+      else { inp.value = ''; S.kw = ''; S.cat = null; refresh(); }
+    });
+    scr.querySelector('#search-cancel-btn').addEventListener('click', function () { window.SearchSystem.closeSearchScreen(); });
+    bd.addEventListener('scroll', function () { if (document.activeElement === inp) inp.blur(); }, { passive: true });
+
+    var SS = window.SearchSystem;
+    SS.init = function () {};
+    SS.open = function () {
+      S.kw = ''; S.scope = null; S.cat = null; inp.value = '';
+      refresh();
+      switchScreen('search-history-screen');
+      setTimeout(function () { try { inp.focus(); } catch (e) {} }, 120);
+    };
+    SS.closeSearchScreen = function () { try { inp.blur(); } catch (e) {} switchScreen('more-screen'); };
+    SS.performSearch = function (kw) { inp.value = kw || ''; S.kw = flat(kw); refresh(); };
+    refresh();
+    return true;
+  }
+  var n = 0, t = setInterval(function () { if (build() || ++n > 80) clearInterval(t); }, 250);
+})();
