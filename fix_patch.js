@@ -191,3 +191,11 @@ add('www/css/modules/video_call.css', fs.readFileSync('call_ext.css', 'utf8'));
 edit('www/js/modules/chat_ai_call.js', /const messages = \[\];/, m => `systemPrompt += '\\n【挂断】你可以按角色性格和剧情自行决定结束这通电话（例如生气、有急事、道别完了）。要挂断时，先说完要说的话，再单独一行输出：[' + chat.realName + '挂断了通话]。没有理由时不要挂断。\\n';\n    ` + m);
 
 console.log('修补完成');
+
+// 视频通话记录图标：和微信一致（矩形 + 左边小三角）
+edit('www/js/modules/chat_render.js', /const camSvg = '[^\n]*';/, () => `const camSvg = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path d="M9.5 7.5h8.8a2.2 2.2 0 0 1 2.2 2.2v4.6a2.2 2.2 0 0 1-2.2 2.2H9.5z"/><path d="M9.5 12L3.5 8.6v6.8z"/></svg>'; const camSvgR = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path d="M14.5 7.5H5.7a2.2 2.2 0 0 0-2.2 2.2v4.6a2.2 2.2 0 0 0 2.2 2.2h8.8z"/><path d="M14.5 12l6-3.4v6.8z"/></svg>';`);
+edit('www/js/modules/chat_render.js', /const icon = callType === 'voice' \? hangSvg : camSvg;/, () => "const icon = callType === 'voice' ? hangSvg : (isSent ? camSvg : camSvgR);");
+
+// 引用：把原话、选中的片段、离现在多久告诉 AI
+edit('www/js/modules/chat_ai.js', /content = `\$\{prefix\}\[\$\{chat\.myName\}引用“\$\{msg\.quote\.content\}”并回复：\$\{replyText\}\]`;/, () =>
+  "content = `${prefix}[${chat.myName}引用“${window.__quoteFull ? window.__quoteFull(chat, msg) : msg.quote.content}”并回复：${replyText}]${window.__quoteNote ? window.__quoteNote(chat, msg) : ''}`;");
