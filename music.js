@@ -342,7 +342,7 @@
         return u.href;
     }
 
-    async function request(url, signal, json = true, timeoutMs = 2400) {
+    async function request(url, signal, json = true, timeoutMs = 7000) {
         const controller = new AbortController();
         const abort = () => controller.abort(signal?.reason);
         if (signal?.aborted) abort();
@@ -406,7 +406,7 @@
 
     async function fallbackItunesSearch(keyword) {
         const ctrl = new AbortController();
-        const t = setTimeout(() => ctrl.abort(), 2200);
+        const t = setTimeout(() => ctrl.abort(), 6000);
         try {
             const r = await fetch('https://itunes.apple.com/search?term=' + encodeURIComponent(keyword) + '&media=music&limit=25&country=CN', { signal: ctrl.signal });
             const d = await r.json();
@@ -433,7 +433,7 @@
         if (cached && cached.until > Date.now() && type !== 'url') return cached.value;
 
         if (type === 'url' && p.protocol === 'meting') return { url, provider: p.id, quality: '', direct: true };
-        const timeoutMs = type === 'lrc' ? 1800 : 2500;
+        const timeoutMs = type === 'lrc' ? 5000 : 7000;   // 开梯子时延迟高，原来 2.5 秒太容易超时、反复重试
         const data = await request(url, options.signal, type !== 'lrc' || ['netease', 'gd'].includes(p.protocol), timeoutMs);
         let value;
         if (type === 'url') {
@@ -466,12 +466,41 @@
         return value;
     }
 
+    // 歌单结果持久缓存：打开就能先看到上次的内容，后台再更新（开梯子时网络慢，不用每次干等）
+    const PL_CACHE_KEY = 'ovo_pl_cache_v1';
+    function plCacheRead(k) { try { const m = JSON.parse(localStorage.getItem(PL_CACHE_KEY) || '{}'); return m[k] || null; } catch (_) { return null; } }
+    function plCacheWrite(k, v) {
+        try {
+            const m = JSON.parse(localStorage.getItem(PL_CACHE_KEY) || '{}');
+            m[k] = { t: Date.now(), v: { tracks: (v.tracks || []).slice(0, 60), provider: v.provider, total: v.total, name: v.name, cover: v.cover } };
+            const keys = Object.keys(m);
+            if (keys.length > 14) keys.sort((a, b) => m[a].t - m[b].t).slice(0, keys.length - 14).forEach(x => delete m[x]);
+            localStorage.setItem(PL_CACHE_KEY, JSON.stringify(m));
+        } catch (_) {}
+    }
     async function runProvider(type, id, source, options = {}) {
-        const choices = options.only ? [getProvider(options.provider)] : candidates(source, type, options.provider);
+        if (type === 'playlist' && !options.only && !options.fresh) {
+            const k = source + ':' + id, hit = plCacheRead(k);
+            if (hit && hit.v && hit.v.tracks && hit.v.tracks.length) {
+                if (Date.now() - hit.t > 20 * 60 * 1000) {
+                    runProviderNet(type, id, source, options).then(v => { if (v && v.tracks && v.tracks.length) plCacheWrite(k, v); }).catch(() => {});
+                }
+                return hit.v;
+            }
+            const v = await runProviderNet(type, id, source, options);
+            if (v && v.tracks && v.tracks.length) plCacheWrite(k, v);
+            return v;
+        }
+        return runProviderNet(type, id, source, options);
+    }
+    async function runProviderNet(type, id, source, options = {}) {
+        let choices = options.only ? [getProvider(options.provider)] : candidates(source, type, options.provider);
         const failures = [];
+        let triedInBatch = [];
 
         if (!options.only && choices.length > 1) {
             const fastBatch = type === 'lrc' ? choices : choices.slice(0, 4);
+            triedInBatch = fastBatch;
             try {
                 const tasks = fastBatch.map(p => trySingleProvider(p, type, id, source, options));
                 if (type === 'search') {
@@ -482,6 +511,9 @@
                 }
                 return await Promise.any(tasks);
             } catch (_) {}
+            // 刚才并发试过且都失败的接口不再重复试（以前会再逐个等一遍超时）
+            const rest = choices.filter(p => triedInBatch.indexOf(p) < 0);
+            if (rest.length) choices = rest; else choices = [];
         }
 
         for (const p of choices) {
@@ -1236,7 +1268,7 @@
 
     function coverImgTag(src, cls = '', style = '') {
         const safeSrc = e(src || DEFAULT_COVER);
-        return `<img ${cls ? `class="${cls}"` : ''} ${style ? `style="${style}"` : ''} src="${safeSrc}" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='${DEFAULT_COVER}'" alt="">`;
+        return `<img ${cls ? `class="${cls}"` : ''} ${style ? `style="${style}"` : ''} src="${safeSrc}" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='${DEFAULT_COVER}'" alt="">`;
     }
 
     // ── 聊天消息时间戳格式化 ──
@@ -2033,7 +2065,7 @@ ${wbSnippet}${cotSnippet}${mem404 ? `【你们在微信(404)近期的聊天记�
         await Promise.allSettled([
             ...REC_CARDS.map(async card => {
                 try {
-                    const res = await MusicProviders.run('playlist', card.plId, 'netease');
+                    const res = await MusicProviders.run('playlist', card.plId, 'netease', force ? { fresh: true } : {});
                     if (res?.tracks?.length) {
                         card.tracks = rememberTracks(res.tracks.slice(0, 40));
                         card.cover = res.cover || card.tracks[0].cover || DEFAULT_COVER;
@@ -2043,7 +2075,7 @@ ${wbSnippet}${cotSnippet}${mem404 ? `【你们在微信(404)近期的聊天记�
             }),
             ...CHARTS.map(async chart => {
                 try {
-                    const res = await MusicProviders.run('playlist', chart.id, 'netease');
+                    const res = await MusicProviders.run('playlist', chart.id, 'netease', force ? { fresh: true } : {});
                     if (res?.tracks?.length) {
                         chart.tracks = rememberTracks(res.tracks.slice(0, 60));
                         chart.cover = res.cover || chart.tracks[0].cover || DEFAULT_COVER;
