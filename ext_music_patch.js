@@ -1954,6 +1954,7 @@
     '.wx-menu .wx-it svg{width:22px;height:22px;stroke:#fff;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}' +
     '.wx-menu .wx-it.danger{color:#ff8a80}.wx-menu .wx-it.danger svg{stroke:#ff8a80}' +
     '.wx-menu .wx-arrow{position:absolute;width:12px;height:12px;background:#4c4c4c;transform:rotate(45deg);border-radius:2px}' +
+    '#multi-select-bar[data-ms=fwd] #delete-selected-btn{display:none!important}#multi-select-bar[data-ms=del] #fwd-btn{display:none!important}' +
     '#multi-select-bar{gap:12px}#multi-select-bar #select-count{flex:1}' +
     '#multi-select-bar .msb{background:none!important;box-shadow:none!important;border:0!important;width:auto!important;display:flex;flex-direction:column;align-items:center;gap:3px;padding:2px 16px!important;font-size:11px;color:#222;cursor:pointer}' +
     '#multi-select-bar .msb svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}' +
@@ -1995,6 +1996,11 @@
   }
   function shortLabel(l) { return l === '从这里创建分支' ? '建分支' : l; }
 
+  function setMsMode(m) { var bar = document.getElementById('multi-select-bar'); if (bar) bar.setAttribute('data-ms', m); }
+  (function () {
+    var ox = window.exitMultiSelectMode;
+    if (typeof ox === 'function') window.exitMultiSelectMode = function () { var bar = document.getElementById('multi-select-bar'); if (bar) bar.removeAttribute('data-ms'); return ox.apply(this, arguments); };
+  })();
   function plainText(msg) {
     var t = String(msg.content || '');
     var m = t.match(/^\[[^\[\]：:]+?的消息[：:]\s*([\s\S]+)\]$/); if (m) t = m[1];
@@ -2021,15 +2027,14 @@
       var list = [];
       var canCopy = msg && !msg.isWithdrawn && has('引用') && plainText(msg) && !/^\[.*?(的语音|的表情包|发来的照片|转账|礼物)/.test(plainText(msg));
       if (canCopy) list.push({ label: '复制', action: function () { showToast(copyText(plainText(msg)) ? '已复制' : '复制失败'); } });
-      if (has('引用') && typeof window.__fwdOpen === 'function') list.push({ label: '转发', action: function () { enterMultiSelectMode(id); } });
+      if (has('引用') && typeof window.__fwdOpen === 'function') list.push({ label: '转发', action: function () { enterMultiSelectMode(id); setMsMode('fwd'); } });
       items.forEach(function (it) {
         if (it.label === '删除') return;
         if (it.label === '引用' && window.__quoteSelectable && window.__quoteSelectable(id)) { list.push(it); list.push({ label: '选字引用', action: function () { window.__quoteOpenSelect(id); } }); return; }
         if (it.label === '从这里创建分支' || /调试/.test(it.label)) return;
         list.push(it);
       });
-      list.push({ label: '多选', action: function () { enterMultiSelectMode(id); } });
-      list.push({ label: '删除', danger: true, action: function () { enterMultiSelectMode(id); } });
+      list.push({ label: '删除', danger: true, action: function () { enterMultiSelectMode(id); setMsMode('del'); } });
       items.forEach(function (it) { if (it.label === '从这里创建分支' || /调试/.test(it.label)) list.push(it); });
 
       var old = document.querySelector('.context-menu'); if (old) old.remove();
@@ -2267,4 +2272,81 @@
       return note;
     } catch (e) { return ''; }
   };
+})();
+
+// ============================================================
+// 长按引用框 → 「定位到原文位置」
+// ============================================================
+(function () {
+  if (window.__quoteLocV1) return;
+  window.__quoteLocV1 = true;
+  var css = document.createElement('style');
+  css.textContent =
+    '#q-loc{position:fixed;z-index:100004;background:#f7f7f7;color:#111;border-radius:12px;padding:14px 22px;font-size:16px;box-shadow:0 6px 22px rgba(0,0,0,.18);white-space:nowrap}' +
+    '#q-loc .qa{position:absolute;bottom:-6px;width:12px;height:12px;background:#f7f7f7;transform:rotate(45deg);border-radius:2px}' +
+    '@keyframes qflash{0%,60%{background:rgba(255,214,102,.75)}100%{background:transparent}}' +
+    '.message-wrapper.q-flash{animation:qflash 2.2s ease-out;border-radius:10px}';
+  document.head.appendChild(css);
+  function curChat() { try { return currentChatType === 'private' ? db.characters.find(function (c) { return c.id === currentChatId; }) : db.groups.find(function (g) { return g.id === currentChatId; }); } catch (e) { return null; } }
+  function plain(m) { var t = String(m.content || '').trim().match(/^\[[^\[\]：:]+?的消息[：:]\s*([\s\S]+)\]$/); return t ? t[1] : String(m.content || ''); }
+  function targetId(wrap) {
+    var chat = curChat(); if (!chat) return null;
+    var me = (chat.history || []).find(function (m) { return m.id === wrap.dataset.id; }); if (!me || !me.quote) return null;
+    var q = me.quote;
+    if (q.messageId && (chat.history || []).some(function (m) { return m.id === q.messageId; })) return q.messageId;
+    var key = String(q.full || q.content || '').replace(/\s+/g, ''); if (key.length < 2) return null;
+    var idx = chat.history.indexOf(me), found = null;
+    for (var i = idx - 1; i >= 0; i--) { if (plain(chat.history[i]).replace(/\s+/g, '').indexOf(key) >= 0) { found = chat.history[i].id; break; } }
+    return found;
+  }
+  function locate(id) {
+    var area = document.getElementById('message-area'); if (!area) return;
+    var n = 0;
+    function find() { return area.querySelector('.message-wrapper[data-id="' + id + '"]'); }
+    try { while (!find() && n < 80) { n++; var before = area.querySelectorAll('.message-wrapper').length; currentPage++; renderMessages(true, false); if (area.querySelectorAll('.message-wrapper').length === before) break; } } catch (e) {}
+    var el = find();
+    if (!el) { if (typeof showToast === 'function') showToast('找不到原文'); return; }
+    area.style.scrollBehavior = 'auto';
+    el.scrollIntoView({ block: 'center' });
+    setTimeout(function () { area.style.scrollBehavior = ''; }, 50);
+    el.classList.remove('q-flash'); void el.offsetWidth; el.classList.add('q-flash');
+    setTimeout(function () { el.classList.remove('q-flash'); }, 2400);
+  }
+  function closePop() { var o = document.getElementById('q-loc'); if (o) o.remove(); }
+  function show(qd, x) {
+    closePop();
+    var wrap = qd.closest('.message-wrapper'); if (!wrap) return;
+    var id = targetId(wrap);
+    var pop = document.createElement('div'); pop.id = 'q-loc'; pop.innerHTML = '定位到原文位置<div class="qa"></div>';
+    document.body.appendChild(pop);
+    var r = qd.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
+    var left = Math.max(8, Math.min(window.innerWidth - w - 8, x - w / 2));
+    pop.style.left = left + 'px'; pop.style.top = Math.max(8, r.top - h - 10) + 'px';
+    pop.querySelector('.qa').style.left = Math.max(10, Math.min(w - 22, x - left - 6)) + 'px';
+    pop.addEventListener('click', function (e) { e.stopPropagation(); closePop(); if (id) locate(id); else if (typeof showToast === 'function') showToast('找不到原文'); });
+    setTimeout(function () {
+      var off = function (e) { if (!pop.contains(e.target)) { closePop(); document.removeEventListener('touchstart', off, true); document.removeEventListener('click', off, true); } };
+      document.addEventListener('touchstart', off, true); document.addEventListener('click', off, true);
+    }, 300);
+  }
+  var timer = null, fired = false, sx = 0, sy = 0;
+  function bind() {
+    var area = document.getElementById('message-area'); if (!area || area.__qlBound) return !!area;
+    area.__qlBound = true;
+    area.addEventListener('touchstart', function (e) {
+      var qd = e.target.closest && e.target.closest('.quoted-message'); if (!qd) return;
+      e.stopPropagation(); fired = false; var t = e.touches[0]; sx = t.clientX; sy = t.clientY;
+      clearTimeout(timer);
+      timer = setTimeout(function () { fired = true; show(qd, sx); }, 450);
+    }, true);
+    area.addEventListener('touchmove', function (e) { var t = e.touches[0]; if (Math.abs(t.clientX - sx) > 8 || Math.abs(t.clientY - sy) > 8) clearTimeout(timer); }, true);
+    area.addEventListener('touchend', function (e) { clearTimeout(timer); if (fired) { e.preventDefault(); } }, true);
+    area.addEventListener('contextmenu', function (e) {
+      var qd = e.target.closest && e.target.closest('.quoted-message'); if (!qd) return;
+      e.preventDefault(); e.stopPropagation(); show(qd, e.clientX);
+    }, true);
+    area.addEventListener('click', function (e) { if (fired && e.target.closest && e.target.closest('.quoted-message')) { e.stopPropagation(); e.preventDefault(); fired = false; } }, true);
+    return true;
+  }
+  var n = 0, t = setInterval(function () { bind(); if (++n > 200) clearInterval(t); }, 1000);
 })();
