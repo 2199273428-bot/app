@@ -1,5 +1,5 @@
 // ============================================================
-// MiniPhone 完整整合扩展补丁
+// MiniPhone 完整整合扩展补丁 (ext_music_patch.js - v21 修复版)
 // ============================================================
 (function () {
   if (window.__extMusicPatchV21Loaded) return;
@@ -1976,11 +1976,13 @@
     bug: P('<rect x="8" y="8" width="8" height="11" rx="4"/><path d="M9 6l1.5 2M15 6l-1.5 2M4 12h4M16 12h4M5 18l3-2M19 18l-3-2"/>'),
     branch: P('<circle cx="6" cy="5.5" r="2"/><circle cx="6" cy="18.5" r="2"/><circle cx="18" cy="9" r="2"/><path d="M6 7.5v9M18 11c0 4-6 2-12 6"/>'),
     select: P('<path d="M5 6h14M5 12h8M5 18h11"/><path d="M17 10v5"/>'),
+    starOn: '<svg viewBox="0 0 24 24" style="fill:#fff"><path d="M12 3.5l2.6 5.3 5.9.9-4.25 4.1 1 5.8L12 16.9l-5.25 2.7 1-5.8L3.5 9.7l5.9-.9z"/></svg>',
     other: P('<circle cx="6" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18" cy="12" r="1.3"/>')
   };
   function iconFor(label) {
     if (/复制/.test(label)) return ICON.copy;
     if (/转发/.test(label)) return ICON.forward;
+    if (/取消收藏/.test(label)) return ICON.starOn;
     if (/收藏/.test(label)) return ICON.star;
     if (/删除/.test(label)) return ICON.trash;
     if (/多选/.test(label)) return ICON.multi;
@@ -2025,6 +2027,7 @@
       var id = wrap.dataset.id, msg = msgOf(id);
       var has = function (l) { return items.some(function (i) { return i.label === l; }); };
       var list = [];
+      var favIt = null; try { favIt = window.__favMenuFor ? window.__favMenuFor(id) : null; } catch (e) {}
       var canCopy = msg && !msg.isWithdrawn && has('引用') && plainText(msg) && !/^\[.*?(的语音|的表情包|发来的照片|转账|礼物)/.test(plainText(msg));
       if (canCopy) list.push({ label: '复制', action: function () { showToast(copyText(plainText(msg)) ? '已复制' : '复制失败'); } });
       if (has('引用') && typeof window.__fwdOpen === 'function') list.push({ label: '转发', action: function () { enterMultiSelectMode(id); setMsMode('fwd'); } });
@@ -2034,6 +2037,7 @@
         if (it.label === '从这里创建分支' || /调试/.test(it.label)) return;
         list.push(it);
       });
+      if (favIt) list.push(favIt);
       list.push({ label: '删除', danger: true, action: function () { enterMultiSelectMode(id); setMsMode('del'); } });
       items.forEach(function (it) { if (it.label === '从这里创建分支' || /调试/.test(it.label)) list.push(it); });
 
@@ -2312,6 +2316,7 @@
     el.classList.remove('q-flash'); void el.offsetWidth; el.classList.add('q-flash');
     setTimeout(function () { el.classList.remove('q-flash'); }, 2400);
   }
+  window.__locateMsg = locate;
   function closePop() { var o = document.getElementById('q-loc'); if (o) o.remove(); }
   function show(qd, x) {
     closePop();
@@ -2349,4 +2354,89 @@
     return true;
   }
   var n = 0, t = setInterval(function () { bind(); if (++n > 200) clearInterval(t); }, 1000);
+})();
+
+// ============================================================
+// 收藏（来自 qzz）：Menu 里的收藏页 + 长按菜单「收藏」（可多选）+ 分享卡片
+// ============================================================
+(function () {
+  if (window.__favV1) return;
+  window.__favV1 = true;
+  var FAV_HTML = "<div id=\"favorites-screen\" class=\"screen\">\n    <header class=\"fvx-hd\">\n        <button class=\"fvx-back\" id=\"fav-cancel-btn\" type=\"button\" aria-label=\"返回\"><svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M15 5l-7 7 7 7\"/></svg></button>\n        <h1>收藏</h1>\n        <span class=\"fvx-hd-r\"></span>\n    </header>\n    <div class=\"fvx-search\">\n        <svg viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"11\" cy=\"11\" r=\"8\"/><path d=\"M21 21l-4.3-4.3\"/></svg>\n        <input type=\"text\" id=\"fav-search-input\" autocomplete=\"off\" placeholder=\"搜索\">\n        <button type=\"button\" id=\"fav-search-clear\" aria-label=\"清除\">&times;</button>\n    </div>\n    <div class=\"fvx-tabs\" id=\"fav-kind-tabs\">\n        <button type=\"button\" class=\"fav-tab\" data-k=\"photo\">图片与视频</button>\n        <button type=\"button\" class=\"fav-tab\" data-k=\"file\">文件</button>\n        <button type=\"button\" class=\"fav-tab\" data-k=\"chat\">聊天记录</button>\n        <button type=\"button\" class=\"fav-tab\" data-k=\"text\">文字</button>\n        <button type=\"button\" class=\"fav-tab\" data-k=\"voice\">语音</button>\n    </div>\n    <main class=\"fvx-results\" id=\"fav-results-container\"></main>\n</div>";
+  var css = document.createElement('style');
+  css.textContent =
+    '#multi-select-bar #fav-btn{display:none!important}' +
+    '#multi-select-bar[data-ms=fav] #fav-btn{display:flex!important}' +
+    '#multi-select-bar[data-ms=fav] #fwd-btn,#multi-select-bar[data-ms=fav] #delete-selected-btn{display:none!important}';
+  document.head.appendChild(css);
+
+  function curChat() { try { return currentChatType === 'private' ? db.characters.find(function (c) { return c.id === currentChatId; }) : db.groups.find(function (g) { return g.id === currentChatId; }); } catch (e) { return null; } }
+
+  window.__favMenuFor = function (id) {
+    if (typeof window.favMenuItems !== 'function') return null;
+    var chat = curChat(); if (!chat) return null;
+    var msg = (chat.history || []).find(function (m) { return m.id === id; }); if (!msg) return null;
+    var arr = window.favMenuItems(chat, msg); if (!arr || !arr.length) return null;
+    var it = arr[0];
+    if (it.label === '收藏') return { label: '收藏', action: function () { enterMultiSelectMode(id); var b = document.getElementById('multi-select-bar'); if (b) b.setAttribute('data-ms', 'fav'); } };
+    return { label: it.label, action: it.action };
+  };
+
+  function boot() {
+    var more = document.getElementById('more-screen');
+    if (more && !document.getElementById('favorites-screen')) {
+      var box = document.createElement('div'); box.innerHTML = FAV_HTML;
+      var scr = box.firstElementChild; if (scr) more.parentNode.insertBefore(scr, more.nextSibling);
+    }
+    if (document.getElementById('favorites-screen') && window.FavoritesSystem) { try { window.FavoritesSystem.init(); } catch (e) {} return true; }
+    return false;
+  }
+  var bn = 0, bt = setInterval(function () { if (boot() || ++bn > 120) clearInterval(bt); }, 500);
+
+  // Menu 里的「收藏」入口
+  document.addEventListener('click', function (e) {
+    var it = e.target.closest && e.target.closest('.menu-item[data-action="star"]'); if (!it) return;
+    if (!window.FavoritesSystem) return;
+    e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+    boot(); window.FavoritesSystem.open();
+  }, true);
+
+  // 收藏页点一条 → 跳到聊天里的原文
+  function ensureJump() {
+    var S = window.SearchSystem; if (!S) return false;
+    if (typeof S.jumpToMessage !== 'function') S.jumpToMessage = function (chatId, type, msgId) {
+      try { openChatRoom(chatId, type); } catch (e) {}
+      setTimeout(function () { if (window.__locateMsg) window.__locateMsg(msgId); }, 700);
+    };
+    return true;
+  }
+  var jn = 0, jt = setInterval(function () { if (ensureJump() || ++jn > 60) clearInterval(jt); }, 500);
+
+  // 多选底栏的「收藏」按钮
+  setInterval(function () {
+    var fb = document.getElementById('fwd-btn'); if (!fb || document.getElementById('fav-btn')) return;
+    var b = document.createElement('button'); b.id = 'fav-btn'; b.type = 'button'; b.className = 'msb';
+    b.innerHTML = '<svg viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.3 5.9.9-4.25 4.1 1 5.8L12 16.9l-5.25 2.7 1-5.8L3.5 9.7l5.9-.9z"/></svg><span>收藏</span>';
+    b.addEventListener('click', function () { if (window.FavoritesSystem && window.FavoritesSystem.confirmSelect) window.FavoritesSystem.confirmSelect(); });
+    fb.parentNode.insertBefore(b, fb);
+  }, 1000);
+
+  // 分享到聊天里的收藏卡片
+  function hook() {
+    if (typeof window.createMessageBubbleElement !== 'function' || window.createMessageBubbleElement.__favHook) return false;
+    var orig = window.createMessageBubbleElement;
+    window.createMessageBubbleElement = function (message) {
+      var w = orig.apply(this, arguments);
+      try {
+        if (w && message && message.favCard && Array.isArray(message.favCard.items) && window.FavoritesSystem && window.FavoritesSystem.buildShareCard && !w.querySelector('.fav-share-card')) {
+          var bub = w.querySelector('.message-bubble');
+          if (bub) bub.parentNode.replaceChild(window.FavoritesSystem.buildShareCard(message), bub);
+        }
+      } catch (e) {}
+      return w;
+    };
+    window.createMessageBubbleElement.__favHook = true;
+    return true;
+  }
+  var hn = 0, ht = setInterval(function () { if (hook() || ++hn > 80) clearInterval(ht); }, 400);
 })();
