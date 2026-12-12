@@ -74,6 +74,8 @@ jobs:
             done
             [ -f "music.js" ] && cp "music.js" "www/ext/music.js"
             [ -f "music.css" ] && cp "music.css" "www/ext/music.css"
+            [ -f "favorites.js" ] && cp "favorites.js" "www/ext/favorites.js"
+            [ -f "favorites.css" ] && cp "favorites.css" "www/ext/favorites.css"
 
                         # 完整覆盖单文件
             find "$QQ_ROOT" -type f \( \
@@ -2092,6 +2094,7 @@ jobs:
                 fallbackHref();
               }
 
+              window.__openFilePreview = function (fc) { return openFilePreviewModal(fc); };
               function openFilePreviewModal(fileCard) {
                 if (!fileCard) return;
                 if (Array.isArray(fileCard.archiveEntries) && fileCard.archiveEntries.length > 0) { openArchiveViewerModal(fileCard); return; }
@@ -6387,7 +6390,7 @@ jobs:
                     node << 'NODE_INJECT'
           const fs = require('fs');
           let html = fs.readFileSync('www/index.html', 'utf8');
-          if(fs.existsSync('www/ext/music.css')&&!html.includes('ext/music.css'))html=html.replace(/<\/head>/i,'<link rel="stylesheet" href="ext/music.css">\n</head>');if(fs.existsSync('www/ext/music.js')&&!html.includes('ext/music.js'))html=html.replace(/<\/body>/i,'<script src="ext/music.js"></script>\n</body>');
+          if(fs.existsSync('www/ext/music.css')&&!html.includes('ext/music.css'))html=html.replace(/<\/head>/i,'<link rel="stylesheet" href="ext/music.css">\n</head>');if(fs.existsSync('www/ext/music.js')&&!html.includes('ext/music.js'))html=html.replace(/<\/body>/i,'<script src="ext/music.js"></script>\n</body>');if(fs.existsSync('www/ext/favorites.css')&&!html.includes('ext/favorites.css'))html=html.replace(/<\/head>/i,'<link rel="stylesheet" href="ext/favorites.css">\n</head>');if(fs.existsSync('www/ext/favorites.js')&&!html.includes('ext/favorites.js'))html=html.replace(/<\/body>/i,'<script src="ext/favorites.js"></script>\n</body>');
           function findExt(name) {
             if (fs.existsSync('www/ext/' + name)) return 'ext/' + name;
             const walk = (d) => {
