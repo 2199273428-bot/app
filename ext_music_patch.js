@@ -1388,11 +1388,11 @@
     '.fwd-card .fc-line{font-size:12.5px;line-height:1.45;color:#888;word-break:break-all;display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden}' +
     '.fwd-card .fc-line.hid{display:none}' +
     '.fwd-card .fc-foot{font-size:11px;color:#aaa;border-top:1px solid #eee;margin-top:7px;padding-top:4px}' +
-    '#fwd-detail{position:fixed;left:0;top:0;right:0;bottom:0;z-index:100001;background:#fff;display:flex;flex-direction:column;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;color:#222}' +
-    '#fwd-detail .fd-head{padding:calc(env(safe-area-inset-top) + 8px) 16px 10px;background:#f0f0f0;display:flex;align-items:center;gap:8px;min-height:44px}' +
-    '#fwd-detail .fd-back{font-size:26px;line-height:1;padding:4px 10px 4px 0;border:none;background:none;color:#222}' +
-    '#fwd-detail .fd-tt{flex:1;text-align:center;margin-right:30px}#fwd-detail .fd-tt b{display:block;font-size:17px}#fwd-detail .fd-tt small{color:#888;font-size:12px}' +
-    '#fwd-detail .fd-list{flex:1;overflow:auto;padding:6px 18px calc(24px + env(safe-area-inset-bottom));-webkit-overflow-scrolling:touch}' +
+    '.fwd-detail{position:fixed;left:0;top:0;right:0;bottom:0;z-index:100001;background:#fff;display:flex;flex-direction:column;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;color:#222}' +
+    '.fwd-detail .fd-head{padding:calc(env(safe-area-inset-top) + 8px) 16px 10px;background:#f0f0f0;display:flex;align-items:center;gap:8px;min-height:44px}' +
+    '.fwd-detail .fd-back{font-size:26px;line-height:1;padding:4px 10px 4px 0;border:none;background:none;color:#222}' +
+    '.fwd-detail .fd-tt{flex:1;text-align:center;margin-right:30px}.fwd-detail .fd-tt b{display:block;font-size:17px}.fwd-detail .fd-tt small{color:#888;font-size:12px}' +
+    '.fwd-detail .fd-list{flex:1;overflow:auto;padding:6px 18px calc(24px + env(safe-area-inset-bottom));-webkit-overflow-scrolling:touch}' +
     '.fd-row{display:flex;gap:12px;padding:14px 0 0}.fd-av{width:42px;height:42px;border-radius:6px;object-fit:cover;flex:none;background:#ddd}.fd-av.sp{visibility:hidden}' +
     '.fd-main{flex:1;min-width:0;padding-bottom:14px;border-bottom:1px solid #eee}' +
     '.fd-top{display:flex;justify-content:space-between;font-size:13px;color:#999}' +
@@ -1404,7 +1404,8 @@
     '#fwd-pick .fp-h{padding:16px;text-align:center;font-weight:700;border-bottom:1px solid #eee}' +
     '#fwd-pick .fp-l{overflow:auto}#fwd-pick .fp-i{display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid #f4f4f4}' +
     '#fwd-pick .fp-i img{width:40px;height:40px;border-radius:50%;object-fit:cover;background:#ddd}' +
-    '#fwd-btn{width:auto;padding:8px 16px}';
+    '#fwd-btn{width:auto;padding:8px 16px}' +
+    '.fwd-detail .fwd-card{background:#f3f3f3;box-shadow:none;width:auto;max-width:270px;margin-top:6px}.fwd-detail .fwd-card .fc-foot{border-top-color:#e3e3e3}';
   document.head.appendChild(css);
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
@@ -1415,8 +1416,11 @@
   function toItem(chat, m) {
     var raw = String(m.content || '').trim();
     var it = { who: m.role === 'user' ? 'me' : 'ai', t: m.timestamp || Date.now(), kind: 'text', text: '' };
-    var mt;
-    if ((mt = raw.match(/\[(?:.+?)发送的表情包[：:](.+?)\]/)) || (mt = raw.match(/\[(?:.*?的)?表情包[：:](.+?)\]/))) {
+    var mt, nested = null;
+    if (m.forwardCard) { try { nested = JSON.parse(JSON.stringify(m.forwardCard)); } catch (e) {} }
+    else if (m.role !== 'user') { var fm0 = raw.match(/<([^>\n]+?)转发的聊天记录>([\s\S]+?)<\/[^>\n]+?转发的聊天记录>/); if (fm0) nested = cardFromAi(chat, fm0[2]); }
+    if (nested) { it.kind = 'forward'; it.text = '[聊天记录]'; it.card = nested; }
+    else if ((mt = raw.match(/\[(?:.+?)发送的表情包[：:](.+?)\]/)) || (mt = raw.match(/\[(?:.*?的)?表情包[：:](.+?)\]/))) {
       it.kind = 'sticker';
       var src = m.stickerData || '';
       if (!src) { try { var st = (db.myStickers || []).find(function (s) { return s.name === mt[1].trim(); }); if (st) src = st.data; } catch (e) {} }
@@ -1434,7 +1438,6 @@
     } else if (/送来的礼物|送来了礼物/.test(raw)) { it.text = '[礼物]';
     } else if (m.vote) { it.text = '[投票] ' + (m.vote.title || '');
     } else if (m.qn) { it.text = '[问卷] ' + (m.qn.title || '');
-    } else if (m.forwardCard) { it.text = '[聊天记录]';
     } else { it.text = unwrap(raw); }
     if (m.quote && m.quote.content) {
       var qn = m.quote.senderId === 'user_me' ? (chat.myName || '我') : otherName(chat);
@@ -1459,7 +1462,10 @@
   function previewLine(card, it) { return (it.name || (it.who === 'me' ? card.myName : card.otherName)) + ': ' + it.text; }
 
   function asText(card) {
-    return card.items.map(function (it) { return previewLine(card, it) + (it.quote ? '（引用 ' + it.quote + '）' : ''); }).join('\n');
+    return card.items.map(function (it) {
+      if (it.kind === 'forward' && it.card) return (it.name || (it.who === 'me' ? card.myName : card.otherName)) + ': [聊天记录] ' + it.card.title + '\n' + asText(it.card).split('\n').map(function (l) { return '  ' + l; }).join('\n');
+      return previewLine(card, it) + (it.quote ? '（引用 ' + it.quote + '）' : '');
+    }).join('\n');
   }
 
   // ---------- AI 转发给我的聊天记录：按好友/备注规则显示名字 ----------
@@ -1525,17 +1531,18 @@
   // ---------- 详情页 ----------
   function fmtDate(ts) { var d = new Date(ts); return d.getFullYear() + ' 年 ' + (d.getMonth() + 1) + ' 月 ' + d.getDate() + ' 日'; }
   function hm(ts) { var d = new Date(ts); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
-  function openDetail(card) {
-    var old = document.getElementById('fwd-detail'); if (old) old.remove();
-    var ov = document.createElement('div'); ov.id = 'fwd-detail';
+  function openDetail(card, nested) {
+    if (!nested) document.querySelectorAll('.fwd-detail').forEach(function (n) { n.remove(); });
+    var ov = document.createElement('div'); ov.className = 'fwd-detail'; if (!nested) ov.id = 'fwd-detail'; ov.style.zIndex = 100001 + document.querySelectorAll('.fwd-detail').length;
     var prev = null;
-    var rows = card.items.map(function (it) {
+    var rows = card.items.map(function (it, idx) {
       var name = it.name || (it.who === 'me' ? card.myName : card.otherName);
       var av = it.avatar != null ? it.avatar : (it.who === 'me' ? card.myAvatar : card.otherAvatar);
       var same = prev === name; prev = name;
       var body;
       if (it.kind === 'sticker' && it.img) body = '<img class="fd-img fd-st" src="' + esc(it.img) + '">';
       else if (it.kind === 'image' && it.img) body = '<img class="fd-img" data-view="1" src="' + esc(it.img) + '">';
+      else if (it.kind === 'forward' && it.card) body = '<div class="fwd-card" data-nest="' + idx + '">' + cardHtml(it.card) + '</div>';
       else body = '<div class="fd-txt">' + esc(it.text) + '</div>';
       if (it.quote) body += '<div class="fd-quote">' + esc(it.quote) + '</div>';
       return '<div class="fd-row"><img class="fd-av' + (same ? ' sp' : '') + '" src="' + esc(av) + '"><div class="fd-main"><div class="fd-top"><span>' + (same ? '' : esc(name)) + '</span><span>' + hm(it.t) + '</span></div>' + body + '</div></div>';
@@ -1543,7 +1550,10 @@
     ov.innerHTML = '<div class="fd-head"><button class="fd-back" type="button">‹</button><div class="fd-tt"><b>' + esc(card.title) + '</b><small>' + fmtDate(card.items[0].t) + '</small></div></div><div class="fd-list">' + rows + '</div>';
     document.body.appendChild(ov);
     ov.querySelector('.fd-back').addEventListener('click', function () { ov.remove(); });
+    ov.querySelectorAll('.fwd-card').forEach(function (el) { el.__card = card.items[+el.getAttribute('data-nest')].card; });
     ov.addEventListener('click', function (e) {
+      var nc = e.target.closest && e.target.closest('.fwd-card');
+      if (nc && nc.__card) { openDetail(nc.__card, true); return; }
       var im = e.target; if (im && im.getAttribute && im.getAttribute('data-view') && typeof openImageViewer === 'function') openImageViewer(im.src);
     });
   }
@@ -1631,6 +1641,7 @@
     });
   }
 
+  window.__fwdOpen = function () { onForward(); };
   function onForward() {
     var chat = srcChat();
     var ids = typeof selectedMessageIds !== 'undefined' ? Array.from(selectedMessageIds) : [];
@@ -1647,8 +1658,9 @@
     var del = document.getElementById('delete-selected-btn'); if (!del) return;
     var b = document.createElement('button'); b.id = 'fwd-btn'; b.type = 'button'; b.className = 'btn btn-primary'; b.textContent = '转发';
     b.addEventListener('click', onForward);
-    var grp = document.createElement('div'); grp.style.cssText = 'display:flex;gap:8px;align-items:center';
-    del.parentNode.insertBefore(grp, del); grp.appendChild(b); grp.appendChild(del);
+    b.className = 'btn'; b.style.cssText = 'width:auto;padding:8px 16px;background:#222;color:#fff;margin-right:10px';
+    del.parentNode.insertBefore(b, del);
+    var rt = document.createElement('div'); rt.style.cssText = 'display:flex;align-items:center'; bar.appendChild(rt); rt.appendChild(b); rt.appendChild(del);
   }, 1000);
 })();
 
@@ -1923,4 +1935,159 @@
     setTimeout(function () { var ps = document.querySelector('.phone-screen'); if (ps && ps.offsetHeight === 0) location.reload(); }, 1500);
   });
   window.addEventListener('pageshow', function (e) { if (e.persisted) kick(); });
+})();
+
+// ============================================================
+// 微信样式长按菜单（贴着气泡）+ 输入栏贴键盘 + 隐藏调试框
+// ============================================================
+(function () {
+  if (window.__wxMenuV1) return;
+  window.__wxMenuV1 = true;
+  var css = document.createElement('style');
+  css.textContent =
+    '#kb-debug{display:none!important}' +
+    '.context-menu.wx-menu{position:fixed;background:#4c4c4c;border:0;border-radius:10px;padding:8px 4px;min-width:0;box-shadow:0 6px 24px rgba(0,0,0,.28);backdrop-filter:none;-webkit-backdrop-filter:none;display:grid;grid-template-columns:repeat(5,52px);gap:2px 0;overflow:visible;animation:none}' +
+    '.wx-menu .wx-it{width:52px;padding:6px 0 4px;display:flex;flex-direction:column;align-items:center;gap:4px;color:#fff;font-size:11px;line-height:1.1;cursor:pointer;user-select:none;-webkit-user-select:none;border-radius:6px}' +
+    '.wx-menu .wx-it:active{background:rgba(255,255,255,.14)}' +
+    '.wx-menu .wx-it svg{width:22px;height:22px;stroke:#fff;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}' +
+    '.wx-menu .wx-it.danger{color:#ff8a80}.wx-menu .wx-it.danger svg{stroke:#ff8a80}' +
+    '.wx-menu .wx-arrow{position:absolute;width:12px;height:12px;background:#4c4c4c;transform:rotate(45deg);border-radius:2px}' +
+    '#multi-select-bar{gap:12px}#multi-select-bar #select-count{flex:1}';
+  document.head.appendChild(css);
+
+  function P(d) { return '<svg viewBox="0 0 24 24">' + d + '</svg>'; }
+  var ICON = {
+    copy: P('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>'),
+    forward: P('<path d="M14 5l6 6-6 6"/><path d="M20 11H9a5 5 0 0 0-5 5v2"/>'),
+    star: P('<path d="M12 3.5l2.6 5.3 5.9.9-4.25 4.1 1 5.8L12 16.9l-5.25 2.7 1-5.8L3.5 9.7l5.9-.9z"/>'),
+    trash: P('<path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v6M14 11v6"/>'),
+    multi: P('<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 12l3 3 5-6"/>'),
+    quote: P('<path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-7l-4 4v-4H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/>'),
+    edit: P('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>'),
+    undo: P('<path d="M9 7L4 12l5 5"/><path d="M4 12h10a6 6 0 0 1 6 6"/>'),
+    photo: P('<rect x="3.5" y="5" width="17" height="14" rx="2"/><circle cx="9" cy="10.5" r="1.6"/><path d="M4 17l5-4 4 3 3-2 4 3"/>'),
+    plus: P('<circle cx="12" cy="12" r="8.5"/><path d="M12 8v8M8 12h8"/>'),
+    bug: P('<rect x="8" y="8" width="8" height="11" rx="4"/><path d="M9 6l1.5 2M15 6l-1.5 2M4 12h4M16 12h4M5 18l3-2M19 18l-3-2"/>'),
+    branch: P('<circle cx="6" cy="5.5" r="2"/><circle cx="6" cy="18.5" r="2"/><circle cx="18" cy="9" r="2"/><path d="M6 7.5v9M18 11c0 4-6 2-12 6"/>'),
+    other: P('<circle cx="6" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18" cy="12" r="1.3"/>')
+  };
+  function iconFor(label) {
+    if (/复制/.test(label)) return ICON.copy;
+    if (/转发/.test(label)) return ICON.forward;
+    if (/收藏/.test(label)) return ICON.star;
+    if (/删除/.test(label)) return ICON.trash;
+    if (/多选/.test(label)) return ICON.multi;
+    if (/引用/.test(label)) return ICON.quote;
+    if (/编辑/.test(label)) return ICON.edit;
+    if (/撤回/.test(label)) return ICON.undo;
+    if (/照片/.test(label)) return ICON.photo;
+    if (/新增/.test(label)) return ICON.plus;
+    if (/调试/.test(label)) return ICON.bug;
+    if (/分支/.test(label)) return ICON.branch;
+    return ICON.other;
+  }
+  function shortLabel(l) { return l === '从这里创建分支' ? '建分支' : l; }
+
+  function plainText(msg) {
+    var t = String(msg.content || '');
+    var m = t.match(/^\[[^\[\]：:]+?的消息[：:]\s*([\s\S]+)\]$/); if (m) t = m[1];
+    return t.replace(/\[发送时间:.*?\]/g, '').trim();
+  }
+  function copyText(t) {
+    try { if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(t); return true; } } catch (e) {}
+    try { var ta = document.createElement('textarea'); ta.value = t; ta.style.cssText = 'position:fixed;left:-999px;top:0'; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); return true; } catch (e) {}
+    return false;
+  }
+  function msgOf(id) {
+    try { var ch = currentChatType === 'private' ? db.characters.find(function (c) { return c.id === currentChatId; }) : db.groups.find(function (g) { return g.id === currentChatId; }); return ch && ch.history.find(function (m) { return m.id === id; }); } catch (e) { return null; }
+  }
+
+  function install() {
+    if (typeof window.createContextMenu !== 'function' || window.createContextMenu.__wx) return false;
+    var orig = window.createContextMenu;
+    window.createContextMenu = function (items, x, y) {
+      var wrap = null;
+      try { var el = document.elementFromPoint(x, y); wrap = el && el.closest && el.closest('#message-area .message-wrapper'); } catch (e) {}
+      if (!wrap) return orig.apply(this, arguments);
+      var id = wrap.dataset.id, msg = msgOf(id);
+      var has = function (l) { return items.some(function (i) { return i.label === l; }); };
+      var list = [];
+      var canCopy = msg && !msg.isWithdrawn && has('引用') && plainText(msg) && !/^\[.*?(的语音|的表情包|发来的照片|转账|礼物)/.test(plainText(msg));
+      if (canCopy) list.push({ label: '复制', action: function () { showToast(copyText(plainText(msg)) ? '已复制' : '复制失败'); } });
+      if (has('引用') && typeof window.__fwdOpen === 'function') list.push({ label: '转发', action: function () { enterMultiSelectMode(id); setTimeout(window.__fwdOpen, 30); } });
+      items.forEach(function (it) {
+        if (it.label === '删除') return;
+        if (it.label === '从这里创建分支' || /调试/.test(it.label)) return;
+        list.push(it);
+      });
+      list.push({ label: '多选', action: function () { enterMultiSelectMode(id); } });
+      list.push({ label: '删除', danger: true, action: function () { enterMultiSelectMode(id); } });
+      items.forEach(function (it) { if (it.label === '从这里创建分支' || /调试/.test(it.label)) list.push(it); });
+
+      var old = document.querySelector('.context-menu'); if (old) old.remove();
+      var menu = document.createElement('div'); menu.className = 'context-menu wx-menu';
+      menu.style.visibility = 'hidden';
+      var cols = 5;
+      menu.style.gridTemplateColumns = 'repeat(' + Math.min(cols, list.length) + ',52px)';
+      list.forEach(function (it) {
+        var d = document.createElement('div'); d.className = 'wx-it' + (it.danger ? ' danger' : '');
+        d.innerHTML = iconFor(it.label) + '<span>' + shortLabel(it.label) + '</span>';
+        d.addEventListener('click', function (e) { e.stopPropagation(); menu.remove(); try { it.action(); } catch (er) {} });
+        menu.appendChild(d);
+      });
+      var arrow = document.createElement('div'); arrow.className = 'wx-arrow'; menu.appendChild(arrow);
+      document.body.appendChild(menu);
+
+      var anchor = wrap.querySelector('.message-bubble-row .message-bubble, .message-bubble-row, .message-bubble') || wrap;
+      var r = anchor.getBoundingClientRect();
+      var mw = menu.offsetWidth, mh = menu.offsetHeight, W = window.innerWidth, H = window.innerHeight;
+      var topSafe = 64, gap = 10;
+      var left = r.left + r.width / 2 - mw / 2; left = Math.max(8, Math.min(W - mw - 8, left));
+      var top, above = true;
+      if (r.top - mh - gap >= topSafe) top = r.top - mh - gap;
+      else if (r.bottom + mh + gap <= H - 8) { top = r.bottom + gap; above = false; }
+      else { top = Math.max(topSafe, Math.min(H - mh - 8, y - mh / 2)); arrow.style.display = 'none'; }
+      menu.style.left = left + 'px'; menu.style.top = top + 'px';
+      var ax = Math.max(14, Math.min(mw - 14, r.left + r.width / 2 - left));
+      arrow.style.left = (ax - 6) + 'px';
+      if (above) arrow.style.bottom = '-5px'; else arrow.style.top = '-5px';
+      menu.style.visibility = 'visible';
+      var close = function () { menu.remove(); document.removeEventListener('touchstart', onOut, true); document.removeEventListener('click', onOut, true); };
+      var onOut = function (e) { if (!menu.contains(e.target)) { menu.remove(); document.removeEventListener('touchstart', onOut, true); document.removeEventListener('click', onOut, true); } };
+      setTimeout(function () { document.addEventListener('touchstart', onOut, true); document.addEventListener('click', onOut, true); }, 350);
+      var ma = document.getElementById('message-area'); if (ma) ma.addEventListener('scroll', close, { once: true, passive: true });
+    };
+    window.createContextMenu.__wx = true;
+    return true;
+  }
+  var n = 0, t = setInterval(function () { if (install() || ++n > 60) clearInterval(t); }, 500);
+
+  // ---------- 输入栏贴着键盘 ----------
+  var lastKb = 0;
+  function barEls() {
+    var inp = document.getElementById('message-input');
+    var bar = inp ? (inp.closest('.chat-input-container, .chat-input-wrapper, .chat-input-bar, .input-area') || inp.parentElement) : null;
+    return { bar: bar, pin: document.getElementById('ext-pinned-panel-bar'), panel: document.getElementById('chat-expansion-panel'), area: document.getElementById('message-area') };
+  }
+  function curY(el) { var m = /translateY\((-?[\d.]+)px\)/.exec(el.style.transform || ''); return m ? parseFloat(m[1]) : 0; }
+  function fix() {
+    if (!lastKb) return;
+    var act = document.activeElement; if (!act || act.id !== 'message-input') return;
+    var e = barEls(); if (!e.bar) return;
+    var target = window.innerHeight - lastKb, rb = e.bar.getBoundingClientRect().bottom;
+    var dy = target - rb;
+    if (Math.abs(dy) < 3 || Math.abs(dy) > 120) return;
+    [e.bar, e.pin, e.panel].forEach(function (el) { if (el) { el.style.transform = 'translateY(' + (curY(el) + dy) + 'px)'; } });
+    if (e.area) { e.area.style.paddingBottom = ((parseFloat(e.area.style.paddingBottom) || 12) - dy) + 'px'; e.area.scrollTop = e.area.scrollHeight; }
+  }
+  function schedule(h) { lastKb = h || lastKb; [120, 420, 800].forEach(function (d) { setTimeout(fix, d); }); }
+  var kn = 0, kt = setInterval(function () {
+    var k = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Keyboard;
+    if (k && typeof k.addListener === 'function') {
+      clearInterval(kt);
+      k.addListener('keyboardWillShow', function (i) { schedule(i && i.keyboardHeight); });
+      k.addListener('keyboardDidShow', function (i) { schedule(i && i.keyboardHeight); });
+      k.addListener('keyboardWillHide', function () { lastKb = 0; });
+    } else if (++kn > 20) clearInterval(kt);
+  }, 500);
 })();
