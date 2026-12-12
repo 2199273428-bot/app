@@ -269,6 +269,18 @@
         }).sort((a, b) => b.at - a.at);
     }
 
+    // 给搜索页用：按关键词找收藏
+    function searchRows(kwRaw) {
+        const kw = zhS(kwRaw).toLowerCase();
+        if (!kw) return [];
+        return list().filter(c => zhS(titleOf(c)).toLowerCase().includes(kw) || tagsOf(c).some(t => zhS(t).toLowerCase().includes(kw)) || c.items.some(it => zhS(it.text).toLowerCase().includes(kw) || zhS(nameOf(c, it)).toLowerCase().includes(kw)))
+            .sort((a, b) => b.at - a.at)
+            .map(c => {
+                const hit = c.items.find(it => zhS(it.text).toLowerCase().includes(kw)) || c.items[0];
+                return { coll: c, title: c.items.length > 1 ? recordTitle(c) : titleOf(c), text: (c.items.length > 1 ? nameOf(c, hit) + '：' : '') + flat(hit.text), at: c.at };
+            });
+    }
+
     function render() {
         const box = $('fav-results-container');
         if (!box) return;
@@ -786,5 +798,5 @@
         if (clr) clr.addEventListener('click', () => { state.keyword = ''; if (inp) inp.value = ''; render(); });
     }
 
-    window.FavoritesSystem = { confirmSelect, init, open, render, classify, buildShareCard, openDetail, showSelectBar, updateSelectBar, exportData, importData, audioSize };
+    window.FavoritesSystem = { searchRows, confirmSelect, init, open, render, classify, buildShareCard, openDetail, showSelectBar, updateSelectBar, exportData, importData, audioSize };
 })();
