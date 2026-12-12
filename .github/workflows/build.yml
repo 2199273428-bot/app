@@ -1121,6 +1121,7 @@ jobs:
               var DEFAULT_AVATAR = 'https://i.postimg.cc/Y96LPskq/o-o-2.jpg';
               var PIXEL_MAIL_SVG = "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" shape-rendering="crispEdges"><rect x="3" y="5" width="18" height="2" fill="#000"/><rect x="3" y="17" width="18" height="2" fill="#000"/><rect x="2" y="7" width="2" height="10" fill="#000"/><rect x="20" y="7" width="2" height="10" fill="#000"/><rect x="4" y="7" width="16" height="10" fill="#fff"/><rect x="4" y="7" width="2" height="2" fill="#000"/><rect x="6" y="9" width="2" height="2" fill="#000"/><rect x="8" y="11" width="2" height="2" fill="#000"/><rect x="10" y="13" width="4" height="2" fill="#000"/><rect x="14" y="11" width="2" height="2" fill="#000"/><rect x="16" y="9" width="2" height="2" fill="#000"/><rect x="18" y="7" width="2" height="2" fill="#000"/></svg>');
               var MUSIC_ICON_SVG = "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" shape-rendering="crispEdges"><rect x="7" y="4" width="10" height="2" fill="#000"/><rect x="5" y="6" width="2" height="2" fill="#000"/><rect x="17" y="6" width="2" height="2" fill="#000"/><rect x="4" y="8" width="2" height="8" fill="#000"/><rect x="18" y="8" width="2" height="8" fill="#000"/><rect x="5" y="16" width="2" height="2" fill="#000"/><rect x="17" y="16" width="2" height="2" fill="#000"/><rect x="7" y="18" width="10" height="2" fill="#000"/><rect x="7" y="6" width="10" height="12" fill="#fff"/><rect x="6" y="8" width="12" height="8" fill="#fff"/><rect x="10" y="9" width="4" height="2" fill="#000"/><rect x="9" y="10" width="2" height="4" fill="#000"/><rect x="13" y="10" width="2" height="4" fill="#000"/><rect x="10" y="13" width="4" height="2" fill="#000"/><rect x="11" y="11" width="2" height="2" fill="#fff"/></svg>');
+              window.__PIXEL_MAIL_SVG = PIXEL_MAIL_SVG; window.__MUSIC_ICON_SVG = MUSIC_ICON_SVG;
               var APPLE_MUSIC_BADGE_SVG = '<span style="font-size:12px;line-height:1;display:inline-flex;align-items:center;"></span>';
 
               var SVG = {
@@ -1343,7 +1344,7 @@ jobs:
                       if (!opts.signal && typeof AbortController !== 'undefined') {
                         var ctrl = new AbortController();
                         opts.signal = ctrl.signal;
-                        var limitMs = /lyric|lrc/i.test(urlStr) ? 1800 : 2800;
+                        var limitMs = /lyric|lrc/i.test(urlStr) ? 5000 : 8000;
                         setTimeout(function() { try { ctrl.abort(); } catch (e) {} }, limitMs);
                       }
                       return origFetch.call(this, input, opts);
@@ -3740,7 +3741,7 @@ jobs:
                   parentList.appendChild(row);
                 }
 
-                createClonedIconRow('ohni', '匿名信', PIXEL_MAIL_SVG);
+                createClonedIconRow('ohni', '匿名箱', PIXEL_MAIL_SVG);
                 createClonedIconRow('music', '音乐', MUSIC_ICON_SVG);
               }
 
@@ -4711,21 +4712,19 @@ jobs:
                   var syncReplyRange = function() {
                     var curC = getCurrentPrivateChat();
                     if (!curC) return;
-                    var rcLeaf = Array.from(root.querySelectorAll('div, label, span')).find(function(el) {
-                      var t = el.textContent ? el.textContent.trim() : '';
-                      return el.children.length === 0 && (t === '自定义回复条数' || t === '单次回复条数');
-                    });
-                    if (!rcLeaf) return;
-                    var row = rcLeaf.closest('.kkt-item') || rcLeaf.parentElement;
-                    if (!row) return;
-                    var sw = row.querySelector('input[type="checkbox"]');
-                    if (sw) curC.customReplyCountEnabled = !!sw.checked;
-                    var numInputs = Array.from((row.parentElement || root).querySelectorAll('input[type="number"]'));
-                    if (numInputs.length >= 2) {
-                      var v1 = parseInt(numInputs[0].value, 10), v2 = parseInt(numInputs[1].value, 10);
-                      if (Number.isFinite(v1) && v1 >= 1) curC.replyCountMin = v1;
-                      if (Number.isFinite(v2) && v2 >= 1) curC.replyCountMax = v2;
-                    }
+                    // 只认「自定义回复条数」自己的三个控件（以前按位置抓数字框，会抓到别的设置项，变成 100-100）
+                    var sw = document.getElementById('setting-reply-count-enabled');
+                    var mnEl = document.getElementById('setting-reply-count-min');
+                    var mxEl = document.getElementById('setting-reply-count-max');
+                    if (!sw || !mnEl || !mxEl) return;
+                    curC.replyCountEnabled = !!sw.checked;
+                    curC.customReplyCountEnabled = !!sw.checked;
+                    var v1 = parseInt(mnEl.value, 10), v2 = parseInt(mxEl.value, 10);
+                    if (Number.isFinite(v1) && v1 >= 1) curC.replyCountMin = Math.min(v1, 20);
+                    if (Number.isFinite(v2) && v2 >= 1) curC.replyCountMax = Math.min(v2, 20);
+                    // 改完立刻保存，避免还没点保存就被划掉退出
+                    clearTimeout(window.__replyRangeSaveT);
+                    window.__replyRangeSaveT = setTimeout(function() { if (typeof saveData === 'function') saveData(); }, 300);
                   };
                   root.addEventListener('change', syncReplyRange, true);
                   root.addEventListener('input', syncReplyRange, true);
@@ -6157,7 +6156,7 @@ jobs:
                       var targetGrid = (savedPos && savedPos.parentId && document.getElementById(savedPos.parentId)) || document.getElementById('home-grid-layout-1') || document.querySelector('.home-grid-layout');
                       if (targetGrid) {
                         existingEl = document.createElement('div'); existingEl.id = 'app-ohni-item'; existingEl.className = 'grid-item-1x1'; existingEl.setAttribute('data-id', 'app-ohni');
-                        existingEl.innerHTML = '<a href="#" class="app-icon"><img src="' + escHtml(customSrc) + '" alt="匿名信" class="icon-img"><span class="app-name">匿名信</span></a>';
+                        existingEl.innerHTML = '<a href="#" class="app-icon"><img src="' + escHtml(customSrc) + '" alt="" class="icon-img"><span class="app-name">匿名箱</span></a>';
                         if (savedPos && typeof savedPos.index === 'number' && savedPos.index >= 0 && savedPos.index < targetGrid.children.length) targetGrid.insertBefore(existingEl, targetGrid.children[savedPos.index]); else targetGrid.appendChild(existingEl);
                       }
                     }
