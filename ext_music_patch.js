@@ -2922,4 +2922,8 @@
   function later() { clearTimeout(tm); tm = setTimeout(run, 250); }
   try { new MutationObserver(later).observe(document.head, { childList: true, subtree: true, characterData: true }); } catch (e) {}
   setTimeout(run, 500); setTimeout(run, 2000); setTimeout(run, 5000);
+  // 朋友圈页：底栏看不见，但还能点
+  var st = document.createElement('style');
+  st.textContent = 'body.uwu-comm-active #global-bottom-nav,#uwu-community-screen.active ~ #global-bottom-nav{opacity:0!important;transition:opacity .2s}body.uwu-comm-active #global-bottom-nav .nav-item{pointer-events:auto!important}';
+  document.head.appendChild(st);
 })();
