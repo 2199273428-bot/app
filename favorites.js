@@ -80,7 +80,9 @@
             if (typeof f.dataUrl === 'string' && f.dataUrl.length < 1500000) snap.dataUrl = f.dataUrl;
             return { kind: 'file', text: snap.name, file: snap };
         }
-        if (message.parts && message.parts.some(p => p.type === 'image' || p.type === 'html')) return null;
+        if (message.parts && message.parts.some(p => p.type === 'html')) return null;
+        const ip = message.parts && message.parts.find(p => p.type === 'image');
+        if (ip) { const d = ip.data; if (typeof d === 'string' && d.length < 1500000) return { kind: 'image', text: '[图片]', img: d }; return null; }
         c = c.replace(/\[(.+?)发来的(照片|视频)[：:]([\s\S]+?)\]/g, '[$1发来的照片/视频：$3]');
 
         let m = c.match(/\[(?:.*?)的语音[：:]([\s\S]+?)\]/);
@@ -206,7 +208,7 @@
         (chat.history || []).forEach(m => {
             if (!selectedMessageIds.has(m.id)) return;
             const info = classify(m);
-            if (!info || findItem(chat.id, m.id)) { skipped++; return; }
+            if (!info) { skipped++; return; }
             const mine = m.role === 'user';
             let name;
             if (mine) name = myNameOf(chat);
@@ -215,19 +217,20 @@
             const it = { msgId: m.id, kind: info.kind, text: info.text, role: mine ? 'user' : 'assistant', senderId: m.senderId || null, name, msgAt: m.timestamp || Date.now() };
             if (info.kind === 'voice' && !mine && chat.fishVoiceId) it.voiceId = chat.fishVoiceId;
             if (info.file) it.file = info.file;
+            if (info.img) it.img = info.img;
             items.push(it);
         });
-        if (!items.length) { toast('选中的消息都不能收藏（或已收藏过）'); return; }
+        if (!items.length) { toast('选中的消息都不能收藏'); return; }
         const coll = { id: uid(), chatId: chat.id, chatType: type, chatName: chatTitle(chat, type), at: Date.now(), items };
         list().unshift(coll);
         if (typeof exitMultiSelectMode === 'function') exitMultiSelectMode();
         save();
         grabAudio(coll, chat);
-        toast(`已收藏 ${items.length} 条` + (skipped ? `（${skipped} 条不能收藏或已收藏，已跳过）` : ''));
+        toast(`已收藏 ${items.length} 条` + (skipped ? `（${skipped} 条不能收藏，已跳过）` : ''));
     }
 
     // ---------- 收藏界面 ----------
-    const state = { scope: 'all', kind: 'all', keyword: '', tag: null, confirmId: null, confirmTimer: null };
+    const state = { multi: false, sel: new Set(), scope: 'all', kind: 'all', keyword: '', tag: null, confirmId: null, confirmTimer: null };
     const screenOpen = () => { const s = $('favorites-screen'); return !!(s && s.classList.contains('active')); };
 
     function avatarOf(c, it) {
@@ -260,7 +263,7 @@
         const kw = zhS(state.keyword).toLowerCase();
         return list().filter(c => {
             if (state.kind === 'chat') { if (c.items.length < 2) return false; }
-            else if (state.kind !== 'all' && !c.items.some(it => it.kind === state.kind)) return false;
+            else if (state.kind !== 'all' && !c.items.some(it => kindOk(it, state.kind))) return false;
             if (state.tag && tagsOf(c).indexOf(state.tag) < 0) return false;
             if (!kw) return true;
             if (zhS(titleOf(c)).toLowerCase().includes(kw)) return true;
@@ -281,9 +284,10 @@
             });
     }
 
-    function render() {
+    function render(keep) {
         const box = $('fav-results-container');
         if (!box) return;
+        const st0 = keep ? box.scrollTop : 0;
         const all = list();
         document.querySelectorAll('#fav-kind-tabs .fav-tab').forEach(b => b.classList.toggle('active', b.dataset.k === state.kind));
         const clr = $('fav-search-clear'); if (clr) clr.style.display = state.keyword ? 'flex' : 'none';
@@ -312,19 +316,22 @@
             const e = document.createElement('div'); e.className = 'fvx-empty';
             e.innerHTML = `<div>${all.length && searching ? '没有找到相关收藏' : '还没有收藏'}</div><small>${all.length && searching ? '换个关键词，或切换分类看看' : '在聊天里长按消息，选「收藏」，可以一次选多条收成一张卡片'}</small>`;
             box.appendChild(e);
+            paintMulti();
             return;
         }
         const wrap = document.createElement('div');
         wrap.className = 'fvx-list';
         items.forEach(c => wrap.appendChild(card(c)));
         box.appendChild(wrap);
+        paintMulti();
+        if (keep) box.scrollTop = st0;
     }
 
     // ---- 列表里的卡片（参考微信收藏） ----
     const flat = t => String(t == null ? '' : t).replace(/\s+/g, ' ').trim();
     const ICON_TAG = `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.3"/></svg>`;
     function previewOf(c, it) {
-        const tag = it.kind === 'voice' ? '[语音] ' : it.kind === 'photo' ? '[图片] ' : it.kind === 'file' ? '[文件] ' : '';
+        const tag = it.kind === 'voice' ? '[语音] ' : (it.kind === 'photo' || it.kind === 'image') ? '[图片] ' : it.kind === 'file' ? '[文件] ' : '';
         return `${c.items.length > 1 ? nameOf(c, it) + '：' : ''}${tag}${flat(it.text)}`;
     }
     function dateLabel(ts) {
@@ -354,11 +361,48 @@
     let openedSwipe = null;
     function closeSwipe() { if (openedSwipe) { openedSwipe.style.transform = ''; openedSwipe.parentNode.classList.remove('opened'); openedSwipe = null; } }
 
+    const WAVE = '<svg viewBox="0 0 24 24" width="30" height="30"><g stroke="#767676" stroke-width="2.4" stroke-linecap="round"><line x1="4.5" y1="10" x2="4.5" y2="14"/><line x1="9" y1="6.5" x2="9" y2="17.5"/><line x1="13.5" y1="8.5" x2="13.5" y2="15.5"/><line x1="18" y1="10.5" x2="18" y2="13.5"/></g></svg>';
+    const ICON_DOTS = sv('<circle cx="5.5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18.5" cy="12" r="1.3"/>', 18);
+    const MI = {
+        fwd: '<svg viewBox="0 0 24 24"><path d="M14 5l6 6-6 6"/><path d="M20 11H9a5 5 0 0 0-5 5v2"/></svg>',
+        tag: '<svg viewBox="0 0 24 24"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.3"/></svg>',
+        del: '<svg viewBox="0 0 24 24"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v6M14 11v6"/></svg>',
+        multi: '<svg viewBox="0 0 24 24"><path d="M4 6h12M4 12h8M4 18h6"/><path d="M14 16l2.5 2.5L21 13"/></svg>'
+    };
+    const voiceDur = it => { let d = ''; try { if (typeof calculateVoiceDuration === 'function') d = calculateVoiceDuration(it.text) + '"'; } catch (e) {} return d || '语音'; };
+    const kindOk = (it, k) => k === 'photo' ? (it.kind === 'photo' || it.kind === 'image') : it.kind === k;
+
+    // 微信风格的长按小菜单（样式复用聊天里的 .wx-menu）
+    function popMenu(list, anchor, y) {
+        const old = document.querySelector('.context-menu'); if (old) old.remove();
+        const menu = document.createElement('div'); menu.className = 'context-menu wx-menu';
+        menu.style.visibility = 'hidden';
+        menu.style.gridTemplateColumns = 'repeat(' + Math.min(5, list.length) + ',52px)';
+        list.forEach(it => {
+            const d = document.createElement('div'); d.className = 'wx-it' + (it.danger ? ' danger' : '');
+            d.innerHTML = it.icon + '<span>' + it.label + '</span>';
+            d.addEventListener('click', e => { e.stopPropagation(); menu.remove(); try { it.action(); } catch (er) {} });
+            menu.appendChild(d);
+        });
+        const arrow = document.createElement('div'); arrow.className = 'wx-arrow'; menu.appendChild(arrow);
+        document.body.appendChild(menu);
+        const r = anchor.getBoundingClientRect(), mw = menu.offsetWidth, mh = menu.offsetHeight, W = window.innerWidth, H = window.innerHeight;
+        let left = Math.max(8, Math.min(W - mw - 8, r.left + r.width / 2 - mw / 2)), top, above = true;
+        if (r.top - mh - 10 >= 70) top = r.top - mh - 10;
+        else if (r.bottom + mh + 10 <= H - 8) { top = r.bottom + 10; above = false; }
+        else { top = Math.max(70, Math.min(H - mh - 8, y - mh / 2)); arrow.style.display = 'none'; }
+        menu.style.left = left + 'px'; menu.style.top = top + 'px';
+        arrow.style.left = (Math.max(14, Math.min(mw - 14, r.left + r.width / 2 - left)) - 6) + 'px';
+        if (above) arrow.style.bottom = '-5px'; else arrow.style.top = '-5px';
+        menu.style.visibility = 'visible'; menu.style.zIndex = '100040';
+        const onOut = e => { if (!menu.contains(e.target)) { menu.remove(); document.removeEventListener('touchstart', onOut, true); document.removeEventListener('click', onOut, true); } };
+        setTimeout(() => { document.addEventListener('touchstart', onOut, true); document.addEventListener('click', onOut, true); }, 300);
+    }
+
     function card(c) {
         const wrap = document.createElement('div');
-        wrap.className = 'fvx-wrap';
+        wrap.className = 'fvx-wrap' + (state.multi ? ' ms' : '') + (state.multi && state.sel.has(c.id) ? ' on' : '');
         const multi = c.items.length > 1, it0 = c.items[0];
-        const kw = zhS(state.keyword).toLowerCase();
         let main;
         if (multi) {
             const lines = c.items.slice(0, 2).map(it => `<div class="fvx-line">${highlight(previewOf(c, it), state.keyword)}</div>`).join('');
@@ -366,54 +410,107 @@
         } else if (it0.kind === 'file') {
             const f = it0.file || {};
             main = `<div class="fvx-main fvx-file"><div class="fvx-fi"><div class="fvx-title">${highlight(it0.text, state.keyword)}</div><div class="fvx-sub">${esc(extOf(it0.text))} ${esc(f.sizeText || '')}</div></div>${fileTile(it0.text)}</div>`;
+        } else if (it0.kind === 'voice') {
+            main = `<div class="fvx-main fvx-file"><div class="fvx-fi"><div class="fvx-title">${esc(voiceDur(it0))}</div></div><span class="fvx-vtile">${WAVE}</span></div>`;
+        } else if (it0.kind === 'image' && it0.img) {
+            main = `<div class="fvx-main"><img class="fvx-thumb" alt="" src="${esc(it0.img)}"></div>`;
         } else {
-            const tag = it0.kind === 'voice' ? '[语音] ' : it0.kind === 'photo' ? '[图片] ' : '';
+            const tag = it0.kind === 'photo' ? '[图片] ' : '';
             main = `<div class="fvx-main"><div class="fvx-title fvx-clamp">${highlight(tag + flat(it0.text), state.keyword)}</div></div>`;
         }
-        const tags = tagsOf(c).map(t => `<span class="fvx-tg">${ICON_TAG}${esc(t)}</span>`).join('');
+        const hasTags = tagsOf(c).length > 0;
         wrap.innerHTML = `
             <div class="fvx-acts"><button type="button" class="fvx-act tag" aria-label="标签">${ICON_TAG.replace('width="13" height="13"', 'width="22" height="22"')}</button><button type="button" class="fvx-act del" aria-label="删除">${ICON_TRASH.replace(/width="\d+" height="\d+"/, 'width="22" height="22"')}</button></div>
-            <div class="fvx-card">${main}<div class="fvx-foot"><span class="fvx-from">${esc(multi ? titleOf(c) : titleOf(c))}</span>${tags}<span class="fvx-date">${dateLabel(c.at)}</span></div></div>`;
+            <div class="fvx-card">${main}<div class="fvx-foot"><span class="fvx-from">${esc(titleOf(c))}</span>${hasTags ? `<button type="button" class="fvx-tgbtn" aria-label="标签">${ICON_TAG}</button>` : ''}<span class="fvx-date">${dateLabel(c.at)}</span></div></div>
+            ${state.multi ? `<span class="fvx-chk"></span><button type="button" class="fvx-dots" aria-label="详情">${ICON_DOTS}</button>` : ''}`;
         const cardEl = wrap.querySelector('.fvx-card');
-        // 左滑出标签 / 删除
-        let sx = 0, sy = 0, dx = 0, drag = false, moved = false, startOpen = false;
+        // 左滑出标签 / 删除；长按出菜单
+        let sx = 0, sy = 0, dx = 0, drag = false, moved = false, startOpen = false, lpT = null, lp = false;
         const W = 150;
-        cardEl.addEventListener('touchstart', e => { const t = e.touches[0]; sx = t.clientX; sy = t.clientY; dx = 0; drag = true; moved = false; startOpen = openedSwipe === cardEl; if (openedSwipe && openedSwipe !== cardEl) closeSwipe(); cardEl.style.transition = 'none'; }, { passive: true });
+        const cancelLp = () => { clearTimeout(lpT); lpT = null; };
+        cardEl.addEventListener('touchstart', e => {
+            const t = e.touches[0]; sx = t.clientX; sy = t.clientY; dx = 0; drag = true; moved = false; lp = false;
+            startOpen = openedSwipe === cardEl; if (openedSwipe && openedSwipe !== cardEl) closeSwipe(); cardEl.style.transition = 'none';
+            if (!state.multi) { cancelLp(); lpT = setTimeout(() => { lpT = null; lp = true; drag = false; pressMenu(c, cardEl, sy); }, 450); }
+        }, { passive: true });
         cardEl.addEventListener('touchmove', e => {
-            if (!drag) return; const t = e.touches[0]; const ddx = t.clientX - sx, ddy = t.clientY - sy;
+            const t = e.touches[0];
+            if (Math.abs(t.clientX - sx) > 8 || Math.abs(t.clientY - sy) > 8) cancelLp();
+            if (!drag || state.multi) return; const ddx = t.clientX - sx, ddy = t.clientY - sy;
             if (!moved && Math.abs(ddy) > Math.abs(ddx)) { drag = false; return; }
             if (Math.abs(ddx) > 6) moved = true;
             dx = Math.max(-W, Math.min(0, (startOpen ? -W : 0) + ddx));
             cardEl.style.transform = `translateX(${dx}px)`;
         }, { passive: true });
-        cardEl.addEventListener('touchend', () => {
-            if (!drag) return; drag = false; cardEl.style.transition = 'transform .2s ease';
+        const endTouch = () => {
+            cancelLp();
+            if (!drag || state.multi) { drag = false; return; } drag = false; cardEl.style.transition = 'transform .2s ease';
             if (moved && dx < -W / 2) { cardEl.style.transform = `translateX(${-W}px)`; wrap.classList.add('opened'); openedSwipe = cardEl; }
             else { cardEl.style.transform = ''; wrap.classList.remove('opened'); if (openedSwipe === cardEl) openedSwipe = null; }
-        });
-        cardEl.addEventListener('click', () => {
+        };
+        cardEl.addEventListener('touchend', endTouch);
+        cardEl.addEventListener('touchcancel', endTouch);
+        cardEl.addEventListener('contextmenu', e => e.preventDefault());
+        cardEl.addEventListener('click', e => {
+            if (lp) { lp = false; return; }
             if (moved) { moved = false; return; }
+            if (e.target.closest('.fvx-tgbtn')) { e.stopPropagation(); showTags(c); return; }
+            if (state.multi) { toggleSel(c.id); return; }
             if (openedSwipe) { closeSwipe(); return; }
             openDetail(c, {});
         });
-        wrap.querySelector('.fvx-act.tag').addEventListener('click', e => { e.stopPropagation(); closeSwipe(); editTags(c); });
-        wrap.querySelector('.fvx-act.del').addEventListener('click', e => { e.stopPropagation(); closeSwipe(); removeColl(c); });
+        if (state.multi) wrap.querySelector('.fvx-dots').addEventListener('click', e => { e.stopPropagation(); openDetail(c, {}); });
+        wrap.querySelector('.fvx-act.tag').addEventListener('click', e => { e.stopPropagation(); closeSwipe(); editTags([c]); });
+        wrap.querySelector('.fvx-act.del').addEventListener('click', e => { e.stopPropagation(); closeSwipe(); removeColls([c]); });
         return wrap;
     }
 
-    function removeColl(c) {
-        if (!confirm('确定取消收藏这' + (c.items.length > 1 ? '组消息' : '条消息') + '吗？')) return;
-        stopPlay();
-        audDel(c.items.filter(x => x.hasAudio).map(x => audioKey(c, x)));
-        db.favorites = list().filter(x => x !== c);
-        save(); toast('已取消收藏'); if (screenOpen()) render();
+    function pressMenu(c, cardEl, y) {
+        closeSwipe();
+        popMenu([
+            { label: '转发', icon: MI.fwd, action: () => openShare([c]) },
+            { label: '标签', icon: MI.tag, action: () => editTags([c]) },
+            { label: '删除', icon: MI.del, danger: true, action: () => removeColls([c]) },
+            { label: '多选', icon: MI.multi, action: () => enterMulti(c.id) }
+        ], cardEl, y);
     }
 
-    function editTags(c) {
+    function removeColls(arr) {
+        if (!arr.length) return false;
+        const one = arr.length === 1;
+        if (!confirm(one ? '确定删除这条收藏吗？' : `确定删除选中的 ${arr.length} 条收藏吗？`)) return false;
+        stopPlay();
+        const ids = new Set(arr.map(c => c.id));
+        arr.forEach(c => audDel(c.items.filter(x => x.hasAudio).map(x => audioKey(c, x))));
+        db.favorites = list().filter(x => !ids.has(x.id));
+        save(); toast('已删除');
+        if (state.multi) { state.sel.clear(); }
+        if (screenOpen()) render();
+        return true;
+    }
+    function removeColl(c) { return removeColls([c]); }
+
+    // 点卡片上的标签图标：看这张卡片的标签
+    function showTags(c) {
         const old = document.querySelector('.fvx-sheet-mask'); if (old) old.remove();
-        const mask = document.createElement('div'); mask.className = 'fvx-sheet-mask';
-        let cur = tagsOf(c).slice();
-        mask.innerHTML = `<div class="fvx-sheet"><div class="fvx-sh-h">编辑标签</div>
+        const mask = document.createElement('div'); mask.className = 'fvx-sheet-mask mid';
+        mask.innerHTML = `<div class="fvx-sheet"><div class="fvx-sh-h">标签</div><div class="fvx-sh-cur"></div><div class="fvx-sh-btns"><button type="button" class="cc">关闭</button><button type="button" class="ok">编辑标签</button></div></div>`;
+        document.body.appendChild(mask);
+        const box = mask.querySelector('.fvx-sh-cur');
+        tagsOf(c).forEach(t => { const b = document.createElement('button'); b.type = 'button'; b.className = 'fvx-tagchip'; b.innerHTML = ICON_TAG + esc(t); b.addEventListener('click', () => { mask.remove(); state.tag = t; render(); }); box.appendChild(b); });
+        mask.querySelector('.cc').addEventListener('click', () => mask.remove());
+        mask.querySelector('.ok').addEventListener('click', () => { mask.remove(); editTags([c]); });
+        mask.addEventListener('click', e => { if (e.target === mask) mask.remove(); });
+    }
+
+    function editTags(colls) {
+        if (!Array.isArray(colls)) colls = [colls];
+        if (!colls.length) return;
+        const old = document.querySelector('.fvx-sheet-mask'); if (old) old.remove();
+        const mask = document.createElement('div'); mask.className = 'fvx-sheet-mask mid';
+        const base = tagsOf(colls[0]).filter(t => colls.every(c => tagsOf(c).indexOf(t) >= 0));
+        let cur = base.slice();
+        mask.innerHTML = `<div class="fvx-sheet"><div class="fvx-sh-h">编辑标签${colls.length > 1 ? '（' + colls.length + ' 条）' : ''}</div>
             <div class="fvx-sh-cur"></div>
             <div class="fvx-sh-add"><input type="text" maxlength="12" placeholder="输入标签，回车添加"><button type="button">添加</button></div>
             <div class="fvx-sh-sug"></div>
@@ -431,8 +528,45 @@
         inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); add(); } });
         mask.querySelector('.cc').addEventListener('click', () => mask.remove());
         mask.addEventListener('click', e => { if (e.target === mask) mask.remove(); });
-        mask.querySelector('.ok').addEventListener('click', () => { add(); c.tags = cur; save(); mask.remove(); if (screenOpen()) render(); });
+        mask.querySelector('.ok').addEventListener('click', () => {
+            add();
+            const removed = base.filter(t => cur.indexOf(t) < 0);
+            colls.forEach(c => { const keep = tagsOf(c).filter(t => removed.indexOf(t) < 0); cur.forEach(t => { if (keep.indexOf(t) < 0) keep.push(t); }); c.tags = keep; });
+            save(); mask.remove(); toast('已保存标签'); if (screenOpen()) render();
+        });
         paint();
+    }
+
+    // ---- 多选 ----
+    function ensureMulti() {
+        const scr = $('favorites-screen'); if (!scr || $('fvx-mhd')) return;
+        const hd = document.createElement('div'); hd.id = 'fvx-mhd';
+        hd.innerHTML = '<button type="button" class="l">取消</button><b>已选择 0 个</b><button type="button" class="r">全选</button>';
+        const bar = document.createElement('div'); bar.id = 'fvx-mbar';
+        bar.innerHTML = `<button type="button" data-a="fwd">${MI.fwd}</button><button type="button" data-a="tag">${MI.tag}</button><button type="button" data-a="del">${MI.del}</button>`;
+        scr.insertBefore(hd, scr.firstChild); scr.appendChild(bar);
+        hd.querySelector('.l').addEventListener('click', exitMulti);
+        hd.querySelector('.r').addEventListener('click', () => {
+            const all = list().map(x => x.id).filter(id => filtered().some(c => c.id === id));
+            if (state.sel.size >= all.length) state.sel.clear(); else all.forEach(id => state.sel.add(id));
+            render();
+        });
+        bar.addEventListener('click', e => {
+            const b = e.target.closest('button[data-a]'); if (!b) return;
+            const arr = list().filter(c => state.sel.has(c.id)); if (!arr.length) return;
+            if (b.dataset.a === 'fwd') openShare(arr);
+            else if (b.dataset.a === 'tag') editTags(arr);
+            else removeColls(arr);
+        });
+    }
+    function enterMulti(id) { ensureMulti(); state.multi = true; state.sel = new Set(id ? [id] : []); render(); }
+    function exitMulti() { state.multi = false; state.sel = new Set(); render(); }
+    function toggleSel(id) { if (state.sel.has(id)) state.sel.delete(id); else state.sel.add(id); render(true); }
+    function paintMulti() {
+        const scr = $('favorites-screen'); if (!scr) return;
+        scr.classList.toggle('fvx-ms', !!state.multi);
+        const hd = $('fvx-mhd'); if (hd) hd.querySelector('b').textContent = `已选择 ${state.sel.size} 个`;
+        const bar = $('fvx-mbar'); if (bar) bar.classList.toggle('dis', state.sel.size === 0);
     }
 
     // ---- 弹窗：完整内容（收藏页和聊天室里的分享卡片共用） ----
@@ -467,6 +601,7 @@
     function bodyOf(c, it) {
         if (it.kind === 'voice') return voiceRowBody(c, it);
         if (it.kind === 'photo') return `<div class="fav-photo"><span class="fav-photo-ico">${ICON_IMG}</span><div class="fvx-d-txt">${esc(it.text)}</div></div>`;
+        if (it.kind === 'image' && it.img) return `<img class="fvx-img" alt="" src="${esc(it.img)}">`;
         if (it.kind === 'file') return `<div class="fvx-file-row">${fileTile(it.text)}<div><div class="fvx-d-txt">${esc(it.text)}</div><div class="fvx-sub">${esc((it.file && it.file.sizeText) || '')}</div></div></div>`;
         return `<div class="fvx-d-txt">${esc(it.text)}</div>`;
     }
@@ -481,21 +616,20 @@
     }
     function moreSheet(c, real, it) {
         const mask = document.createElement('div'); mask.className = 'fvx-sheet-mask';
-        const acts = [['share', '分享给聊天'], ['copy', '复制']];
-        if (real) acts.push(['tag', '编辑标签']);
-        acts.push(['jump', '定位到聊天原文']);
-        if (real) acts.push(['del', '删除']);
+        const acts = [];
+        if (c.items.some(x => x.kind !== 'voice')) acts.push(['share', '转发']);
+        acts.push(['copy', '复制']);
+        if (real) { acts.push(['tag', '编辑标签']); acts.push(['del', '删除']); }
         mask.innerHTML = `<div class="fvx-sheet fvx-menu">${acts.map(a => `<button type="button" data-a="${a[0]}" class="${a[0] === 'del' ? 'danger' : ''}">${a[1]}</button>`).join('')}<button type="button" data-a="cc" class="cc">取消</button></div>`;
         document.body.appendChild(mask);
         mask.addEventListener('click', e => {
             if (e.target === mask) { mask.remove(); return; }
             const b = e.target.closest('button[data-a]'); if (!b) return;
             const a = b.dataset.a; mask.remove();
-            if (a === 'share') openShare(c);
+            if (a === 'share') openShare([c]);
             else if (a === 'copy') copyText(plainOf(c));
-            else if (a === 'tag') editTags(c);
-            else if (a === 'jump') { closePages(); jump(c, it || c.items[0]); }
-            else if (a === 'del') { removeColl(c); if (!list().some(x => x.id === c.id)) closePages(); }
+            else if (a === 'tag') editTags([c]);
+            else if (a === 'del') { if (removeColls([c])) closePages(); }
         });
     }
     function bindVoice(root, c) {
@@ -514,12 +648,14 @@
         if (multi) {
             const pg = pageShell(recordTitle(live).replace(/ /g, ''), fmtDay(live.items[0].msgAt), () => moreSheet(live, real, null));
             const body = pg.querySelector('.fvx-pbody');
+            let prevKey = null;
             live.items.forEach((it, i) => {
+                const rkey = it.role + '|' + (it.senderId || ''), same = rkey === prevKey; prevKey = rkey;
                 const row = document.createElement('div'); row.className = 'fvx-row'; row.dataset.i = i;
                 const t = new Date(it.msgAt || live.at);
                 row.innerHTML = `<img class="fvx-av" alt=""><div class="fvx-rm"><div class="fvx-rt"><span>${esc(nameOf(live, it))}</span><span>${p2(t.getHours())}:${p2(t.getMinutes())}</span></div>${bodyOf(live, it)}</div>`;
                 const av = avatarOf(live, it), im = row.querySelector('.fvx-av');
-                if (av) im.src = av; else im.style.visibility = 'hidden';
+                if (av && !same) im.src = av; else im.style.visibility = 'hidden';
                 im.onerror = () => { im.style.visibility = 'hidden'; };
                 if (it.kind === 'file') row.addEventListener('click', () => openFile(live, it));
                 body.appendChild(row);
@@ -582,7 +718,7 @@
     }
 
     function plainOf(c) {
-        return c.items.map(it => `${nameOf(c, it)}${it.kind === 'voice' ? '（语音）' : it.kind === 'photo' ? '（图片）' : ''}：${it.text}`).join('\n');
+        return c.items.map(it => `${nameOf(c, it)}${it.kind === 'voice' ? '（语音）' : (it.kind === 'photo' || it.kind === 'image') ? '（图片）' : ''}：${it.text}`).join('\n');
     }
 
     function copyText(t) {
@@ -679,11 +815,15 @@
         modal.classList.add('visible');
     }
 
-    // ---------- 分享给角色 / 群聊 ----------
-    function openShare(c) {
+    // ---------- 转发：发出去的就是原样（文件还是文件、聊天记录还是聊天记录、图片还是图片）；语音不能转发 ----------
+    function openShare(colls) {
+        if (!colls.length) return;
+        const usable = colls.filter(c => c.items.some(it => it.kind !== 'voice'));
+        if (!usable.length) { toast('语音不能转发'); return; }
+        const needPrivate = usable.some(c => c.items.filter(it => it.kind !== 'voice').length > 1);
         const mask = makePop();
         mask.innerHTML = `<div class="fav-pop fav-pick" role="dialog" aria-modal="true">
-            <div class="fav-pop-head"><div class="fav-card-meta"><div class="fav-card-title">分享给…</div><div class="fav-card-sub">选一个聊天，会以卡片的形式发过去</div></div>
+            <div class="fav-pop-head"><div class="fav-card-meta"><div class="fav-card-title">转发给…</div><div class="fav-card-sub">${colls.length > usable.length ? '语音不能转发，已自动略过' : (needPrivate ? '聊天记录只能转发给私聊' : '选一个聊天')}</div></div>
             <button type="button" class="fav-pop-x" aria-label="关闭">${sv('<path d="M6 6l12 12M18 6 6 18"/>', 16)}</button></div>
             <div class="fav-pop-body fav-pick-list"></div></div>`;
         mask.querySelector('.fav-pop-x').addEventListener('click', closePop);
@@ -695,42 +835,129 @@
             const im = it.querySelector('img');
             if (chat.avatar) im.src = chat.avatar; else im.style.visibility = 'hidden';
             im.onerror = () => { im.style.visibility = 'hidden'; };
-            it.addEventListener('click', () => { closePop(); doShare(c, chat, type); });
+            it.addEventListener('click', async () => {
+                closePop();
+                let n = 0;
+                for (const c of usable) { if (await sendColl(c, chat, type)) n++; }
+                if (state.multi) exitMulti();
+                toast(n ? `已转发给 ${chatTitle(chat, type)}` : '没有可以转发的内容');
+            });
             box.appendChild(it);
         };
         db.characters.forEach(ch => add(ch, 'private'));
-        db.groups.forEach(g => add(g, 'group'));
-        if (!box.children.length) box.innerHTML = '<div class="fav-share-empty">还没有可以分享的聊天</div>';
+        if (!needPrivate) db.groups.forEach(g => add(g, 'group'));
+        if (!box.children.length) box.innerHTML = '<div class="fav-share-empty">还没有可以转发的聊天</div>';
     }
-    const sanitize = s => String(s == null ? '' : s).replace(/\[/g, '［').replace(/\]/g, '］');
-    async function doShare(c, chat, type) {
-        if (!chat.history) chat.history = [];
-        const myName = type === 'private' ? (chat.myName || '我') : ((chat.me && chat.me.nickname) || '我');
-        const lines = c.items.map(it => {
-            const tag = it.kind === 'voice' ? '（语音）' : it.kind === 'photo' ? '（图片）' : it.kind === 'file' ? '（文件）' : '';
-            return `${sanitize(nameOf(c, it))}${tag}：${sanitize(it.text)}`;
-        });
-        const head = `我把收藏的${c.items.length > 1 ? `一组 ${c.items.length} 条` : '一条'}消息分享给你看（来自「${sanitize(titleOf(c))}」的聊天）：`;
-        const content = `[${myName}的消息：${head}\n${lines.join('\n')}]`;
-        const message = {
-            id: `msg_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-            role: 'user', content, parts: [{ type: 'text', text: content }], timestamp: Date.now(),
-            // 卡片快照：聊天里显示成卡片，点开看完整内容（content 仍是文字，给角色看）
-            favCard: {
-                collId: c.id, id: c.id, chatId: c.chatId, chatType: c.chatType, chatName: titleOf(c), at: c.at,
-                items: c.items.map(it => ({ msgId: it.msgId, kind: it.kind, text: it.text, role: it.role, senderId: it.senderId || null, name: nameOf(c, it), msgAt: it.msgAt, voiceId: it.voiceId, hasAudio: !!it.hasAudio }))
-            }
+
+    function forwardCardOf(c, items) {
+        const src = chatOf(c.chatId, c.chatType);
+        const myN = src ? myNameOf(src) : '我', other = src ? (c.chatType === 'private' ? charNameOf(src) : (src.name || '群聊')) : titleOf(c);
+        return {
+            title: recordTitle(c).replace(/ /g, ''), myName: myN, otherName: other,
+            myAvatar: src ? (c.chatType === 'private' ? (src.myAvatar || '') : ((src.me && src.me.avatar) || '')) : '', otherAvatar: src ? (src.avatar || '') : '',
+            items: items.map(it => {
+                const o = { who: it.role === 'user' ? 'me' : 'ai', t: it.msgAt || c.at, kind: 'text', text: it.text };
+                if (c.chatType === 'group' || !src) o.name = nameOf(c, it);
+                if (it.kind === 'image' && it.img) { o.kind = 'image'; o.img = it.img; o.text = '[图片]'; }
+                else if (it.kind === 'photo') o.text = '[图片] ' + it.text;
+                else if (it.kind === 'file') o.text = '[文件] ' + it.text;
+                return o;
+            })
         };
-        if (type === 'group') message.senderId = 'user_me';
-        chat.history.push(message);
-        try { if (typeof currentChatId !== 'undefined' && currentChatId === chat.id && typeof addMessageBubble === 'function') addMessageBubble(message, chat.id, type); } catch (e) {}
+    }
+
+    async function sendColl(c, chat, type) {
+        const items = c.items.filter(it => it.kind !== 'voice');
+        if (!items.length) return false;
+        if (!Array.isArray(chat.history)) chat.history = [];
+        const myName = type === 'private' ? (chat.myName || '我') : ((chat.me && chat.me.nickname) || '我');
+        const now = Date.now(), id = 'msg_' + now + '_' + Math.random().toString(36).slice(2, 6);
+        if (items.length > 1) {
+            if (type !== 'private' || typeof window.__fwdSendTo !== 'function') return false;
+            await window.__fwdSendTo(chat, forwardCardOf(c, items));
+            return true;
+        }
+        const it = items[0];
+        let msg;
+        if (it.kind === 'image' && it.img) {
+            msg = { id, role: 'user', content: it.img, parts: [{ type: 'text', text: `[${myName}发来了一张图片：]` }, { type: 'image', data: it.img }], timestamp: now };
+        } else if (it.kind === 'file') {
+            const f = Object.assign({}, it.file || {}, { name: it.text });
+            const body = typeof f.content === 'string' ? f.content.slice(0, 4000) : '';
+            const content = `[${myName}发送了文件：${it.text}${f.sizeText ? ' (' + f.sizeText + ')' : ''}${body ? '，文件内容如下：\n' + body : ''}]`;
+            msg = { id, role: 'user', content, parts: [{ type: 'text', text: content }], timestamp: now, fileCard: f };
+        } else if (it.kind === 'photo') {
+            const content = `[${myName}发来的照片/视频：${it.text}]`;
+            msg = { id, role: 'user', content, parts: [{ type: 'text', text: content }], timestamp: now };
+        } else {
+            const content = `[${myName}的消息：${it.text}]`;
+            msg = { id, role: 'user', content, parts: [{ type: 'text', text: content }], timestamp: now };
+        }
+        if (type === 'group') msg.senderId = 'user_me';
+        chat.history.push(msg);
+        try { if (typeof currentChatId !== 'undefined' && currentChatId === chat.id && typeof addMessageBubble === 'function') addMessageBubble(msg, chat.id, type); } catch (e) {}
         await save();
         try { if (typeof renderChatList === 'function') renderChatList(); } catch (e) {}
-        const name = chatTitle(chat, type);
-        if (confirm(`已分享给「${name}」。\n现在去聊天里看看吗？（想让 TA 回复，进去后点发送/回复即可）`)) {
-            stopPlay();
-            try { if (typeof openChatRoom === 'function') openChatRoom(chat.id, type); } catch (e) {}
-        } else toast(`已分享给 ${name}`);
+        return true;
+    }
+
+    // ---------- 右上角「+」：自己写 / 添加收藏 ----------
+    function addColl(item) {
+        const now = Date.now();
+        const it = Object.assign({ msgId: 'u_' + now.toString(36), role: 'user', senderId: null, name: '我', msgAt: now }, item);
+        list().unshift({ id: uid(), chatId: null, chatType: 'private', chatName: '我的收藏', at: now, items: [it] });
+        save(); toast('已收藏'); if (screenOpen()) render();
+    }
+    const fmtSize = n => n < 1024 ? n + 'B' : n < 1048576 ? (n / 1024).toFixed(n < 10240 ? 1 : 0) + 'KB' : (n / 1048576).toFixed(2) + 'MB';
+    function pickFile(accept, cb) {
+        const inp = document.createElement('input'); inp.type = 'file'; inp.accept = accept || '';
+        inp.style.cssText = 'position:fixed;left:-999px;top:0;opacity:0';
+        document.body.appendChild(inp);
+        inp.addEventListener('change', () => { const f = inp.files && inp.files[0]; inp.remove(); if (f) cb(f); });
+        inp.click();
+    }
+    function readAs(file, mode) { return new Promise(res => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => res(null); mode === 'text' ? r.readAsText(file) : r.readAsDataURL(file); }); }
+    async function compressImg(file) {
+        const url = await readAs(file, 'url'); if (!url) return null;
+        return new Promise(res => {
+            const im = new Image();
+            im.onload = () => {
+                try {
+                    const k = Math.min(1, 1280 / Math.max(im.width, im.height)), cv = document.createElement('canvas');
+                    cv.width = Math.max(1, Math.round(im.width * k)); cv.height = Math.max(1, Math.round(im.height * k));
+                    cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height);
+                    res(cv.toDataURL('image/jpeg', 0.82));
+                } catch (e) { res(url); }
+            };
+            im.onerror = () => res(url); im.src = url;
+        });
+    }
+    function openAdd() {
+        const mask = document.createElement('div'); mask.className = 'fvx-sheet-mask';
+        mask.innerHTML = `<div class="fvx-sheet fvx-menu"><button type="button" data-a="text">写文字</button><button type="button" data-a="image">图片</button><button type="button" data-a="file">文件</button><button type="button" data-a="cc" class="cc">取消</button></div>`;
+        document.body.appendChild(mask);
+        mask.addEventListener('click', async e => {
+            if (e.target === mask) { mask.remove(); return; }
+            const b = e.target.closest('button[data-a]'); if (!b) return;
+            const a = b.dataset.a; mask.remove();
+            if (a === 'text') writeNote();
+            else if (a === 'image') pickFile('image/*', async f => { const d = await compressImg(f); if (!d) { toast('读取图片失败'); return; } addColl({ kind: 'image', text: '[图片]', img: d }); });
+            else if (a === 'file') pickFile('', async f => {
+                const isText = /^text\//i.test(f.type) || /\.(txt|md|json|csv|js|ts|html|css|xml|yaml|yml|log|py|java|c|cpp|sh|sql|ini)$/i.test(f.name);
+                const snap = { name: f.name, size: f.size, sizeText: fmtSize(f.size), mime: f.type || '', isText };
+                if (isText && f.size < 300000) snap.content = await readAs(f, 'text') || '';
+                if (!isText && f.size < 1500000) snap.dataUrl = await readAs(f, 'url') || '';
+                addColl({ kind: 'file', text: f.name, file: snap });
+            });
+        });
+    }
+    function writeNote() {
+        const mask = document.createElement('div'); mask.className = 'fvx-sheet-mask mid';
+        mask.innerHTML = `<div class="fvx-sheet"><div class="fvx-sh-h">写文字</div><textarea class="fvx-note" rows="6" placeholder="想收藏点什么…"></textarea><div class="fvx-sh-btns"><button type="button" class="cc">取消</button><button type="button" class="ok">完成</button></div></div>`;
+        document.body.appendChild(mask);
+        const ta = mask.querySelector('textarea'); setTimeout(() => ta.focus(), 150);
+        mask.querySelector('.cc').addEventListener('click', () => mask.remove());
+        mask.querySelector('.ok').addEventListener('click', () => { const v = ta.value.trim(); if (!v) { toast('先写点内容'); return; } mask.remove(); addColl({ kind: 'text', text: v }); });
     }
 
     // ---------- 备份（储存空间 → 分模块备份 调用） ----------
@@ -768,6 +995,7 @@
 
     // ---------- 打开 / 初始化 ----------
     function open() {
+        state.multi = false; state.sel = new Set();
         state.scope = 'all'; state.kind = 'all'; state.keyword = ''; state.tag = null; state.confirmId = null; closePages();
         const inp = $('fav-search-input'); if (inp) inp.value = '';
         render();
@@ -794,9 +1022,10 @@
             if (m) m.addEventListener('click', e => { if (e.target === m) m.classList.remove('visible'); });
         });
         document.querySelectorAll('#fav-kind-tabs .fav-tab').forEach(b => b.addEventListener('click', () => { state.kind = state.kind === b.dataset.k ? 'all' : b.dataset.k; render(); }));
+        const addb = $('fav-add-btn'); if (addb) addb.addEventListener('click', openAdd);
         const clr = $('fav-search-clear');
         if (clr) clr.addEventListener('click', () => { state.keyword = ''; if (inp) inp.value = ''; render(); });
     }
 
-    window.FavoritesSystem = { searchRows, confirmSelect, init, open, render, classify, buildShareCard, openDetail, showSelectBar, updateSelectBar, exportData, importData, audioSize };
+    window.FavoritesSystem = { openShare, searchRows, confirmSelect, init, open, render, classify, buildShareCard, openDetail, showSelectBar, updateSelectBar, exportData, importData, audioSize };
 })();
