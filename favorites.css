@@ -744,3 +744,23 @@ html[data-ui="dark"] .fvx-vtile { background: #2a2a2a; }
 #fvx-mbar.dis button { opacity: .3; }
 #favorites-screen.fvx-ms .fvx-results { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 84px); }
 @media (prefers-color-scheme: dark) { #fvx-mhd button, #fvx-mbar button { color: #eee; } #favorites-screen.fvx-ms #fvx-mbar { background: #1c1c1c; border-color: #333; } }
+
+/* v4：类型 + 标签 展开面板 */
+.fvx-tabs { position: relative; align-items: center; }
+.fvx-tabs .fav-tab { padding: 6px 10px; }
+.fvx-morebtn { flex: none; margin-left: auto; width: 30px; height: 30px; border: 0; border-radius: 50%; background: rgba(0,0,0,.06); color: #666; display: inline-flex; align-items: center; justify-content: center; padding: 0; position: sticky; right: 0; }
+.fvx-panel-mask { display: none; position: absolute; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,.45); z-index: 40; }
+.fvx-panel-mask.on { display: block; }
+.fvx-panel { display: none; position: absolute; left: 0; right: 0; z-index: 41; background: #ededed; border-radius: 0 0 14px 14px; padding: 6px 8px 14px; max-height: 70%; overflow-y: auto; }
+.fvx-panel.on { display: block; }
+.fvx-ph { display: flex; align-items: center; justify-content: space-between; padding: 8px 8px 6px; color: #555; font-size: 15px; }
+.fvx-ph span { display: inline-flex; align-items: center; gap: 6px; }
+.fvx-pg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 0 4px 6px; }
+.fvx-pi { border: 0; background: #f7f7f7; color: var(--fvx-link); font-size: 15px; height: 38px; border-radius: 6px; padding: 0 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fvx-pi.on { background: #fff; color: #07c160; font-weight: 600; }
+html[data-ui="dark"] .fvx-panel { background: #1b1b1b; }
+html[data-ui="dark"] .fvx-pi { background: #262626; }
+html[data-ui="dark"] .fvx-pi.on { background: #333; }
+html[data-ui="dark"] .fvx-ph { color: #aaa; }
+html[data-ui="dark"] .fvx-morebtn { background: rgba(255,255,255,.1); color: #ccc; }
+@media (prefers-color-scheme: dark) { html:not([data-ui="light"]) .fvx-panel { background: #1b1b1b; } html:not([data-ui="light"]) .fvx-pi { background: #262626; } }
