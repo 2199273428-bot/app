@@ -2304,13 +2304,20 @@
     for (var i = idx - 1; i >= 0; i--) { if (plain(chat.history[i]).replace(/\s+/g, '').indexOf(key) >= 0) { found = chat.history[i].id; break; } }
     return found;
   }
-  function locate(id) {
+  function locate(id, tries) {
     var area = document.getElementById('message-area'); if (!area) return;
-    var n = 0;
-    function find() { return area.querySelector('.message-wrapper[data-id="' + id + '"]'); }
-    try { while (!find() && n < 80) { n++; var before = area.querySelectorAll('.message-wrapper').length; currentPage++; renderMessages(true, false); if (area.querySelectorAll('.message-wrapper').length === before) break; } } catch (e) {}
-    var el = find();
-    if (!el) { if (typeof showToast === 'function') showToast('找不到原文'); return; }
+    var chat = curChat(); tries = tries || 0;
+    var idx = chat && chat.history ? chat.history.findIndex(function (m) { return m.id === id; }) : -1;
+    if (idx < 0) { if (tries < 6) return setTimeout(function () { locate(id, tries + 1); }, 300); if (typeof showToast === 'function') showToast('找不到原文'); return; }
+    function find(i) { return area.querySelector('.message-wrapper[data-id="' + chat.history[i].id + '"]'); }
+    var size = (typeof MESSAGES_PER_PAGE !== 'undefined') ? MESSAGES_PER_PAGE : 20;
+    var need = Math.ceil((chat.history.length - idx) / size);
+    try { var g = 0; while (currentPage < need && g++ < 400) { currentPage++; renderMessages(true, false); } } catch (e) {}
+    var el = find(idx);
+    if (!el) {            // 这条本身不显示（系统消息等）：定位到最近的可见消息
+      for (var d = 1; d < 40 && !el; d++) { if (idx + d < chat.history.length) el = find(idx + d); if (!el && idx - d >= 0) el = find(idx - d); }
+    }
+    if (!el) { if (tries < 6) return setTimeout(function () { locate(id, tries + 1); }, 300); if (typeof showToast === 'function') showToast('找不到原文'); return; }
     area.style.scrollBehavior = 'auto';
     el.scrollIntoView({ block: 'center' });
     setTimeout(function () { area.style.scrollBehavior = ''; }, 50);
@@ -2340,13 +2347,13 @@
     var area = document.getElementById('message-area'); if (!area || area.__qlBound) return !!area;
     area.__qlBound = true;
     area.addEventListener('touchstart', function (e) {
-      var qd = e.target.closest && e.target.closest('.quoted-message'); if (!qd) return;
-      e.stopPropagation(); fired = false; var t = e.touches[0]; sx = t.clientX; sy = t.clientY;
+      fired = false; var qd = e.target.closest && e.target.closest('.quoted-message'); if (!qd) return;
+      e.stopPropagation(); var t = e.touches[0]; sx = t.clientX; sy = t.clientY;
       clearTimeout(timer);
       timer = setTimeout(function () { fired = true; show(qd, sx); }, 450);
     }, true);
     area.addEventListener('touchmove', function (e) { var t = e.touches[0]; if (Math.abs(t.clientX - sx) > 8 || Math.abs(t.clientY - sy) > 8) clearTimeout(timer); }, true);
-    area.addEventListener('touchend', function (e) { clearTimeout(timer); if (fired) { e.preventDefault(); } }, true);
+    area.addEventListener('touchend', function (e) { clearTimeout(timer); if (fired) { e.preventDefault(); setTimeout(function () { fired = false; }, 400); } }, true);
     area.addEventListener('contextmenu', function (e) {
       var qd = e.target.closest && e.target.closest('.quoted-message'); if (!qd) return;
       e.preventDefault(); e.stopPropagation(); show(qd, e.clientX);
@@ -2363,7 +2370,7 @@
 (function () {
   if (window.__favV1) return;
   window.__favV1 = true;
-  var FAV_HTML = "<div id=\"favorites-screen\" class=\"screen\">\n    <header class=\"fvx-hd\">\n        <button class=\"fvx-back\" id=\"fav-cancel-btn\" type=\"button\" aria-label=\"返回\"><svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M15 5l-7 7 7 7\"/></svg></button>\n        <h1>收藏</h1>\n        <button class=\"fvx-hd-r\" id=\"fav-add-btn\" type=\"button\" aria-label=\"添加\"><svg viewBox=\"0 0 24 24\" width=\"26\" height=\"26\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\"><circle cx=\"12\" cy=\"12\" r=\"9.2\"/><path d=\"M12 7.6v8.8M7.6 12h8.8\"/></svg></button>\n    </header>\n    <div class=\"fvx-search\">\n        <svg viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"11\" cy=\"11\" r=\"8\"/><path d=\"M21 21l-4.3-4.3\"/></svg>\n        <input type=\"text\" id=\"fav-search-input\" autocomplete=\"off\" placeholder=\"搜索\">\n        <button type=\"button\" id=\"fav-search-clear\" aria-label=\"清除\">&times;</button>\n    </div>\n    <div class=\"fvx-tabs\" id=\"fav-kind-tabs\">\n        <button type=\"button\" class=\"fav-tab\" data-k=\"photo\">图片与视频</button>\n        <button type=\"button\" class=\"fav-tab\" data-k=\"file\">文件</button>\n        <button type=\"button\" class=\"fav-tab\" data-k=\"chat\">聊天记录</button>\n        <button type=\"button\" class=\"fav-tab\" data-k=\"text\">文字</button>\n        <button type=\"button\" class=\"fav-tab\" data-k=\"voice\">语音</button>\n    </div>\n    <main class=\"fvx-results\" id=\"fav-results-container\"></main>\n</div>";
+  var FAV_HTML = "<div id=\"favorites-screen\" class=\"screen\">\n    <header class=\"fvx-hd\">\n        <button class=\"fvx-back\" id=\"fav-cancel-btn\" type=\"button\" aria-label=\"返回\"><svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M15 5l-7 7 7 7\"/></svg></button>\n        <h1>收藏</h1>\n        <button class=\"fvx-hd-r\" id=\"fav-add-btn\" type=\"button\" aria-label=\"添加\"><svg viewBox=\"0 0 24 24\" width=\"26\" height=\"26\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\"><circle cx=\"12\" cy=\"12\" r=\"9.2\"/><path d=\"M12 7.6v8.8M7.6 12h8.8\"/></svg></button>\n    </header>\n    <div class=\"fvx-search\">\n        <svg viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"11\" cy=\"11\" r=\"8\"/><path d=\"M21 21l-4.3-4.3\"/></svg>\n        <input type=\"text\" id=\"fav-search-input\" autocomplete=\"off\" placeholder=\"搜索\">\n        <button type=\"button\" id=\"fav-search-clear\" aria-label=\"清除\">&times;</button>\n    </div>\n    <div class=\"fvx-tabs\" id=\"fav-kind-tabs\">\n        <button type=\"button\" class=\"fav-tab\" data-k=\"photo\">图片与视频</button>\n        <button type=\"button\" class=\"fav-tab\" data-k=\"file\">文件</button>\n        <button type=\"button\" class=\"fav-tab\" data-k=\"chat\">聊天记录</button>\n        <button type=\"button\" class=\"fav-tab\" data-k=\"voice\">语音</button>\n        <button type=\"button\" class=\"fvx-morebtn\" id=\"fav-more-btn\" aria-label=\"展开\"><svg viewBox=\"0 0 24 24\" width=\"16\" height=\"16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M6 9l6 6 6-6\"/></svg></button>\n    </div>\n    <div class=\"fvx-panel-mask\" id=\"fav-panel-mask\"></div><div class=\"fvx-panel\" id=\"fav-panel\"></div>\n    <main class=\"fvx-results\" id=\"fav-results-container\"></main>\n</div>";
   var css = document.createElement('style');
   css.textContent =
     '#multi-select-bar #fav-btn{display:none!important}' +
@@ -2665,8 +2672,7 @@
     try { if (inp) inp.blur(); } catch (e) {}
     try { if (typeof isInMultiSelectMode !== 'undefined' && isInMultiSelectMode && typeof exitMultiSelectMode === 'function') exitMultiSelectMode(); } catch (e) {}
     try {
-      if (window.SearchSystem && typeof window.SearchSystem.jumpToMessage === 'function') window.SearchSystem.jumpToMessage(g.chat.id, g.type, msg.id);
-      else { openChatRoom(g.chat.id, g.type); setTimeout(function () { if (window.__locateMsg) window.__locateMsg(msg.id); }, 700); }
+      openChatRoom(g.chat.id, g.type); setTimeout(function () { if (window.__locateMsg) window.__locateMsg(msg.id); }, 600);
     } catch (e) {}
   }
   function openChat(g) { try { openChatRoom(g.chat.id, g.type); } catch (e) {} }
