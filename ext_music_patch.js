@@ -2884,3 +2884,42 @@
   }
   var n = 0, t = setInterval(function () { if (build() || ++n > 80) clearInterval(t); }, 250);
 })();
+
+// ============================================================
+// 兼容自定义 CSS：底栏「发现」按钮在运行时被改成 data-target="uwu-community-screen"，
+// 而主题里写的是 [data-target="phone-screen"]，导致图标/文字/顺序全部失效。
+// 这里把含 nav-item + phone-screen 的规则复制一份给新的 target。
+// ============================================================
+(function () {
+  if (window.__navCssFixV1) return;
+  window.__navCssFixV1 = true;
+  var RE = /\[data-target=(["'])phone-screen\1\]/g, NEW = '[data-target="uwu-community-screen"]';
+  var seen = new WeakMap();
+  function collect(rules, out) {
+    for (var i = 0; i < rules.length; i++) {
+      var r = rules[i];
+      try {
+        if (r.type === 1) { var t = r.cssText; if (t.indexOf('nav-item') >= 0 && t.indexOf('phone-screen') >= 0 && t.indexOf('uwu-community-screen') < 0) { var s = r.selectorText || ''; if (RE.test(s)) { RE.lastIndex = 0; out.push(t.replace(RE, NEW)); } RE.lastIndex = 0; } }
+        else if (r.cssRules && r.cssRules.length && r.type !== 1) { var sub = []; collect(r.cssRules, sub); if (sub.length && r.conditionText !== undefined) out.push('@media ' + r.conditionText + '{' + sub.join('\n') + '}'); else sub.forEach(function (x) { out.push(x); }); }
+      } catch (e) {}
+    }
+  }
+  function run() {
+    var sheets = document.styleSheets;
+    for (var i = 0; i < sheets.length; i++) {
+      var sh = sheets[i], rules;
+      try { rules = sh.cssRules; } catch (e) { continue; }
+      if (!rules) continue;
+      var len = rules.length, prev = seen.get(sh);
+      if (prev === len) continue;
+      var out = []; collect(rules, out);
+      seen.set(sh, len);
+      out.forEach(function (t) { try { sh.insertRule(t, sh.cssRules.length); } catch (e) {} });
+      if (out.length) seen.set(sh, sh.cssRules.length);
+    }
+  }
+  var tm = null;
+  function later() { clearTimeout(tm); tm = setTimeout(run, 250); }
+  try { new MutationObserver(later).observe(document.head, { childList: true, subtree: true, characterData: true }); } catch (e) {}
+  setTimeout(run, 500); setTimeout(run, 2000); setTimeout(run, 5000);
+})();
