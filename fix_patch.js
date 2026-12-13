@@ -199,3 +199,38 @@ edit('www/js/modules/chat_render.js', /const icon = callType === 'voice' \? hang
 // 引用：把原话、选中的片段、离现在多久告诉 AI
 edit('www/js/modules/chat_ai.js', /content = `\$\{prefix\}\[\$\{chat\.myName\}引用“\$\{msg\.quote\.content\}”并回复：\$\{replyText\}\]`;/, () =>
   "content = `${prefix}[${chat.myName}引用“${window.__quoteFull ? window.__quoteFull(chat, msg) : msg.quote.content}”并回复：${replyText}]${window.__quoteNote ? window.__quoteNote(chat, msg) : ''}`;");
+
+// ---------- 钱包：消费记录可删除 / 清空（不再跳回 menu） ----------
+const WL = 'www/ext/wallet.js';
+edit(WL, /amount: r\.amount, cat: r\.cat \};/, () => 'amount: r.amount, cat: r.cat, _r: r };');
+edit(WL, /cat: r\.cat, fresh: !!r\.unread \}/, () => 'cat: r.cat, fresh: !!r.unread, _r: r }');
+edit(WL, /amount: r\.amount, cat: '亲属卡' \}\)\);/, () => "amount: r.amount, cat: '亲属卡', _r: r }));");
+edit(WL, /(function recordsHtml\(cur\) \{\s*const recs = viewRecords\(cur\);)/, m => m + ' window.__wlRecs = recs;');
+edit(WL, /<span>消费记录<\/span>\$\{me \?/, () => '<span>消费记录</span>${recs.length ? `<button class="wl-link" data-act="rec-clear">清空</button>` : \'\'}${me ?');
+edit(WL, /(<div class="wl-rec-amt \$\{r\.amount > 0 \? 'plus' : ''\}">\$\{fmt\(r\.amount, true\)\}<\/div>)(<\/div>)/, (m, a, b) => a + '<button class="wl-rec-x" data-act="rec-del" data-ri="${recs.indexOf(r)}">×</button>' + b);
+edit(WL, /function handleAct\(act\) \{/, () => 'function handleAct(act, btn) {');
+edit(WL, /handleAct\(btn\.dataset\.act\);/, () => 'handleAct(btn.dataset.act, btn);');
+edit(WL, /if \(act !== 'add' && act !== 'settings' && act !== 'toggle-all'\) return;/, () => "if (act !== 'add' && act !== 'settings' && act !== 'toggle-all' && act !== 'rec-del' && act !== 'rec-clear') return;");
+edit(WL, /(switch \(act\) \{\s*case 'add': return addCardFlow\(\);)/, m => m.replace('switch (act) {', `switch (act) {
+            case 'rec-del': {
+                const rc = (window.__wlRecs || [])[+(btn && btn.dataset.ri)];
+                if (rc && rc._r) { wlDropRec(rc._r); persist(); renderBelow(); }
+                return;
+            }
+            case 'rec-clear': {
+                const list = (window.__wlRecs || []).slice();
+                if (!list.length || !confirm('清空当前显示的 ' + list.length + ' 条消费记录吗？')) return;
+                list.forEach(x => x._r && wlDropRec(x._r));
+                persist(); renderBelow(); toast('已清空');
+                return;
+            }`));
+edit(WL, /(\n\s*function handleAct\(act, btn\) \{)/, m => `
+    function wlDropRec(r) {
+        const rm = a => { if (Array.isArray(a)) { const i = a.indexOf(r); if (i >= 0) a.splice(i, 1); } };
+        rm(W().ledger);
+        if (state.mode !== 'me') { const cw = ensureCW(charById(state.charId)); rm(cw.seed); rm(cw.ledger); }
+    }
+` + m);
+add('www/ext/wallet.css', `.wl-rec-x{border:0;background:none;color:#c4c1bb;font-size:20px;line-height:1;padding:6px 2px 6px 10px;flex:none}
+.wl-rec-head .wl-link + .wl-link{margin-left:12px}`);
+add('www/ext/wallet.css', `.wl-rec-head .wl-link[data-act="rec-clear"]{margin-left:auto;margin-right:12px}`);
