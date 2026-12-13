@@ -73,7 +73,8 @@
         if (message.fileCard) { /* 文件消息 content 可能为空 */ }
         let c = String(message.content || '');
         if (!c.trim() && !message.fileCard) return null;
-        if (message.vote || message.isStatusUpdate || message.favCard) return null;
+        if (message.vote || message.qn || message.contactCard || message.poll || message.isStatusUpdate || message.favCard) return null;
+        if (/发起了投票[：:]|发起了问卷|問卷|個人名片|个人名片|推荐了联系人|分享了名片/.test(c) && /^\[/.test(c.trim())) return null;
         if (message.fileCard && message.fileCard.name !== undefined || message.fileCard) {
             const f = message.fileCard, snap = { name: f.name || '未命名文件', size: f.size || 0, sizeText: f.sizeText || '', mime: f.mime || '', isText: !!f.isText };
             if (typeof f.content === 'string' && f.content.length < 300000) snap.content = f.content;
@@ -290,14 +291,16 @@
         const st0 = keep ? box.scrollTop : 0;
         const all = list();
         document.querySelectorAll('#fav-kind-tabs .fav-tab').forEach(b => b.classList.toggle('active', b.dataset.k === state.kind));
+        paintPanel();
         const clr = $('fav-search-clear'); if (clr) clr.style.display = state.keyword ? 'flex' : 'none';
         const items = filtered();
         box.innerHTML = '';
         // 标签条
         const tags = allTags();
-        if (tags.length || state.tag) {
+        if (state.tag) {
             const row = document.createElement('div'); row.className = 'fvx-tagrow';
-            tags.forEach(t => { const b = document.createElement('button'); b.type = 'button'; b.className = 'fvx-tagchip' + (state.tag === t ? ' on' : ''); b.innerHTML = ICON_TAG + esc(t); b.addEventListener('click', () => { state.tag = state.tag === t ? null : t; render(); }); row.appendChild(b); });
+            const b = document.createElement('button'); b.type = 'button'; b.className = 'fvx-tagchip on'; b.innerHTML = ICON_TAG + esc(state.tag) + ' ×';
+            b.addEventListener('click', () => { state.tag = null; render(); }); row.appendChild(b);
             box.appendChild(row);
         }
         // 搜索命中标签 → 「相关标签」
@@ -325,6 +328,28 @@
         box.appendChild(wrap);
         paintMulti();
         if (keep) box.scrollTop = st0;
+    }
+
+    // ---- 展开面板：类型 + 标签（点右边的小箭头才看得到标签） ----
+    const KINDS = [['photo', '图片与视频'], ['file', '文件'], ['chat', '聊天记录'], ['voice', '语音'], ['link', '链接'], ['note', '笔记']];
+    function panelOpen() { const p = $('fav-panel'); return !!(p && p.classList.contains('on')); }
+    function togglePanel(on) {
+        const p = $('fav-panel'), m = $('fav-panel-mask'), t = $('fav-kind-tabs'), sc = $('favorites-screen');
+        if (!p || !m || !t || !sc) return;
+        if (on === undefined) on = !panelOpen();
+        if (on) { paintPanel(); p.style.top = t.offsetTop + 'px'; m.style.top = t.offsetTop + 'px'; }
+        p.classList.toggle('on', on); m.classList.toggle('on', on);
+        const b = $('fav-more-btn'); if (b) b.classList.toggle('up', on);
+    }
+    function paintPanel() {
+        const p = $('fav-panel'); if (!p) return;
+        const tags = allTags();
+        p.innerHTML = `<div class="fvx-ph"><span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1"/></svg>类型</span><button type="button" class="fvx-morebtn up" data-x="1" aria-label="收起"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg></button></div>
+            <div class="fvx-pg">${KINDS.map(k => `<button type="button" class="fvx-pi${state.kind === k[0] ? ' on' : ''}" data-k="${k[0]}">${k[1]}</button>`).join('')}</div>
+            ${tags.length ? `<div class="fvx-ph"><span>${ICON_TAG.replace('width="13" height="13"', 'width="18" height="18"')}标签</span></div><div class="fvx-pg">${tags.map(t => `<button type="button" class="fvx-pi${state.tag === t ? ' on' : ''}" data-t="${esc(t)}">${esc(t)}</button>`).join('')}</div>` : ''}`;
+        p.querySelectorAll('.fvx-pi[data-k]').forEach(b => b.addEventListener('click', () => { state.kind = state.kind === b.dataset.k ? 'all' : b.dataset.k; togglePanel(false); render(); }));
+        p.querySelectorAll('.fvx-pi[data-t]').forEach(b => b.addEventListener('click', () => { state.tag = state.tag === b.dataset.t ? null : b.dataset.t; togglePanel(false); render(); }));
+        const x = p.querySelector('[data-x]'); if (x) x.addEventListener('click', () => togglePanel(false));
     }
 
     // ---- 列表里的卡片（参考微信收藏） ----
@@ -370,7 +395,10 @@
         multi: '<svg viewBox="0 0 24 24"><path d="M4 6h12M4 12h8M4 18h6"/><path d="M14 16l2.5 2.5L21 13"/></svg>'
     };
     const voiceDur = it => { let d = ''; try { if (typeof calculateVoiceDuration === 'function') d = calculateVoiceDuration(it.text) + '"'; } catch (e) {} return d || '语音'; };
-    const kindOk = (it, k) => k === 'photo' ? (it.kind === 'photo' || it.kind === 'image') : it.kind === k;
+    const kindOk = (it, k) => k === 'photo' ? (it.kind === 'photo' || it.kind === 'image')
+        : k === 'link' ? (it.kind === 'link' || (it.kind === 'text' && /https?:\/\/\S+/i.test(it.text || '')))
+        : k === 'note' ? (it.kind === 'text' && /^u_/.test(String(it.msgId || '')))
+        : it.kind === k;
 
     // 微信风格的长按小菜单（样式复用聊天里的 .wx-menu）
     function popMenu(list, anchor, y) {
@@ -1023,6 +1051,8 @@
         });
         document.querySelectorAll('#fav-kind-tabs .fav-tab').forEach(b => b.addEventListener('click', () => { state.kind = state.kind === b.dataset.k ? 'all' : b.dataset.k; render(); }));
         const addb = $('fav-add-btn'); if (addb) addb.addEventListener('click', openAdd);
+        const mb = $('fav-more-btn'); if (mb) mb.addEventListener('click', () => togglePanel());
+        const pm = $('fav-panel-mask'); if (pm) pm.addEventListener('click', () => togglePanel(false));
         const clr = $('fav-search-clear');
         if (clr) clr.addEventListener('click', () => { state.keyword = ''; if (inp) inp.value = ''; render(); });
     }
