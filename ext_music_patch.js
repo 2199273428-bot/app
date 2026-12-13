@@ -1642,6 +1642,7 @@
   }
 
   window.__fwdOpen = function () { onForward(); };
+  window.__fwdSendTo = sendTo;
   window.__fwdToItem = toItem;
   function onForward() {
     var chat = srcChat();
@@ -2288,7 +2289,7 @@
   css.textContent =
     '#q-loc{position:fixed;z-index:100004;background:#f7f7f7;color:#111;border-radius:12px;padding:14px 22px;font-size:16px;box-shadow:0 6px 22px rgba(0,0,0,.18);white-space:nowrap}' +
     '#q-loc .qa{position:absolute;bottom:-6px;width:12px;height:12px;background:#f7f7f7;transform:rotate(45deg);border-radius:2px}' +
-    '@keyframes qflash{0%,60%{background:rgba(255,214,102,.75)}100%{background:transparent}}' +
+    '@keyframes qflash{0%,55%{background:rgba(128,128,128,.16)}100%{background:transparent}}' +
     '.message-wrapper.q-flash{animation:qflash 2.2s ease-out;border-radius:10px}';
   document.head.appendChild(css);
   function curChat() { try { return currentChatType === 'private' ? db.characters.find(function (c) { return c.id === currentChatId; }) : db.groups.find(function (g) { return g.id === currentChatId; }); } catch (e) { return null; } }
@@ -2362,7 +2363,7 @@
 (function () {
   if (window.__favV1) return;
   window.__favV1 = true;
-  var FAV_HTML = "<div id=\"favorites-screen\" class=\"screen\">\n    <header class=\"fvx-hd\">\n        <button class=\"fvx-back\" id=\"fav-cancel-btn\" type=\"button\" aria-label=\"返回\"><svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M15 5l-7 7 7 7\"/></svg></button>\n        <h1>收藏</h1>\n        <span class=\"fvx-hd-r\"></span>\n    </header>\n    <div class=\"fvx-search\">\n        <svg viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"11\" cy=\"11\" r=\"8\"/><path d=\"M21 21l-4.3-4.3\"/></svg>\n        <input type=\"text\" id=\"fav-search-input\" autocomplete=\"off\" placeholder=\"搜索\">\n        <button type=\"button\" id=\"fav-search-clear\" aria-label=\"清除\">&times;</button>\n    </div>\n    <div class=\"fvx-tabs\" id=\"fav-kind-tabs\">\n        <button type=\"button\" class=\"fav-tab\" data-k=\"photo\">图片与视频</button>\n        <button type=\"button\" class=\"fav-tab\" data-k=\"file\">文件</button>\n        <button type=\"button\" class=\"fav-tab\" data-k=\"chat\">聊天记录</button>\n        <button type=\"button\" class=\"fav-tab\" data-k=\"text\">文字</button>\n        <button type=\"button\" class=\"fav-tab\" data-k=\"voice\">语音</button>\n    </div>\n    <main class=\"fvx-results\" id=\"fav-results-container\"></main>\n</div>";
+  var FAV_HTML = "<div id=\"favorites-screen\" class=\"screen\">\n    <header class=\"fvx-hd\">\n        <button class=\"fvx-back\" id=\"fav-cancel-btn\" type=\"button\" aria-label=\"返回\"><svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M15 5l-7 7 7 7\"/></svg></button>\n        <h1>收藏</h1>\n        <button class=\"fvx-hd-r\" id=\"fav-add-btn\" type=\"button\" aria-label=\"添加\"><svg viewBox=\"0 0 24 24\" width=\"26\" height=\"26\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\"><circle cx=\"12\" cy=\"12\" r=\"9.2\"/><path d=\"M12 7.6v8.8M7.6 12h8.8\"/></svg></button>\n    </header>\n    <div class=\"fvx-search\">\n        <svg viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"11\" cy=\"11\" r=\"8\"/><path d=\"M21 21l-4.3-4.3\"/></svg>\n        <input type=\"text\" id=\"fav-search-input\" autocomplete=\"off\" placeholder=\"搜索\">\n        <button type=\"button\" id=\"fav-search-clear\" aria-label=\"清除\">&times;</button>\n    </div>\n    <div class=\"fvx-tabs\" id=\"fav-kind-tabs\">\n        <button type=\"button\" class=\"fav-tab\" data-k=\"photo\">图片与视频</button>\n        <button type=\"button\" class=\"fav-tab\" data-k=\"file\">文件</button>\n        <button type=\"button\" class=\"fav-tab\" data-k=\"chat\">聊天记录</button>\n        <button type=\"button\" class=\"fav-tab\" data-k=\"text\">文字</button>\n        <button type=\"button\" class=\"fav-tab\" data-k=\"voice\">语音</button>\n    </div>\n    <main class=\"fvx-results\" id=\"fav-results-container\"></main>\n</div>";
   var css = document.createElement('style');
   css.textContent =
     '#multi-select-bar #fav-btn{display:none!important}' +
@@ -2506,7 +2507,12 @@
     '.wxs-d .wxs-nm{font-size:11.5px;line-height:19px;color:var(--wsub)}',
     '.wxs-d .wxs-tm{line-height:19px}',
     '.wxs-d .wxs-pv{font-size:14px;line-height:19px;color:var(--wtx)}',
-    '.wxs-empty{text-align:center;color:var(--wmut);font-size:14px;padding-top:64px}'
+    '.wxs-empty{text-align:center;color:var(--wmut);font-size:14px;padding-top:64px}',
+    '#wxs-sheet{position:fixed;inset:0;z-index:100050;background:rgba(0,0,0,.4);display:flex;align-items:flex-end}',
+    '#wxs-sheet .wxs-sh{width:100%;background:#ededed;padding-bottom:env(safe-area-inset-bottom,0px)}',
+    '#wxs-sheet button{display:block;width:100%;border:0;background:#fff;color:#1a1a1a;font-size:17px;padding:16px 0;border-bottom:.5px solid #e5e5e5}',
+    '#wxs-sheet button.cc{margin-top:8px;border:0}',
+    '@media (prefers-color-scheme:dark){#wxs-sheet .wxs-sh{background:#111}#wxs-sheet button{background:#191919;color:rgba(255,255,255,.85);border-color:#303030}}'
   ].join('\n');
 
   var ICON_SEARCH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="7"/><line x1="15.8" y1="15.8" x2="21" y2="21"/></svg>';
@@ -2574,8 +2580,10 @@
   // 把一条消息归类：{k, text, pre}
   function classify(msg, statusRe) {
     if (!msg || msg.isThinking) return null;
-    var c = String(msg.content || '');
-    if (/^\[system(-display)?:/.test(c)) return null;
+    if (msg.role === 'system' || msg.isSystem) return null;
+    var c = String(msg.content || '').replace(/\[system(?:-display)?:[\s\S]*?\]/g, '').trim();
+    if (!c && !msg.fileCard && !msg.forwardCard && !msg.stickerData) return null;
+    if (/\[[^\]]*?(?:接收|退回)[^\]]*?的转账\]|\[[^\]]*?更新状态为：[^\]]*?\]|\[[^\]]*?已接收礼物\]|\[[^\]]*?邀请[^\]]*?加入了群聊\]|\[[^\]]*?修改群名为：[^\]]*?\]|的代付请求\]|拍了拍|^<thinking>/.test(c)) return null;
     if (msg.isWithdrawn) {
       var o = plain(msg.originalContent || '');
       if (!o) return null;
@@ -2654,12 +2662,62 @@
 
   // ---------- 跳转 ----------
   function jump(g, msg) {
+    try { if (inp) inp.blur(); } catch (e) {}
+    try { if (typeof isInMultiSelectMode !== 'undefined' && isInMultiSelectMode && typeof exitMultiSelectMode === 'function') exitMultiSelectMode(); } catch (e) {}
     try {
       if (window.SearchSystem && typeof window.SearchSystem.jumpToMessage === 'function') window.SearchSystem.jumpToMessage(g.chat.id, g.type, msg.id);
       else { openChatRoom(g.chat.id, g.type); setTimeout(function () { if (window.__locateMsg) window.__locateMsg(msg.id); }, 700); }
     } catch (e) {}
   }
   function openChat(g) { try { openChatRoom(g.chat.id, g.type); } catch (e) {} }
+
+  // ---------- 长按：转发 / 复制 ----------
+  function press(el, onLong, onTap) {
+    var t = null, lp = false, sx = 0, sy = 0;
+    function cancel() { clearTimeout(t); t = null; }
+    el.addEventListener('touchstart', function (e) { var p = e.touches[0]; sx = p.clientX; sy = p.clientY; lp = false; cancel(); t = setTimeout(function () { t = null; lp = true; onLong(); }, 450); }, { passive: true });
+    el.addEventListener('touchmove', function (e) { var p = e.touches[0]; if (Math.abs(p.clientX - sx) > 8 || Math.abs(p.clientY - sy) > 8) cancel(); }, { passive: true });
+    el.addEventListener('touchend', cancel); el.addEventListener('touchcancel', cancel);
+    el.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    el.addEventListener('click', function () { if (lp) { lp = false; return; } onTap(); });
+  }
+  function fwdCardOf(g, msg) {
+    var chat = g.chat, item = window.__fwdToItem(chat, msg);
+    var myN = chat.myName || '我', shown = chat.remarkName || chat.charNickname || chat.realName || chat.name || 'TA';
+    return { title: (msg.role === 'user' ? myN + '与' + shown : shown + '与' + myN) + '的聊天记录', myName: myN, otherName: shown, myAvatar: chat.myAvatar || '', otherAvatar: chat.avatar || '', items: [item] };
+  }
+  function pickTarget(g, msg) {
+    if (g.type !== 'private' || typeof window.__fwdToItem !== 'function' || typeof window.__fwdSendTo !== 'function') { if (typeof showToast === 'function') showToast('转发目前只支持私聊'); return; }
+    var card = fwdCardOf(g, msg), chars = (db.characters || []).slice();
+    var old = document.getElementById('fwd-pick'); if (old) old.remove();
+    var ov = document.createElement('div'); ov.id = 'fwd-pick';
+    ov.innerHTML = '<div class="fp-sheet"><div class="fp-h">转发给</div><div class="fp-l">' + chars.map(function (c, i) {
+      return '<div class="fp-i" data-i="' + i + '"><img src="' + esc(c.avatar || '') + '"><span>' + esc(c.remarkName || c.name || c.realName || '') + '</span></div>';
+    }).join('') + '</div></div>';
+    document.body.appendChild(ov);
+    ov.style.zIndex = '100060';
+    ov.addEventListener('click', async function (e) {
+      if (e.target === ov) return ov.remove();
+      var row = e.target.closest('.fp-i'); if (!row) return;
+      var tg = chars[+row.getAttribute('data-i')]; ov.remove();
+      try { await window.__fwdSendTo(tg, card); if (typeof showToast === 'function') showToast('已转发给 ' + (tg.remarkName || tg.name || tg.realName)); } catch (er) {}
+    });
+  }
+  function copyTxt(t) {
+    try { if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(t); if (typeof showToast === 'function') showToast('已复制'); return; } } catch (e) {}
+    try { var ta = document.createElement('textarea'); ta.value = t; ta.style.cssText = 'position:fixed;opacity:0;left:-999px'; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); if (typeof showToast === 'function') showToast('已复制'); } catch (e) {}
+  }
+  function rowMenu(g, msg, info) {
+    var old = document.getElementById('wxs-sheet'); if (old) old.remove();
+    var m = document.createElement('div'); m.id = 'wxs-sheet';
+    m.innerHTML = '<div class="wxs-sh"><button type="button" data-a="fwd">转发</button>' + (info.text ? '<button type="button" data-a="copy">复制</button>' : '') + '<button type="button" data-a="cc" class="cc">取消</button></div>';
+    document.body.appendChild(m);
+    m.addEventListener('click', function (e) {
+      if (e.target === m) { m.remove(); return; }
+      var b = e.target.closest('button[data-a]'); if (!b) return; var a = b.getAttribute('data-a'); m.remove();
+      if (a === 'fwd') pickTarget(g, msg); else if (a === 'copy') copyTxt(info.text);
+    });
+  }
 
   // ---------- 渲染 ----------
   function setMode(m) { S.mode = m; if (root) root.setAttribute('data-m', m); }
@@ -2741,8 +2799,8 @@
     }
     bd.innerHTML = h.join('');
     [].forEach.call(bd.querySelectorAll('[data-g]'), function (el) {
-      el.addEventListener('click', function () {
-        var g = groups[+el.getAttribute('data-g')];
+      var g = groups[+el.getAttribute('data-g')];
+      press(el, function () { if (g.rows.length === 1) rowMenu(g, g.rows[0].msg, g.rows[0].info); }, function () {
         if (g.rows.length === 1) { jump(g, g.rows[0].msg); return; }
         S.scope = g.chat.id; S.scopeType = g.type; refresh();
       });
@@ -2773,7 +2831,8 @@
     bd.innerHTML = h.join('');
     bd.querySelector('#wxs-ct').addEventListener('click', function () { openChat(g); });
     [].forEach.call(bd.querySelectorAll('.wxs-d'), function (el) {
-      el.addEventListener('click', function () { jump(g, g.rows[+el.getAttribute('data-i')].msg); });
+      var r = g.rows[+el.getAttribute('data-i')];
+      press(el, function () { rowMenu(g, r.msg, r.info); }, function () { jump(g, r.msg); });
     });
   }
 
