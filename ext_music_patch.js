@@ -2473,6 +2473,8 @@
     '.wxs-clr svg{width:8px;height:8px}',
     '.wxs-cancel{flex:none;border:0;background:none;color:var(--wlk);font-size:15.8px;height:36px;padding:0 9.7px 0 12px;margin:0;white-space:nowrap}',
     '.wxs-bd{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:env(safe-area-inset-bottom,0px)}',
+    '.wxs-grid,.wxs-cell{pointer-events:none!important;-webkit-user-select:none;user-select:none}',
+    '.wxs-cell input{display:none!important}',
     '.wxs-qt{text-align:center;font-size:13px;line-height:18px;color:var(--wtit);margin-top:38px}',
     '.wxs-grid{width:300px;margin:14px auto 0;display:flex;flex-wrap:wrap}',
     '.wxs-cell{position:relative;width:100px;height:48px;display:flex;align-items:center;justify-content:center;color:var(--wlk);font-size:14.6px;white-space:nowrap;cursor:pointer}',
@@ -2744,27 +2746,9 @@
   function renderQuick() {
     setMode('q');
     var h = ['<div class="wxs-qt">快速搜索聊天内容</div><div class="wxs-grid">'];
-    CATS.forEach(function (c, i) {
-      if (c[1] === 'date') h.push('<div class="wxs-cell" data-i="' + i + '">' + c[0] + '<input type="date" id="wxs-date"></div>');
-      else h.push('<div class="wxs-cell" data-i="' + i + '">' + c[0] + '</div>');
-    });
+    CATS.forEach(function (c, i) { h.push('<div class="wxs-cell">' + c[0] + '</div>'); });
     h.push('</div>');
     bd.innerHTML = h.join('');
-    var d = bd.querySelector('#wxs-date');
-    if (d) d.addEventListener('change', function () {
-      if (!d.value) return;
-      var p = d.value.split('-');
-      S.cat = { k: 'date', label: p[0] + '年' + (+p[1]) + '月' + (+p[2]) + '日', day: d.value };
-      refresh();
-    });
-    [].forEach.call(bd.querySelectorAll('.wxs-cell'), function (el) {
-      el.addEventListener('click', function () {
-        var c = CATS[+el.getAttribute('data-i')];
-        if (c[1] === 'date') return;
-        S.cat = { k: c[1], label: c[0] };
-        refresh();
-      });
-    });
   }
 
   function emptyHtml() { return '<div class="wxs-empty">无搜索结果</div>'; }
