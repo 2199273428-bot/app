@@ -4959,7 +4959,7 @@ jobs:
                 return null;
               }
 
-              function injectWalletLedgerDeletes() {
+              function injectWalletLedgerDeletes() { return;
                 var wlScr = document.getElementById('wallet-screen'); if (!wlScr) return;
                 var peekScr = document.getElementById('peek-screen'), chat = getCurrentPrivateChat(), charWl = getCharWalletTarget(chat);
                 var isPeekWallet = !!(charWl && ((peekScr && (peekScr.classList.contains('active') || wlScr.dataset.isPeekWallet === '1')) || ((wlScr.textContent || '').indexOf('零钱') >= 0 && (wlScr.textContent || '').indexOf('开通亲属卡') < 0)));
