@@ -7,7 +7,11 @@
 
   var DEFAULT_AVATAR = 'https://i.postimg.cc/Y96LPskq/o-o-2.jpg';
   var DEFAULT_SVG_PREFIX = 'data:image/svg+xml';
-  var IDLE_LOCKSCREEN_ICON = 'https://i.postimg.cc/WbKN356r/IMG-9990.jpg';
+  var DEFAULT_LOCKSCREEN_ICON = 'data:image/png;base64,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';
+  var LOCKSCREEN_ICON_KEY = 'uwu_lockscreen_icon';
+  function getIdleLockscreenIcon() {
+    try { return localStorage.getItem(LOCKSCREEN_ICON_KEY) || DEFAULT_LOCKSCREEN_ICON; } catch (e) { return DEFAULT_LOCKSCREEN_ICON; }
+  }
   var VINYL_FALLBACK_SVG = 'data:image/svg+xml,' + encodeURIComponent(
     '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120">' +
     '<rect width="120" height="120" rx="14" fill="#18191c"/>' +
@@ -480,6 +484,74 @@
   // ------------------------------------------------------------
   // 4. 锁屏媒体控件 & 锁屏通知格式化（分享音乐统一显示 [音乐]）
   // ------------------------------------------------------------
+  // 锁屏/控制中心「运行中」头像：可自选图片（保存在本机），不选就用小手机图标
+  function setupLockscreenIconPicker() {
+    var statusEl = document.getElementById('keep-alive-status');
+    if (!statusEl || document.getElementById('lockscreen-icon-row')) return;
+    var host = statusEl.parentElement;
+    if (!host) return;
+    var row = document.createElement('div');
+    row.id = 'lockscreen-icon-row';
+    row.className = 'kkt-item-subtitle';
+    row.style.cssText = 'display:flex;align-items:center;gap:10px;margin-top:8px;';
+    var img = document.createElement('img');
+    img.style.cssText = 'width:34px;height:34px;border-radius:8px;object-fit:cover;border:1px solid rgba(0,0,0,.08);';
+    var pick = document.createElement('button');
+    pick.type = 'button'; pick.textContent = '更换锁屏头像';
+    pick.style.cssText = 'border:0;background:#f0f0f2;border-radius:14px;padding:5px 12px;font-size:12px;color:#333;';
+    var reset = document.createElement('button');
+    reset.type = 'button'; reset.textContent = '恢复默认';
+    reset.style.cssText = 'border:0;background:transparent;font-size:12px;color:#999;padding:5px 4px;';
+    var file = document.createElement('input');
+    file.type = 'file'; file.accept = 'image/*'; file.style.display = 'none';
+    function refresh() {
+      img.src = getIdleLockscreenIcon();
+      var custom = false;
+      try { custom = !!localStorage.getItem(LOCKSCREEN_ICON_KEY); } catch (e) {}
+      reset.style.display = custom ? '' : 'none';
+    }
+    function applyNow() {
+      try { if (navigator.mediaSession) navigator.mediaSession.metadata = null; } catch (e) {}
+      try { syncLockscreenMediaSession(); } catch (e) {}
+    }
+    pick.addEventListener('click', function (e) { e.stopPropagation(); file.click(); });
+    reset.addEventListener('click', function (e) {
+      e.stopPropagation();
+      try { localStorage.removeItem(LOCKSCREEN_ICON_KEY); } catch (err) {}
+      refresh(); applyNow();
+      if (typeof showToast === 'function') showToast('已恢复默认锁屏头像');
+    });
+    file.addEventListener('change', function () {
+      var f = file.files && file.files[0];
+      file.value = '';
+      if (!f) return;
+      var fr = new FileReader();
+      fr.onload = function () {
+        var im = new Image();
+        im.onload = function () {
+          try {
+            var size = 256, c = document.createElement('canvas');
+            c.width = size; c.height = size;
+            var ctx = c.getContext('2d');
+            var side = Math.min(im.width, im.height);
+            ctx.drawImage(im, (im.width - side) / 2, (im.height - side) / 2, side, side, 0, 0, size, size);
+            localStorage.setItem(LOCKSCREEN_ICON_KEY, c.toDataURL('image/png'));
+            refresh(); applyNow();
+            if (typeof showToast === 'function') showToast('锁屏头像已更换');
+          } catch (err) {
+            if (typeof showToast === 'function') showToast('图片处理失败，换一张试试');
+          }
+        };
+        im.src = fr.result;
+      };
+      fr.readAsDataURL(f);
+    });
+    row.appendChild(img); row.appendChild(pick); row.appendChild(reset); row.appendChild(file);
+    host.appendChild(row);
+    refresh();
+  }
+  setInterval(function () { try { setupLockscreenIconPicker(); } catch (e) {} }, 2000);
+
   function syncLockscreenMediaSession() {
     if (!navigator.mediaSession || typeof MediaMetadata === 'undefined') return;
     var cur = (window.MusicPlayer && typeof window.MusicPlayer.current === 'function') ? window.MusicPlayer.current() : null;
@@ -487,21 +559,21 @@
     try {
       if (cur && (status === 'playing' || status === 'paused' || status === 'buffering')) {
         var cov = isDirectImageUrl(cur.cover) ? cur.cover : getCoverCache(cur.name, cur.artist);
-        var artUrl = isDirectImageUrl(cov) ? cov : IDLE_LOCKSCREEN_ICON;
+        var artUrl = isDirectImageUrl(cov) ? cov : getIdleLockscreenIcon();
         var md = navigator.mediaSession.metadata;
         if (!md || md.title !== cur.name || md.artist !== cur.artist || (!md.artwork || !md.artwork[0] || md.artwork[0].src !== artUrl)) {
           navigator.mediaSession.metadata = new MediaMetadata({
             title: cur.name, artist: cur.artist || 'Morri：', album: cur.album || 'Music',
-            artwork: [{ src: artUrl, sizes: '512x512', type: 'image/jpeg' }]
+            artwork: [{ src: artUrl, sizes: '512x512', type: (String(artUrl).indexOf('data:image/png') === 0 ? 'image/png' : 'image/jpeg') }]
           });
         }
         navigator.mediaSession.playbackState = (status === 'paused') ? 'paused' : 'playing';
       } else {
         var curMd = navigator.mediaSession.metadata;
-        if (!curMd || /UwU/i.test(String(curMd.title || '')) || (curMd.title === 'Morri：' && (!curMd.artwork || !curMd.artwork[0] || curMd.artwork[0].src !== IDLE_LOCKSCREEN_ICON))) {
+        if (!curMd || /UwU/i.test(String(curMd.title || '')) || (curMd.title === 'Morri：' && (!curMd.artwork || !curMd.artwork[0] || curMd.artwork[0].src !== getIdleLockscreenIcon()))) {
           navigator.mediaSession.metadata = new MediaMetadata({
             title: 'Morri：', artist: '运行中', album: '',
-            artwork: [{ src: IDLE_LOCKSCREEN_ICON, sizes: '512x512', type: 'image/jpeg' }]
+            artwork: [{ src: getIdleLockscreenIcon(), sizes: '512x512', type: 'image/png' }]
           });
         }
       }
