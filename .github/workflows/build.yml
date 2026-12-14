@@ -1180,7 +1180,7 @@ jobs:
                         canvas.height = ch;
                         var ctx = canvas.getContext('2d');
                         ctx.drawImage(img, 0, 0, cw, ch);
-                        onDone(canvas.toDataURL('image/jpeg', quality || 0.86));
+                        onDone(/png|webp|gif|avif|svg/i.test((f && f.type) || '') ? canvas.toDataURL('image/png') : canvas.toDataURL('image/jpeg', quality || 0.86));
                       } catch (e) {
                         onDone(dataUrl);
                       }
