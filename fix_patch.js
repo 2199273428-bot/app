@@ -476,3 +476,80 @@ edit('www/index.html', /(<script src="js\/modules\/shop\.js"><\/script>)/, (m) =
   c += '\n#ps-ov svg.ps-mascot, #ps-ov .ps-mascot { filter: grayscale(1) contrast(1.05); }\n';
   wr(f, c);
 }
+
+// ===== 表情包：让 AI 把它当"图片"而不是"用户说的话" =====
+edit('www/js/modules/chat_ai.js',
+  /(historySlice = historySlice\.filter\(m => !m\.isContextDisabled\);)/,
+  function (m) {
+    return m + `
+        // 表情包标记改写：名称只是图片标题，不是用户说的话
+        historySlice = historySlice.map(function (m0) {
+            try {
+                if (m0 && m0.role === 'user' && typeof m0.content === 'string') {
+                    var sm = m0.content.match(/^\\[(.+?)发送的表情包[：:]([\\s\\S]+?)\\]$/);
+                    if (sm) {
+                        var stk = (typeof db !== 'undefined' && db.myStickers || []).find(function (x) { return x.name === sm[2].trim(); });
+                        var usage = (stk && stk.note) ? ('这张图的用法说明：' + stk.note + '。') : '';
+                        var note = '[' + sm[1] + '发了一张表情包图片，图片标题是「' + sm[2].trim() + '」。' + usage + '注意：这只是图片的标题，不是' + sm[1] + '说出口的话，不要当成他的原话复述或回应字面。请结合前后聊天判断他发它的用意：认真表达心情、开玩笑搞怪，还是随手一发；拿不准就按轻松随意处理。]';
+                        var c = Object.assign({}, m0, { content: note });
+                        if (Array.isArray(m0.parts)) c.parts = m0.parts.map(function (p) { return (p && typeof p.text === 'string') ? Object.assign({}, p, { text: note }) : p; });
+                        return c;
+                    }
+                }
+            } catch (e) {}
+            return m0;
+        });`;
+  });
+
+// ===== 表情包：备注栏（用法说明）+ 编辑/删除按钮接线 =====
+edit('www/index.html',
+  /(<div class="form-group"><label for="sticker-group">[^\n]*?<\/div>)/,
+  function (m) {
+    return m + '\n                <div class="form-group"><label for="sticker-note">用法备注</label><input type="text" id="sticker-note" placeholder="如：撒娇装委屈，不是真难过（选填，帮AI理解语气）"></div>';
+  });
+edit('www/js/modules/sticker.js',
+  /const stickerData = \{ name, data, group, lastUsedTime: Date\.now\(\) \};/,
+  function () {
+    return "const noteEl = document.getElementById('sticker-note');\n        const stickerData = { name, data, group, note: noteEl ? noteEl.value.trim() : '', lastUsedTime: Date.now() };";
+  });
+add('www/js/modules/sticker.js', `
+document.addEventListener('click', async function (e) {
+    var t = e.target && e.target.closest ? e.target.closest('#edit-sticker-btn, #delete-sticker-btn') : null;
+    if (!t) return;
+    var sheet = document.getElementById('sticker-actionsheet');
+    if (sheet) sheet.classList.remove('visible');
+    var s = (db.myStickers || []).find(function (x) { return x.id === currentStickerActionTarget; });
+    if (!s) return;
+    if (t.id === 'delete-sticker-btn') {
+        if (!window.confirm('删除表情「' + s.name + '」？')) return;
+        try { await dexieDB.myStickers.delete(s.id); } catch (err) {}
+        db.myStickers = db.myStickers.filter(function (x) { return x.id !== s.id; });
+        try { await saveData(); } catch (err) {}
+        if (typeof renderStickerCategories === 'function') renderStickerCategories();
+        if (typeof renderStickerGrid === 'function') renderStickerGrid();
+        showToast('已删除');
+        return;
+    }
+    var set = function (id, v) { var el = document.getElementById(id); if (el) el.value = v; };
+    var title = document.getElementById('add-sticker-modal-title');
+    if (title) title.textContent = '编辑表情';
+    set('sticker-edit-id', s.id);
+    set('sticker-name', s.name || '');
+    set('sticker-group', s.group || '');
+    set('sticker-note', s.note || '');
+    set('sticker-url-input', '');
+    var urlEl = document.getElementById('sticker-url-input');
+    if (urlEl) urlEl.disabled = false;
+    var pv = document.getElementById('sticker-preview');
+    if (pv) { pv.innerHTML = ''; var im = document.createElement('img'); im.src = s.data; im.alt = '预览'; pv.appendChild(im); }
+    var modal = document.getElementById('add-sticker-modal');
+    if (modal) modal.classList.add('visible');
+});
+`);
+// AI 提示词里：表情包名称后面带上备注，并说明括号里的只是说明
+edit('www/js/modules/chat_ai_prompt.js',
+  /availableStickers\.map\(s => s\.name\)\.join\(', '\)/g,
+  function () { return "availableStickers.map(s => s.note ? (s.name + '（用法：' + s.note + '）') : s.name).join(', ')"; });
+edit('www/js/modules/chat_ai_prompt.js',
+  /不要连续重复发送同一表情/,
+  function (m) { return '列表里括号内是该表情的用法说明（只在你选表情时参考语气，发送时只写名称，不要带括号）。' + m; });
