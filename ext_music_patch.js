@@ -3013,3 +3013,35 @@
   st.textContent = 'body.uwu-comm-active #global-bottom-nav,#uwu-community-screen.active ~ #global-bottom-nav{opacity:0!important;transition:opacity .2s}body.uwu-comm-active #global-bottom-nav .nav-item{pointer-events:auto!important}';
   document.head.appendChild(st);
 })();
+
+// 暂停回复：iOS 打包后 fetch 走原生网络层，AbortController 不一定能打断请求；
+// 这里让带 signal 的 fetch 在被中止时立刻 reject，暂停按钮才会真的有反应。
+(function () {
+  function wrapFetch() {
+    var of = window.fetch;
+    if (typeof of !== 'function' || of.__abortRace) return;
+    var w = function (input, init) {
+      var p = of.apply(this, arguments);
+      var sig = init && init.signal;
+      if (!sig || typeof sig.addEventListener !== 'function') return p;
+      return new Promise(function (resolve, reject) {
+        function onAbort() {
+          var err;
+          try { err = new DOMException('The operation was aborted.', 'AbortError'); }
+          catch (e) { err = new Error('The operation was aborted.'); err.name = 'AbortError'; }
+          reject(err);
+        }
+        if (sig.aborted) { onAbort(); return; }
+        sig.addEventListener('abort', onAbort, { once: true });
+        p.then(function (r) { sig.removeEventListener('abort', onAbort); resolve(r); },
+               function (e) { sig.removeEventListener('abort', onAbort); reject(e); });
+      });
+    };
+    w.__abortRace = true;
+    window.fetch = w;
+  }
+  wrapFetch();
+  document.addEventListener('DOMContentLoaded', wrapFetch);
+  setTimeout(wrapFetch, 1500);
+  setInterval(wrapFetch, 5000);
+})();
