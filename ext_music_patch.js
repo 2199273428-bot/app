@@ -1086,15 +1086,26 @@
     if (!box) return;
     var lines = box.querySelectorAll('.mp-lyric-line');
     if (lines.length < 4) return;
-    var foreignCnt = 0, cnOnlyCnt = 0;
+    var data = (window.MusicPlayer && window.MusicPlayer.state && window.MusicPlayer.state.lyric) || [];
+    var foreignCnt = 0, cnOnlyCnt = 0, pairs = 0, kind = [];
     for (var i = 0; i < lines.length; i++) {
       var t = (lines[i].textContent || '').trim();
       var f = /[A-Za-z\u3040-\u30ff\uac00-\ud7af]{2,}/.test(t), c = /[\u4e00-\u9fff]/.test(t);
-      if (f && !c) { foreignCnt++; lines[i].setAttribute('data-ext-foreign', '1'); lines[i].removeAttribute('data-ext-cn'); }
-      else if (c && !f) { cnOnlyCnt++; lines[i].setAttribute('data-ext-cn', '1'); lines[i].removeAttribute('data-ext-foreign'); }
-      else { lines[i].removeAttribute('data-ext-cn'); lines[i].removeAttribute('data-ext-foreign'); }
+      kind[i] = (f && !c) ? 'f' : ((c && !f) ? 'c' : '');
+      if (kind[i] === 'f') foreignCnt++;
+      else if (kind[i] === 'c') cnOnlyCnt++;
     }
-    if (foreignCnt >= 3 && cnOnlyCnt >= 3) box.setAttribute('data-ext-bilingual', '1');
+    // 真正的双语歌词：外文行和紧跟着的中文行时间戳相同。只有"有英文行 + 有中文行"不算
+    for (var j = 0; j + 1 < lines.length; j++) {
+      if (kind[j] === 'f' && kind[j + 1] === 'c' && data[j] && data[j + 1] && Math.abs(data[j].time - data[j + 1].time) < 0.02) pairs++;
+    }
+    var bilingual = foreignCnt >= 3 && cnOnlyCnt >= 3 && pairs >= 3 && pairs >= foreignCnt * 0.6;
+    for (var k = 0; k < lines.length; k++) {
+      if (bilingual && kind[k] === 'f') { lines[k].setAttribute('data-ext-foreign', '1'); lines[k].removeAttribute('data-ext-cn'); }
+      else if (bilingual && kind[k] === 'c') { lines[k].setAttribute('data-ext-cn', '1'); lines[k].removeAttribute('data-ext-foreign'); }
+      else { lines[k].removeAttribute('data-ext-cn'); lines[k].removeAttribute('data-ext-foreign'); }
+    }
+    if (bilingual) box.setAttribute('data-ext-bilingual', '1');
     else box.removeAttribute('data-ext-bilingual');
   }
 
@@ -1204,6 +1215,8 @@
     });
   }
 
+  var shareBusyUntil = 0;
+  function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
   function saveAndShare(href, name) {
     var P = plugins();
     if (!P.Filesystem || !P.Share) return Promise.reject(new Error('缺少 Filesystem/Share 插件'));
@@ -1211,7 +1224,19 @@
     return toBlob(href).then(toBase64).then(function (b64) {
       return P.Filesystem.writeFile({ path: safe, data: b64, directory: 'CACHE' });
     }).then(function (r) {
-      return P.Share.share({ title: safe, url: r.uri, dialogTitle: '保存文件' });
+      var doShare = function () { return P.Share.share({ title: safe, url: r.uri, dialogTitle: '保存文件' }); };
+      shareBusyUntil = Date.now() + 60000;
+      var release = function () { shareBusyUntil = 0; };
+      // 上一个分享面板还没完全关掉时会报 "Can't share while sharing is in progress"，等一下再试
+      return doShare().catch(function (e) {
+        if (/in progress/i.test(String((e && e.message) || e || ''))) {
+          return wait(1500).then(doShare).catch(function (e2) {
+            if (/in progress/i.test(String((e2 && e2.message) || e2 || ''))) return wait(3000).then(doShare);
+            throw e2;
+          });
+        }
+        throw e;
+      }).then(function (v) { release(); return v; }, function (e) { release(); throw e; });
     });
   }
 
@@ -1219,6 +1244,7 @@
   HTMLAnchorElement.prototype.click = function () {
     var a = this, name = a.getAttribute('download');
     if (name !== null && isNative() && /^(blob:|data:)/.test(a.href || '')) {
+      if (Date.now() < shareBusyUntil) { toast('上一个保存还没完成，请稍等'); return; }
       saveAndShare(a.href, name || a.download).catch(function (e) {
         var msg = String((e && e.message) || e || '');
         if (/cancel/i.test(msg)) return;
