@@ -202,6 +202,24 @@ edit('www/js/modules/chat_ai.js', /content = `\$\{prefix\}\[\$\{chat\.myName\}�
 
 // ---------- 钱包：消费记录可删除 / 清空（不再跳回 menu） ----------
 const WL = 'www/ext/wallet.js';
+const WL_SRC = fs.readFileSync(WL, 'utf8');
+if (/function deleteRecord\(/.test(WL_SRC)) {
+// 新版钱包自带「左滑 / 长按删除」；这里只补一个「清空」按钮（不跳页）
+edit(WL, /<span>消费记录<\/span>\$\{me \?/, () => '<span>消费记录</span><button class="wl-link" data-act="rec-clear">清空</button>${me ?');
+edit(WL, /if \(act !== 'add' && act !== 'settings' && act !== 'toggle-all'\) return;/, () => "if (act !== 'add' && act !== 'settings' && act !== 'toggle-all' && act !== 'rec-clear') return;");
+edit(WL, /case 'toggle-all': state\.all = !state\.all; return renderBelow\(\);/, m => `case 'rec-clear': {
+                const list = (state.recList || []).slice();
+                if (!list.length || !confirm('清空当前显示的 ' + list.length + ' 条消费记录吗？（只删记录，不改变卡内余额）')) return;
+                list.forEach(item => {
+                    const r = item.ref; if (!r) return;
+                    if (item.from === 'me') { const w = W(), i = w.ledger.indexOf(r); if (i >= 0) { const keep = !!(r.givenId || (cardById(r.cardId) || {}).type === 'family'); if (keep) r.hidden = true; else w.ledger.splice(i, 1); } }
+                    else { const cw = ensureCW(charById(state.charId)); [cw.seed, cw.ledger].forEach(a => { const i = a.indexOf(r); if (i >= 0) a.splice(i, 1); }); }
+                });
+                persist(); toast('已清空'); return renderBelow();
+            }
+            ` + m);
+add('www/ext/wallet.css', '.wl-rec-head .wl-link[data-act="rec-clear"]{margin-left:auto;margin-right:12px}');
+} else {
 edit(WL, /amount: r\.amount, cat: r\.cat \};/, () => 'amount: r.amount, cat: r.cat, _r: r };');
 edit(WL, /cat: r\.cat, fresh: !!r\.unread \}/, () => 'cat: r.cat, fresh: !!r.unread, _r: r }');
 edit(WL, /amount: r\.amount, cat: '亲属卡' \}\)\);/, () => "amount: r.amount, cat: '亲属卡', _r: r }));");
@@ -234,3 +252,204 @@ edit(WL, /(\n\s*function handleAct\(act, btn\) \{)/, m => `
 add('www/ext/wallet.css', `.wl-rec-x{border:0;background:none;color:#c4c1bb;font-size:20px;line-height:1;padding:6px 2px 6px 10px;flex:none}
 .wl-rec-head .wl-link + .wl-link{margin-left:12px}`);
 add('www/ext/wallet.css', `.wl-rec-head .wl-link[data-act="rec-clear"]{margin-left:auto;margin-right:12px}`);
+}
+
+// =====================================================================
+// 从 qqdffumu 新包移植：陪伴 / 自动消息安静时段 / 角色发图(绘图工坊) / 暂停(见 build.yml) / 自动消息提示词 / 匿名箱跟随系统夜间
+// =====================================================================
+const PORT_CARDS = "<!-- 角色发图（隔空投送 / 照片传送 / 文字图） -->\n                                <div class=\"feature-card\" data-feature=\"photo-gen\">\n                                    <div class=\"feature-card-header\">\n                                        <div class=\"feature-card-icon\">\n                                            <svg viewBox=\"0 0 16 16\" fill=\"currentColor\"><path d=\"M10 3a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h4zM6 2a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H6z\"/><path d=\"M8 12a1 1 0 1 0 0-2 1 1 0 0 0 0 2zM1.599 4.058a.5.5 0 0 1 .208.676A6.967 6.967 0 0 0 1 8c0 1.18.292 2.292.807 3.266a.5.5 0 0 1-.884.468A7.968 7.968 0 0 1 0 8c0-1.347.334-2.619.923-3.734a.5.5 0 0 1 .676-.208zm12.802 0a.5.5 0 0 1 .676.208A7.967 7.967 0 0 1 16 8a7.967 7.967 0 0 1-.923 3.734.5.5 0 0 1-.884-.468A6.967 6.967 0 0 0 15 8c0-1.18-.292-2.292-.807-3.266a.5.5 0 0 1 .208-.676zM3.057 5.534a.5.5 0 0 1 .284.648A4.986 4.986 0 0 0 3 8c0 .642.12 1.255.34 1.818a.5.5 0 1 1-.93.364A5.986 5.986 0 0 1 2 8c0-.769.145-1.505.41-2.182a.5.5 0 0 1 .647-.284zm9.886 0a.5.5 0 0 1 .648.284C13.855 6.495 14 7.231 14 8c0 .769-.145 1.505-.41 2.182a.5.5 0 0 1-.93-.364C12.88 9.255 13 8.642 13 8c0-.642-.12-1.255-.34-1.818a.5.5 0 0 1 .283-.648z\"/></svg>\n                                        </div>\n                                        <label class=\"kkt-switch\">\n                                            <input type=\"checkbox\" id=\"setting-photo-gen-enabled\">\n                                            <span class=\"kkt-slider\"></span>\n                                        </label>\n                                    </div>\n                                    <div class=\"feature-card-body\">\n                                        <div class=\"feature-card-title\">角色发图</div>\n                                        <div class=\"feature-card-desc\">角色发照片时生成真图</div>\n                                    </div>\n                                </div>\n\n                                <!-- 陪伴 -->\n                                <div class=\"feature-card\" data-feature=\"phone\">\n                                    <div class=\"feature-card-header\">\n                                        <div class=\"feature-card-icon\">\n                                            <svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 20s-7-4.4-7-10a4 4 0 017-2.5A4 4 0 0119 10c0 5.6-7 10-7 10z\"></path></svg>\n                                        </div>\n                                        <label class=\"kkt-switch\">\n                                            <input type=\"checkbox\" id=\"setting-ps-enabled\">\n                                            <span class=\"kkt-slider\"></span>\n                                        </label>\n                                    </div>\n                                    <div class=\"feature-card-body\">\n                                        <div class=\"feature-card-title\">陪伴</div>\n                                        <div class=\"feature-card-desc\">TA 看得到你的手机状态</div>\n                                    </div>\n                                    <button type=\"button\" class=\"fc-more\" data-ps-open=\"1\" aria-label=\"详细设置\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"12\" cy=\"12\" r=\"3\"></circle><path d=\"M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h0a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z\"></path></svg></button>\n                                </div>\n";
+const PORT_PANEL = "<!-- 角色发图详细设置 -->\n                            <div id=\"photo-gen-settings-container\" class=\"feature-details-panel\">\n                                <div class=\"kkt-group\">\n                                    <div class=\"kkt-item\">\n                                        <div class=\"kkt-item-label\">发图方式</div>\n                                        <div class=\"kkt-item-control\">\n                                            <select id=\"setting-photo-gen-mode\" style=\"border:none; background:#f5f5f5; border-radius:4px; padding:4px; max-width:170px;\">\n                                                <option value=\"airdrop\">隔空投送</option>\n                                                <option value=\"inline\">照片传送</option>\n                                            </select>\n                                        </div>\n                                    </div>\n                                    <div class=\"kkt-item\" id=\"photo-gen-airdrop-auto-row\" style=\"border-bottom:none;\">\n                                        <div class=\"kkt-item-label\">自动接收</div>\n                                        <div class=\"kkt-item-control\">\n                                            <label class=\"kkt-switch\">\n                                                <input type=\"checkbox\" id=\"setting-auto-airdrop-enabled\">\n                                                <span class=\"kkt-slider\"></span>\n                                            </label>\n                                        </div>\n                                    </div>\n                                    <div class=\"kkt-item\" id=\"photo-gen-inline-hint\" style=\"display:none; border-bottom:none;\">\n                                        <div class=\"kkt-item-label\" style=\"font-size:12px; color:#999; line-height:1.6; white-space:normal;\">角色一发图就自动在聊天室里生成，卡片原地变成照片，不再弹出投送窗口。</div>\n                                    </div>\n                                </div>\n                            </div>\n\n                            ";
+const PORT_QH = "<div class=\"kkt-item\" style=\"border-bottom:none;\">\n                                                <div class=\"kkt-item-label\">安静时段（不主动发消息）</div>\n                                                <div class=\"kkt-item-control\">\n                                                    <label class=\"kkt-switch\">\n                                                        <input type=\"checkbox\" id=\"setting-quiet-hours-enabled\">\n                                                        <span class=\"kkt-slider\"></span>\n                                                    </label>\n                                                </div>\n                                            </div>\n                                            <div id=\"quiet-hours-detail\" style=\"display:none;\">\n                                                <div class=\"kkt-item kkt-subitem kkt-indent\">\n                                                    <div class=\"kkt-item-label\">开始时间</div>\n                                                    <div class=\"kkt-item-control\"><input type=\"time\" id=\"setting-quiet-hours-start\" value=\"00:00\" style=\"border:none; background:#f5f5f5; border-radius:4px; padding:4px;\"></div>\n                                                </div>\n                                                <div class=\"kkt-item kkt-subitem kkt-indent\">\n                                                    <div class=\"kkt-item-label\">结束时间</div>\n                                                    <div class=\"kkt-item-control\"><input type=\"time\" id=\"setting-quiet-hours-end\" value=\"08:00\" style=\"border:none; background:#f5f5f5; border-radius:4px; padding:4px;\"></div>\n                                                </div>\n                                                <div class=\"kkt-item kkt-subitem kkt-indent\">\n                                                    <div class=\"kkt-item-label\">时区</div>\n                                                    <div class=\"kkt-item-control\"><select id=\"setting-quiet-hours-tz\" style=\"border:none; background:#f5f5f5; border-radius:4px; padding:4px; max-width:170px;\"><option value=\"\">跟随设备时区</option><option value=\"Asia/Shanghai\">北京时间 (UTC+8)</option><option value=\"Asia/Hong_Kong\">香港 (UTC+8)</option><option value=\"Asia/Taipei\">台北 (UTC+8)</option><option value=\"Asia/Singapore\">新加坡 (UTC+8)</option><option value=\"Asia/Tokyo\">东京 (UTC+9)</option><option value=\"Asia/Seoul\">首尔 (UTC+9)</option><option value=\"Australia/Sydney\">悉尼</option><option value=\"Asia/Dubai\">迪拜 (UTC+4)</option><option value=\"Asia/Kolkata\">印度 (UTC+5:30)</option><option value=\"Europe/Moscow\">莫斯科 (UTC+3)</option><option value=\"Europe/Paris\">巴黎／柏林</option><option value=\"Europe/London\">伦敦</option><option value=\"America/Sao_Paulo\">圣保罗 (UTC-3)</option><option value=\"America/New_York\">纽约 (美东)</option><option value=\"America/Chicago\">芝加哥 (美中)</option><option value=\"America/Denver\">丹佛 (美山地)</option><option value=\"America/Los_Angeles\">洛杉矶 (美西)</option><option value=\"Pacific/Auckland\">奥克兰</option><option value=\"UTC\">UTC</option></select></div>\n                                                </div>\n                                                <div class=\"kkt-subhint kkt-indent\" style=\"font-size:12px; color:#999;\">此时段内不会主动发送消息。开始晚于结束表示跨天，如 23:00–07:00。</div>\n                                            ";
+const PORT_NOTICE = "// 自动消息（主动消息）的系统通知：把“时间 / 间隔 / 最近几句 / 情绪线索”整理给 AI，\n// 让 AI 自己看上下文决定：接着聊、缓一缓、换话题、问进展、早安晚安、说梦……而不是套模板。\nfunction buildAutoMessageNotice(chat, history, again) {\n    const name = chat.realName || '你';\n    const my = chat.myName || '对方';\n    const list = (Array.isArray(history) && history.length ? history : (chat.history || [])).filter(m => m && typeof m.content === 'string' && !/^\\s*\\[(?:system|系统通知)/.test(m.content));\n    const clean = s => String(s || '')\n        .replace(/<thinking>[\\s\\S]*?<\\/thinking>/g, ' ')\n        .replace(/<\\/?user_input>/g, ' ')\n        .replace(/\\[system:[^\\]]*\\]/g, ' ')\n        .replace(/\\[[^\\[\\]：:]{1,40}?的表情包[：:]\\s*([^\\]]*)\\]/g, '（表情包：$1）')\n        .replace(/\\[[^\\[\\]：:]{1,40}?的语音[：:]\\s*([^\\]]*)\\]/g, '（语音：$1）')\n        .replace(/\\[[^\\[\\]：:]{1,40}?发来的照片\\/视频[：:]\\s*([^\\]]*)\\]/g, '（照片：$1）')\n        .replace(/\\[[^\\[\\]：:]{1,40}?(?:的消息|发来的消息)[：:]\\s*([\\s\\S]*?)\\]/g, '$1 / ')\n        .replace(/\\s+/g, ' ').replace(/(\\s*\\/\\s*)+$/, '').trim();\n    const fmtGap = ms => {\n        const min = Math.max(0, Math.round(ms / 60000));\n        if (min < 1) return '不到 1 分钟';\n        if (min < 60) return min + ' 分钟';\n        const h = Math.floor(min / 60);\n        if (h < 24) return h + ' 小时' + (min % 60 >= 10 ? (min % 60) + ' 分钟' : '');\n        const d = Math.floor(h / 24);\n        return d + ' 天' + (h % 24 ? (h % 24) + ' 小时' : '');\n    };\n    const dayPart = h => h < 5 ? '深夜' : h < 9 ? '早上' : h < 12 ? '上午' : h < 14 ? '中午' : h < 18 ? '下午' : h < 22 ? '晚上' : '深夜';\n\n    const now = new Date();\n    const nowStr = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');\n    const part = dayPart(now.getHours());\n\n    const lastAny = list[list.length - 1];\n    const lastUser = [...list].reverse().find(m => m.role === 'user');\n    const lastAi = [...list].reverse().find(m => m.role === 'assistant');\n    const lines = [];\n\n    // 时间线索\n    const timeBits = [];\n    if (lastUser && lastUser.timestamp) timeBits.push(`${my}最后一次说话是 ${fmtGap(Date.now() - lastUser.timestamp)}前`);\n    if (lastAi && lastAi.timestamp) timeBits.push(`你最后一次说话是 ${fmtGap(Date.now() - lastAi.timestamp)}前`);\n    lines.push(`现在是${part} ${nowStr}。` + (timeBits.length ? timeBits.join('，') + '。' : ''));\n    if (lastAny && lastAny.timestamp) {\n        const last = new Date(lastAny.timestamp);\n        const crossDay = last.toDateString() !== now.toDateString();\n        if (crossDay) {\n            const mid = d => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();\n            const dayDiff = Math.round((mid(now) - mid(last)) / 86400000);\n            const when = dayDiff === 1 ? '昨天' : dayDiff === 2 ? '前天' : dayDiff + ' 天前';\n            lines.push(`上一次聊天在${when}的${dayPart(last.getHours())}（${String(last.getHours()).padStart(2, '0')}:${String(last.getMinutes()).padStart(2, '0')}）。`);\n        }\n    }\n\n    // 最近几句（原话只作参考，让 AI 看清停在哪）\n    const recent = list.slice(-6).map(m => `${m.role === 'user' ? my : name}：${clean(m.content).slice(0, 60)}`).filter(s => s.length > 3);\n    if (recent.length) lines.push('对话停在这里（只用来判断状态，别复述）：\\n' + recent.join('\\n'));\n\n    // 粗略线索：只做提示，最终由 AI 结合人设判断\n    const tail = list.slice(-8).map(m => clean(m.content)).join(' ');\n    const hints = [];\n    if (/吵|生气|不理|哼|算了|讨厌|烦死|滚|冷战|对不起|道歉|别说了|失望|难过|委屈/.test(tail)) hints.push('最近的对话里可能有不愉快或没说开的情绪');\n    if (/游戏|开黑|排位|上分|打团|副本|王者|原神|steam|switch|通关|等我打完|打完这把|打一把/i.test(tail)) hints.push('之前提到过游戏/正在玩什么，不知道现在打完没有');\n    if (/晚安|睡了|睡觉|去睡|困了|先睡|late|good ?night/i.test(tail)) hints.push('之前有人说过要睡了/晚安');\n    if (/吃饭|吃了吗|点外卖|做饭|饿了|下班|上班|开会|上课|考试|加班|出门|到家/.test(tail)) hints.push('之前提到过正在做的事（吃饭/上班/上课/出门等），可以问问后续');\n    if (lastAny && lastAny.role === 'assistant') hints.push('最后一条是你发的，对方还没回——不要连环追问，可以换个轻松的方式');\n    if (hints.length) lines.push('线索：' + hints.join('；') + '。');\n\n    const head = again\n        ? `[系统通知：我暂未回复，${name}再次主动发消息。`\n        : `[系统通知：距离上次互动已有一段时间，现在由${name}主动发消息。`;\n\n    return head + '\\n' + lines.join('\\n') + `\n【写之前先自己想清楚，只选最自然的一种，不要套模板】\n1) 话题还没聊完 → 顺着最后的内容往下接，给出新的信息/想法/追问，别把话题重开。\n2) 有不愉快或争执 → 结合你的性格和事情大小：是还在气头上、想缓和、想道歉、想等对方先开口，还是已经冷静想把话说开？别突然装没事，也别无限重复吵架内容；已经过了很久就按“气消了/还没消”如实表现。\n3) 之前在做某件事（打游戏、吃饭、上班、赶路、考试…）→ 按时间推算现在大概进行到哪了：打完了？赢了还是输了？吃完了？到了没？带着对结果的好奇或吐槽来问，不要再说“加油”“开始了吗”。\n4) 话题已经自然结束，或隔了很久 → 换个新话题：你这段时间遇到的小事、看到的东西、想起的一件事、对对方的一个具体关心。\n5) 时间有跨度：上次聊天是昨晚、现在是早上 → 可以自然地打招呼（睡得好吗、昨晚做了什么梦、今天有什么安排）；深夜别发太精神的内容；白天对方在忙就别太长。\n6) 对方可能在忙/睡着 → 一两句就够，语气轻，不要求立刻回复。\n【硬性要求】\n- 绝对不要照抄、改写或复述上面“对话停在这里”的原句，也不要重复你以前发过的开头、口头禅、颜文字和结构；每次都要像刚想到才发的一样，字数和语气随心情变化。\n- 不要提到“系统通知”“间隔”“自动消息”这些字眼；也别把推算过程说出来，只说角色会说的话。\n- 一切以你的人设、你和${my}目前的关系和上面的时间线为准；拿不准时，宁可简短自然。]`;\n}\n";
+const rd = f => fs.readFileSync(f, 'utf8');
+const wr = (f, s) => fs.writeFileSync(f, s);
+
+// ---- 聊天设置 HTML：自动隔空投送卡 → 角色发图卡 + 陪伴卡；自动消息面板加安静时段；新增角色发图面板
+edit('www/js/modules/chat_settings_html.js', /<!-- 自动隔空投送 -->[\s\S]*?<div class="feature-card-desc">角色发图时自动接收<\/div>\s*<\/div>\s*<\/div>/, () => PORT_CARDS.trim());
+edit('www/js/modules/chat_settings_html.js', /(id="setting-auto-reply-interval"[^>]*>\s*<\/div>\s*<\/div>)/, (m) => m + '\n' + PORT_QH);
+edit('www/js/modules/chat_settings_html.js', /<!-- 自动消息详细设置[^>]*-->/, (m) => PORT_PANEL + '\n' + m);
+
+// ---- 聊天设置 JS：开关展开面板 / 读取 / 保存
+edit('www/js/modules/settings_chat.js', /\} else if \(featureId === 'auto-reply'\) \{/, () => `} else if (featureId === 'photo-gen') {
+                const pgPanel = document.getElementById('photo-gen-settings-container');
+                if (pgPanel) pgPanel.classList.toggle('open', isChecked);
+            } else if (featureId === 'auto-reply') {`);
+edit('www/js/modules/settings_chat.js', /(autoAirdropCheckbox\.checked = e\.autoAirDropEnabled \|\| false;\s*autoAirdropCheckbox\.dispatchEvent\(new Event\('change'\)\);\s*\})/, (m) => m + `
+
+        {   // 安静时段
+            const qh = ar.quietHours || {};
+            const qhEnabled = document.getElementById('setting-quiet-hours-enabled');
+            if (qhEnabled) {
+                qhEnabled.checked = !!qh.enabled;
+                document.getElementById('setting-quiet-hours-start').value = qh.start || '00:00';
+                document.getElementById('setting-quiet-hours-end').value = qh.end || '08:00';
+                const tzSel = document.getElementById('setting-quiet-hours-tz');
+                const tzVal = qh.timezone || '';
+                if (tzVal && !Array.from(tzSel.options).some(o => o.value === tzVal)) tzSel.appendChild(new Option(tzVal, tzVal));
+                tzSel.value = tzVal;
+                const qhDetail = document.getElementById('quiet-hours-detail');
+                qhDetail.style.display = qhEnabled.checked ? '' : 'none';
+                qhEnabled.onchange = () => { qhDetail.style.display = qhEnabled.checked ? '' : 'none'; };
+            }
+        }
+        {   // 角色发图：开关 = 是否生成真图（关 = 只显示文字图）；发图方式 = 隔空投送 / 照片传送
+            const photoGenCb = document.getElementById('setting-photo-gen-enabled');
+            const photoGenSel = document.getElementById('setting-photo-gen-mode');
+            if (photoGenCb) {
+                photoGenCb.checked = e.photoGenEnabled !== false;
+                photoGenCb.dispatchEvent(new Event('change'));
+            }
+            if (photoGenSel) {
+                photoGenSel.value = e.photoGenMode === 'inline' ? 'inline' : 'airdrop';
+                const syncPhotoGenRows = () => {
+                    const inline = photoGenSel.value === 'inline';
+                    const autoRow = document.getElementById('photo-gen-airdrop-auto-row');
+                    const hint = document.getElementById('photo-gen-inline-hint');
+                    if (autoRow) autoRow.style.display = inline ? 'none' : '';
+                    if (hint) hint.style.display = inline ? '' : 'none';
+                };
+                photoGenSel.onchange = syncPhotoGenRows;
+                syncPhotoGenRows();
+            }
+        }`);
+edit('www/js/modules/settings_chat.js', /(e\.autoReply\.interval = isNaN\(autoReplyIntervalInput\) \? 60 : autoReplyIntervalInput;)/, (m) => m + `
+        {
+            const qhOn = document.getElementById('setting-quiet-hours-enabled');
+            if (qhOn) e.autoReply.quietHours = {
+                enabled: qhOn.checked,
+                start: document.getElementById('setting-quiet-hours-start').value || '00:00',
+                end: document.getElementById('setting-quiet-hours-end').value || '08:00',
+                timezone: document.getElementById('setting-quiet-hours-tz').value || ''
+            };
+        }`);
+edit('www/js/modules/settings_chat.js', /(e\.autoAirDropEnabled = autoAirdropCheckbox\.checked;\s*\})/, (m) => m + `
+        {
+            const photoGenCbSave = document.getElementById('setting-photo-gen-enabled');
+            const photoGenSelSave = document.getElementById('setting-photo-gen-mode');
+            if (photoGenCbSave) e.photoGenEnabled = photoGenCbSave.checked;
+            if (photoGenSelSave) e.photoGenMode = photoGenSelSave.value === 'inline' ? 'inline' : 'airdrop';
+        }`);
+
+// ---- 自动消息：安静时段内不主动发（前台检测）
+edit('www/js/main.js', /const intervalMs = \(char\.autoReply\.interval \|\| 60\) \* 60 \* 1000;[\s\S]*?if \(now - lastMsgTime > intervalMs\) \{/, () => `const intervalMs = (char.autoReply.interval || 60) * 60 * 1000;
+            const lastTriggerTime = char.autoReply.lastTriggerTime || 0;
+            let lastMsgTime = 0;
+            if (char.history && char.history.length > 0) {
+                lastMsgTime = char.history[char.history.length - 1].timestamp;
+            } else {
+                continue;
+            }
+            // 实际等待 = 设置值 x (0.5~1.5)；安静时段内顺延到结束后再随机等一会儿
+            const anchor = Math.max(lastTriggerTime, lastMsgTime || 0);
+            const waitMs = Math.max(3 * 60 * 1000, Math.round(intervalMs * autoReplyJitterFactor(char.id, anchor)));
+            let dueAt = anchor + waitMs;
+            const qh = char.autoReply.quietHours;
+            const isQ = (t) => !!(window.uwuIsQuietNow && window.uwuIsQuietNow(qh, t));
+            if (qh && qh.enabled) {
+                if (isQ(dueAt)) dueAt = autoReplyQuietResumeAt(char.id, qh, dueAt);
+                else if (dueAt <= now && isQ(now)) dueAt = autoReplyQuietResumeAt(char.id, qh, now);
+            }
+            if (now > dueAt) {`);
+add('www/js/main.js', `function autoReplyJitterFactor(chatId, anchor) {
+    let h = 2166136261;
+    const text = chatId + ':' + anchor;
+    for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return 0.5 + ((h >>> 0) % 10000) / 10000;
+}
+function autoReplyQuietResumeAt(chatId, qh, base) {
+    const isQ = (t) => !!(window.uwuIsQuietNow && window.uwuIsQuietNow(qh, t));
+    let t = base - (base % 60000);
+    let guard = 0;
+    while (isQ(t) && guard++ < 100) t += 15 * 60000;
+    guard = 0;
+    while (guard++ < 15 && t - 60000 >= base && !isQ(t - 60000)) t -= 60000;
+    const unit = autoReplyJitterFactor('quiet:' + chatId, t) - 0.5;
+    let next = t + Math.round((5 + unit * 85) * 60000);
+    guard = 0;
+    while (isQ(next) && guard++ < 100) next += 15 * 60000;
+    return next;
+}
+(function setupAutoReplyRangeHint() {
+    const run = () => {
+        const input = document.getElementById('setting-auto-reply-interval');
+        if (!input || document.getElementById('auto-reply-range-hint')) return;
+        const row = input.closest('.kkt-item');
+        if (!row) return;
+        const hint = document.createElement('div');
+        hint.id = 'auto-reply-range-hint';
+        hint.style.cssText = 'font-size:12px; color:#999; padding:0 16px 10px; line-height:1.6;';
+        row.insertAdjacentElement('afterend', hint);
+        const update = () => {
+            const v = Math.max(1, Number(input.value) || 60);
+            const text = '实际不是固定间隔：每次会在 ' + Math.max(3, Math.round(v * 0.5)) + '～' + Math.round(v * 1.5) + ' 分钟之间随机触发，更像真人；安静时段结束后也会再随机等 5～90 分钟。';
+            if (hint.textContent !== text) hint.textContent = text;
+        };
+        input.addEventListener('input', update); input.addEventListener('change', update);
+        setInterval(() => { if (hint.offsetParent !== null) update(); }, 1000);
+        update();
+    };
+    document.addEventListener('DOMContentLoaded', () => setTimeout(run, 1500));
+    setInterval(run, 3000);
+})();`);
+add('www/js/main.js', `window.uwuIsQuietNow = function (qh, now) {
+    if (!qh || !qh.enabled) return false;
+    const toMin = (t, d) => { const m = /^(\\d{1,2}):(\\d{2})$/.exec(String(t || '')); return m ? Number(m[1]) * 60 + Number(m[2]) : d; };
+    const start = toMin(qh.start, 0), end = toMin(qh.end, 480);
+    if (start === end) return false;
+    let minutes;
+    try {
+        const parts = new Intl.DateTimeFormat('en-GB', { timeZone: qh.timezone || undefined, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(now || Date.now()));
+        minutes = Number(parts.find(p => p.type === 'hour').value) * 60 + Number(parts.find(p => p.type === 'minute').value);
+    } catch (e) { const d = new Date(now || Date.now()); minutes = d.getHours() * 60 + d.getMinutes(); }
+    return start < end ? (minutes >= start && minutes < end) : (minutes >= start || minutes < end);
+};`);
+
+// ---- 新版 chat_ai.js 依赖的日志函数（底包 utils.js 里没有）
+if (!/function logApiUsage\(/.test(rd('www/js/utils.js'))) {
+  add('www/js/utils.js', `function logApiUsage(feature, cfg, endpointOrUrl, sourceOverride) {
+    try {
+        const c = cfg || {};
+        const raw = endpointOrUrl || c.url || '';
+        let host = '';
+        try { host = new URL(raw).host; } catch (e) { host = String(raw).replace(/^https?:\\/\\//, '').split(/[\\/?#]/)[0]; }
+        console.log(['[API]', feature].filter(Boolean).join(' ') + ' → ' + [sourceOverride, c.provider || '-', c.model || '-', host || '(无网址)'].filter(Boolean).join(' | '));
+    } catch (e) { }
+}`);
+}
+
+// ---- 自动消息提示词：让 AI 看上下文自己决定怎么发
+edit('www/js/modules/chat_ai.js', /function buildAutoMessageNotice\(chat, history, again\) \{/, () => 'function __oldBuildAutoMessageNotice(chat, history, again) {');
+add('www/js/modules/chat_ai.js', PORT_NOTICE);
+
+// ---- 匿名箱：跟随系统日夜间（不依赖全局夜间模式）
+{
+  const css = rd('www/ext/ohni.css');
+  const darkRules = css.split('\n').filter(l => l.indexOf('html[data-ui="dark"]') >= 0).map(l => l.split('html[data-ui="dark"]').join('html'));
+  add('www/ext/ohni.css', `/* ── 跟随系统日夜间 ── */
+@media (prefers-color-scheme: dark) {
+  #phone-screen { background: #121315 !important; color-scheme: dark; }
+  #ohni-root { --text-color: #d9dde0; --sh-text: #d9dde0; color: #d9dde0; }
+  #ohni-root .ohni-head, #ohni-root .ohni-scroll { background: transparent; }
+  .ohni-eyebrow, .ohni-label { color: #7b858a; }
+  .ohni-mini, .ohni-compose-bar { background: #1d1f22; border-color: #2c3034; color: #aab1b5; }
+${darkRules.map(l => '  ' + l).join('\n')}
+}`);
+}
+
+// ---- 新增功能的脚本 / 样式引用
+edit('www/index.html', /<\/head>/i, () => '<link rel="stylesheet" href="css/modules/phone_status.css">\n</head>');
+edit('www/index.html', /(<script src="js\/modules\/chat_ai_airdrop\.js"><\/script>)/, (m) => m + '\n    <script src="js/modules/chat_inline_photo.js"></script>');
+edit('www/index.html', /<\/body>/i, () => '<script src="js/modules/phone_status.js"></script>\n</body>');
+add('www/css/settings.css', `.feature-card { position: relative; }
+.fc-more { position: absolute; bottom: 8px; right: 8px; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 50%; background: rgba(0,0,0,.06); color: #4a4d54; display: none; align-items: center; justify-content: center; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.fc-more::after { content: ''; position: absolute; inset: -9px; }
+.fc-more svg { width: 13px; height: 13px; }
+.feature-card.is-on .fc-more { display: flex; }
+html[data-ui="dark"] .fc-more { background: #3a3d42; color: #e6e9ee; }`);
+
+// ---- 店铺名匹配（原 qzz 包的 shop_store.js；新包没有，补回来）
+if (!fs.existsSync('www/js/modules/shop_store.js')) {
+  wr('www/js/modules/shop_store.js', "// --- 店铺名匹配：商品放在什么店里卖，要和店的类型对得上 ---\n//   奶茶店(蜜雪冰城/茶百道…)只卖奶茶饮品；「xx商店/便利店」卖零食、瓶装饮料、泡面、水果、日用品等杂货，\n//   但不卖现做的饭；零食铺只卖零食；餐馆卖饭和面。同一件商品永远出现在同一家店。\n(function () {\n    const POOLS = {\n        milktea: ['蜜雪冰城', '茶百道', '古茗', '沪上阿姨', '霸王茶姬', '一点点', '喜茶', '奈雪的茶', '阿嬷手作茶铺', '鲜果摇摇茶', '茶里茶气', '半糖主义饮品'],\n        coffee:  ['瑞幸咖啡', '库迪咖啡', '山野咖啡·拾光店', '猫爪咖啡馆'],\n        store:   ['小确幸商店', '晴天便利商店', '夜猫子商行', '街角补给站', '木子家的小店', '喝了么优选', '全家便利店', '罗森便利店'],\n        snack:   ['嘎嘣脆零食铺', '馋嘴猫零食研究所', '小馋猫零食铺'],\n        fruit:   ['果然新鲜水果店', '甜心果切', '鲜果时光水果店'],\n        bakery:  ['麦香坊烘焙', '糖罐子甜品屋', '奶油小熊烘焙', '云朵蛋糕房', '雪域冰淇淋工坊'],\n        noodle:  ['毛大叔南昌拌粉', '老张记兰州拉面', '陈记潮汕牛肉粿条', '阿婆的小馄饨', '重庆小面·巷子里', '螺蛳粉研究所', '蜀香缘麻辣烫'],\n        rice:    ['黄焖鸡米饭·老店', '王姐家常小炒', '日日鲜寿司屋', '小确幸便当铺', '深夜食堂·烧鸟屋', '大碗饭堂', '隔壁老李盖浇饭'],\n        flower:  ['花间集花店', '晚风花坊', '一束光鲜花工作室'],\n        gadget:  ['极客岛数码', '电小二数码专营店', '咔哒键盘工坊', '像素森林数码'],\n        clothes: ['衣橱小姐·女装', '阿木潮牌店', '针织小铺', '好好穿衣服饰'],\n        pill:    ['同仁大药房·24h', '安心药房', '小白医药铺'],\n        gift:    ['拾光礼物工坊', '盲盒星球', '心动小物', '拾光礼品屋'],\n        general: ['小确幸杂货铺', '晴天百货', '街角补给站', '日常用品铺', '松果生活馆']\n    };\n    // 商品类别 -> 可以去哪些店铺池里挑（同一类别里再按名字稳定地挑一家）\n    const HOME = {\n        milktea: ['milktea'], coffee: ['coffee'], snack: ['store', 'snack'], pkgdrink: ['store'], instant: ['store'],\n        bakery: ['bakery'], fruit: ['fruit', 'store'], noodle: ['noodle'], rice: ['rice'],\n        flower: ['flower'], gadget: ['gadget'], clothes: ['clothes'], pill: ['pill'], gift: ['gift'], general: ['general']\n    };\n    // 商品名 -> 类别（越靠前越优先）\n    const ITEM_RULES = [\n        ['pill',    /药|维生素|感冒|口罩|创可贴|胶囊|冲剂|退烧|止痛/],\n        ['general', /面膜|牙膏|牙刷|纸巾|洗发|沐浴|毛巾|洗衣|垃圾袋|保温杯|雨伞|收纳|洗面奶|护手霜/],\n        ['flower',  /鲜花|花束|玫瑰|绿植|盆栽|向日葵|百合|康乃馨|郁金香|满天星|花(?!生|菜|椒|甲|胶|茶)/],\n        ['clothes', /衣|裙|裤|鞋|帽|袜|外套|围巾|卫衣|包包|手套|T恤/],\n        ['gadget',  /手机|耳机|充电|键盘|鼠标|相机|音箱|数据线|投影|手表|电池|台灯|小夜灯|电动|电子/],\n        ['gift',    /礼物|礼盒|玩偶|公仔|贺卡|摆件|香薰|挂件|盲盒|手办|钥匙扣/],\n        ['pkgdrink', /可乐|雪碧|汽水|[橙苹葡柚桃梨]汁|果汁|矿泉水|苏打水|气泡水|酸奶|牛奶|养乐多|椰子水|椰汁|运动饮料|能量饮料|饮料|啤酒|红牛|王老吉|凉茶|豆奶|燕麦奶|饮用水|纯净水|冰红茶|冰绿茶|东方树叶|茶π|无糖茶|瓶装|酒/],\n        ['milktea', /奶茶|奶盖|波波|啵啵|珍珠|芋泥|杨枝甘露|果茶|柠檬茶|多肉|红茶|绿茶|乌龙|茉莉|奶绿|甜筒|圣代|冰淇淋|柠檬水|冰沙|气泡茶|奶昔|茶(?!叶蛋)/],\n        ['coffee',  /咖啡|拿铁|美式|卡布|摩卡|馥芮白|澳白|冷萃/],\n        ['snack',   /零食|薯片|辣条|坚果|核桃|瓜子|巧克力|糖果|软糖|硬糖|棒棒糖|奶糖|水果糖|话梅|肉干|果冻|山楂|锅巴|爆米花|膨化|威化|海苔|鱿鱼丝|鸭脖|鸡爪|饼干|花生|开心果|腰果|蛋卷|牛轧糖|果脯|芒果干/],\n        ['instant', /方便面|泡面|自热|火腿肠|饭团|三明治|关东煮|茶叶蛋|速食|麦片|罐头|卤蛋|豆干|香肠/],\n        ['bakery',  /蛋糕|面包|甜点|甜品|可颂|泡芙|马卡龙|布丁|吐司|曲奇|蛋挞|慕斯|提拉米苏|甜甜圈|华夫|司康|贝果|烘焙|千层/],\n        ['fruit',   /水果|苹果|香蕉|橙|西瓜|草莓|芒果|葡萄|榴莲|车厘子|果切|荔枝|蓝莓|橘|桃|梨|柚|哈密瓜|樱桃|菠萝|猕猴桃|火龙果/],\n        ['noodle',  /粉|面|馄饨|饺|米线|麻辣烫|螺蛳|冒菜|抄手/],\n        ['rice',    /饭|粥|煲|盖浇|便当|寿司|烧鸟|串|汤|肉|鸡|鱼|排骨|汉堡|披萨|薯条|炒|烧|蒸|虾|蛋|菜|锅|饼|包子|馒头|煎|烤|卤|套餐|鸭|牛|羊|猪|腿|翅/]\n    ];\n    // 店名 -> 店铺类型\n    const SHOP_RULES = [\n        ['milktea', /蜜雪|茶百道|古茗|沪上阿姨|霸王茶姬|一点点|喜茶|奈雪|茶铺|茶饮|茶坊|奶茶|摇摇茶|半糖|茶/],\n        ['coffee',  /咖啡|coffee|cafe|瑞幸|库迪/i],\n        ['snack',   /零食|零嘴|坚果/],\n        ['fruit',   /水果|果切/],\n        ['bakery',  /烘焙|蛋糕|面包|甜品|冰淇淋|甜点|糕点/],\n        ['flower',  /花店|花坊|鲜花|花间/],\n        ['pill',    /药房|药店|医药/],\n        ['gadget',  /数码|键盘|电器/],\n        ['clothes', /服饰|女装|男装|潮牌|针织|衣橱/],\n        ['gift',    /礼物|盲盒|小物|礼品/],\n        ['store',   /商店|便利|超市|商行|杂货|百货|小卖部|补给站|生活馆|小店|优选|日用品/]\n    ];\n    // 每种店铺类型接受哪些商品类别\n    const ACCEPTS = {\n        milktea: ['milktea'], coffee: ['coffee', 'bakery'], snack: ['snack', 'pkgdrink'], fruit: ['fruit'], bakery: ['bakery'],\n        flower: ['flower'], pill: ['pill'], gadget: ['gadget'], clothes: ['clothes'], gift: ['gift'],\n        store: ['snack', 'pkgdrink', 'instant', 'fruit', 'bakery', 'general', 'gift'],\n        restaurant: ['noodle', 'rice']\n    };\n\n    function hash(s) { let h = 0; for (const ch of String(s)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; }\n    function classifyItem(name) {\n        const n = String(name || '');\n        for (const [c, re] of ITEM_RULES) if (re.test(n)) return c;\n        return 'general';\n    }\n    function classifyShop(name) {\n        const n = String(name || '');\n        for (const [c, re] of SHOP_RULES) if (re.test(n)) return c;\n        return 'restaurant';\n    }\n    function pickShop(itemName) {\n        const cat = classifyItem(itemName);\n        const homes = HOME[cat] || ['general'];\n        const h = hash(itemName);\n        const pool = POOLS[homes[h % homes.length]];\n        return pool[(h >>> 3) % pool.length];\n    }\n    // given 是 AI / 数据里已经给的店名：对得上就用，对不上（奶茶店卖零食、零食店卖饭）就换成合适的店\n    function resolveShop(itemName, given) {\n        const g = String(given || '').trim();\n        if (g) {\n            const accepted = ACCEPTS[classifyShop(g)] || [];\n            if (accepted.includes(classifyItem(itemName))) return g;\n        }\n        return pickShop(itemName);\n    }\n    window.ShopStore = { POOLS, classifyItem, classifyShop, pickShop, resolveShop };\n})();\n");
+}
+edit('www/js/modules/shop.js', /const shop = it\.shop \|\| pick\(SHOP_SHOPS, 0\);/, () => "const shop = (window.ShopStore ? window.ShopStore.resolveShop(it.name, it.shop) : (it.shop || pick(SHOP_SHOPS, 0)));");
+edit('www/index.html', /(<script src="js\/modules\/shop\.js"><\/script>)/, (m) => '<script src="js/modules/shop_store.js"></script>\n    ' + m);
