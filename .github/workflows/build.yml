@@ -101,6 +101,14 @@ jobs:
               fi
             done
 
+            # 移植功能：陪伴(phone_status) / 角色发图·照片传送(chat_inline_photo) / 新版隔空投送生图(chat_ai_airdrop)
+            for PF in phone_status.js chat_inline_photo.js chat_ai_airdrop.js; do
+              PF_SRC=$(find "$QQ_ROOT" -type f -name "$PF" | head -n 1)
+              [ -n "$PF_SRC" ] && cp "$PF_SRC" "www/js/modules/$PF"
+            done
+            PS_CSS=$(find "$QQ_ROOT" -type f -name "phone_status.css" | head -n 1)
+            [ -n "$PS_CSS" ] && mkdir -p www/css/modules && cp "$PS_CSS" "www/css/modules/phone_status.css"
+
             QQ_MOMENTS_CSS=$(find temp_qq -type f -name "moments.css" | head -n 1)
             [ -n "$QQ_MOMENTS_CSS" ] && cp "$QQ_MOMENTS_CSS" "www/ext/qq_moments.css"
 
@@ -1702,6 +1710,7 @@ jobs:
                 notes.push('【分享个人名片指令】：想把认识的朋友、同事或新角色推荐给对方加好友时，单独发一条：@@CARD|对方网名|性格与身份简介|开场招呼语@@');
                 notes.push('【发送文件指令】：想发文档、代码、笔记、备忘清单等文件给对方时，单独发一条：@@FILE|文件名.后缀|文件内容@@');
                 if (typeof window.healthPromptText === 'function') { var ht = window.healthPromptText(chat); if (ht) notes.push(ht); }
+                if (typeof window.phoneStatusPromptText === 'function') { try { var pst = window.phoneStatusPromptText(chat); if (pst) notes.push(pst); } catch (e) {} }
                 notes.push('【健康记录指令】：单独发 @@HEALTH|经期开始|YYYY-MM-DD@@ 或 @@HEALTH|经期结束|YYYY-MM-DD@@ 或 @@HEALTH|吃药|药名@@');
                 if (typeof window.calendarPromptText === 'function') { var ct = window.calendarPromptText(chat); if (ct) notes.push(ct); }
                 notes.push('【日历指令】：添加日程单独发 @@CAL|YYYY-MM-DD|日程标题@@');
@@ -5864,6 +5873,12 @@ jobs:
                 if (!panel || !grid) return;
 
                 var oldPause = document.getElementById('pause-ai-btn'); if (oldPause) oldPause.remove();
+                if (typeof stopAiReply === 'function') {
+                  var pauseBtn = document.createElement('div'); pauseBtn.className = 'expansion-item'; pauseBtn.id = 'pause-ai-btn'; pauseBtn.setAttribute('role', 'button'); pauseBtn.setAttribute('tabindex', '0'); pauseBtn.setAttribute('aria-label', '暂停回复调用');
+                  pauseBtn.innerHTML = '<div class="expansion-item-icon"><svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"> <path d="M12 21C10.22 21 8.47991 20.4722 6.99987 19.4832C5.51983 18.4943 4.36628 17.0887 3.68509 15.4442C3.0039 13.7996 2.82567 11.99 3.17294 10.2442C3.5202 8.49836 4.37737 6.89472 5.63604 5.63604C6.89472 4.37737 8.49836 3.5202 10.2442 3.17294C11.99 2.82567 13.7996 3.0039 15.4442 3.68509C17.0887 4.36628 18.4943 5.51943 19.4832 6.99987C20.4722 8.47991 21 10.22 21 12C21 14.387 20.0518 16.6761 18.364 18.364C16.6761 20.0518 14.387 21 12 21ZM12 4.5C10.5166 4.5 9.0666 4.93987 7.83323 5.76398C6.59986 6.58809 5.63856 7.75943 5.07091 9.12988C4.50325 10.5003 4.35473 12.0083 4.64411 13.4632C4.9335 14.918 5.64781 16.2544 6.6967 17.3033C7.7456 18.3522 9.08197 19.0665 10.5368 19.3559C11.9917 19.6453 13.4997 19.4968 14.8701 18.9291C16.2406 18.3614 17.4119 17.4001 18.236 16.1668C19.0601 14.9334 19.5 13.4834 19.5 12C19.5 10.0109 18.7098 8.10323 17.3033 6.6967C15.8968 5.29018 13.9891 4.5 12 4.5Z"/> <path d="M14.5 8H9.5C8.67157 8 8 8.67157 8 9.5V14.5C8 15.3284 8.67157 16 9.5 16H14.5C15.3284 16 16 15.3284 16 14.5V9.5C16 8.67157 15.3284 8 14.5 8Z"/> </svg></div><span class="expansion-item-name">暂停</span>';
+                  pauseBtn.addEventListener('click', function(e) { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); try { stopAiReply(); } catch (err) {} });
+                  grid.appendChild(pauseBtn);
+                }
                 var healthBtn = document.getElementById('health-btn');
                 if (healthBtn) { healthBtn.style.display = 'flex'; var hSvg = healthBtn.querySelector('svg'); if (hSvg) { hSvg.style.width = '24px'; hSvg.style.height = '24px'; } }
 
