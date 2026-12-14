@@ -266,7 +266,7 @@ const wr = (f, s) => fs.writeFileSync(f, s);
 
 // ---- 聊天设置 HTML：自动隔空投送卡 → 角色发图卡 + 陪伴卡；自动消息面板加安静时段；新增角色发图面板
 edit('www/js/modules/chat_settings_html.js', /<!-- 自动隔空投送 -->[\s\S]*?<div class="feature-card-desc">角色发图时自动接收<\/div>\s*<\/div>\s*<\/div>/, () => PORT_CARDS.trim());
-edit('www/js/modules/chat_settings_html.js', /(id="setting-auto-reply-interval"[^>]*>\s*<\/div>\s*<\/div>)/, (m) => m + '\n' + PORT_QH);
+edit('www/js/modules/chat_settings_html.js', /(id="setting-auto-reply-interval"[^>]*>\s*<\/div>\s*<\/div>)/, (m) => m + '\n' + PORT_QH.replace(/\s+$/, '') + '\n</div>');
 edit('www/js/modules/chat_settings_html.js', /<!-- 自动消息详细设置[^>]*-->/, (m) => PORT_PANEL + '\n' + m);
 
 // ---- 聊天设置 JS：开关展开面板 / 读取 / 保存
@@ -453,3 +453,26 @@ if (!fs.existsSync('www/js/modules/shop_store.js')) {
 }
 edit('www/js/modules/shop.js', /const shop = it\.shop \|\| pick\(SHOP_SHOPS, 0\);/, () => "const shop = (window.ShopStore ? window.ShopStore.resolveShop(it.name, it.shop) : (it.shop || pick(SHOP_SHOPS, 0)));");
 edit('www/index.html', /(<script src="js\/modules\/shop\.js"><\/script>)/, (m) => '<script src="js/modules/shop_store.js"></script>\n    ' + m);
+
+// ---- 陪伴页面：改成黑白（粉色全部转成灰阶；饱和的强调色变成深灰黑）
+{
+  const f = 'www/css/modules/phone_status.css';
+  let c = rd(f);
+  const mono = (r, g, b) => {
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+    const l = Math.round(0.299 * r + 0.587 * g + 0.114 * b);
+    if (mx - mn >= 45 && l >= 110 && l <= 235) return [44, 48, 51];
+    return [l, l, l];
+  };
+  c = c.replace(/#([0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b/g, (m, h) => {
+    if (h.length === 3) h = h.split('').map(x => x + x).join('');
+    const v = mono(parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16));
+    return '#' + v.map(x => x.toString(16).padStart(2, '0')).join('');
+  });
+  c = c.replace(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*(?:,\s*([\d.]+)\s*)?\)/g, (m, r, g, b, a) => {
+    const v = mono(+r, +g, +b);
+    return a === undefined ? 'rgb(' + v.join(',') + ')' : 'rgba(' + v.join(',') + ',' + a + ')';
+  });
+  c += '\n#ps-ov svg.ps-mascot, #ps-ov .ps-mascot { filter: grayscale(1) contrast(1.05); }\n';
+  wr(f, c);
+}
