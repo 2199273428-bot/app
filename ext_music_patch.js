@@ -2674,10 +2674,24 @@
     try { if (inp) inp.blur(); } catch (e) {}
     try { if (typeof isInMultiSelectMode !== 'undefined' && isInMultiSelectMode && typeof exitMultiSelectMode === 'function') exitMultiSelectMode(); } catch (e) {}
     try {
-      openChatRoom(g.chat.id, g.type); setTimeout(function () { if (window.__locateMsg) window.__locateMsg(msg.id); }, 600);
+      openChat(g); setTimeout(function () { if (window.__locateMsg) window.__locateMsg(msg.id); }, 600);
     } catch (e) {}
   }
-  function openChat(g) { try { openChatRoom(g.chat.id, g.type); } catch (e) {} }
+  function openChat(g) {
+    var err = null;
+    try { openChatRoom(g.chat.id, g.type); } catch (e) { err = e; }
+    // openChatRoom 在切换页面之前先画消息，画消息出错就会停在半路（白屏）；这里兜底强制切过去
+    setTimeout(function () {
+      var scr = document.getElementById('chat-room-screen');
+      if (!scr || scr.classList.contains('active')) { if (!err) return; }
+      try { currentChatId = g.chat.id; currentChatType = g.type; } catch (e) {}
+      try { switchScreen('chat-room-screen'); } catch (e) {}
+      try { currentPage = 1; renderMessages(false, true); } catch (e2) {
+        if (typeof showToast === 'function') showToast('部分消息显示失败：' + String((e2 && e2.message) || e2).slice(0, 40));
+      }
+    }, 350);
+    if (err && typeof console !== 'undefined') console.error(err);
+  }
 
   // ---------- 长按：转发 / 复制 ----------
   function press(el, onLong, onTap) {
