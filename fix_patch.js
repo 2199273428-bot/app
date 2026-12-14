@@ -427,11 +427,11 @@ add('www/js/modules/chat_ai.js', PORT_NOTICE);
   const darkRules = css.split('\n').filter(l => l.indexOf('html[data-ui="dark"]') >= 0).map(l => l.split('html[data-ui="dark"]').join('html'));
   add('www/ext/ohni.css', `/* ── 跟随系统日夜间 ── */
 @media (prefers-color-scheme: dark) {
-  #phone-screen { background: #121315 !important; color-scheme: dark; }
-  #ohni-root { --text-color: #d9dde0; --sh-text: #d9dde0; color: #d9dde0; }
-  #ohni-root .ohni-head, #ohni-root .ohni-scroll { background: transparent; }
-  .ohni-eyebrow, .ohni-label { color: #7b858a; }
-  .ohni-mini, .ohni-compose-bar { background: #1d1f22; border-color: #2c3034; color: #aab1b5; }
+  html #ohni-standalone-screen, html #phone-screen { background: #141516 !important; color-scheme: dark; --bg-color: #141516; --text-color: #e6e9ee; --global-title-color: #e6e9ee; --white-color: #e6e9ee; --kkt-icon-color: #e6e9ee; --func-icon-color: #e6e9ee; }
+  html #ohni-standalone-screen .app-header, html #ohni-standalone-screen .ohni-head, html #phone-screen .ohni-head { background: #141516 !important; color: #e6e9ee; border-color: #26292c; }
+  html #ohni-standalone-screen .ohni-scroll, html #ohni-standalone-screen .ohni-root { background: #141516; color: #e6e9ee; }
+  #ohni-root { color: #e6e9ee; }
+  .ohni-eyebrow, .ohni-label, .ohni-title-sub { color: #7b858a; }
 ${darkRules.map(l => '  ' + l).join('\n')}
 }`);
 }
