@@ -503,12 +503,6 @@
             triedInBatch = fastBatch;
             try {
                 const tasks = fastBatch.map(p => trySingleProvider(p, type, id, source, options));
-                if (type === 'search') {
-                    tasks.push(fallbackItunesSearch(id).then(itList => {
-                        if (!itList.length) throw new Error('empty');
-                        return { tracks: itList, provider: 'itunes', total: itList.length };
-                    }));
-                }
                 return await Promise.any(tasks);
             } catch (_) {}
             // 刚才并发试过且都失败的接口不再重复试（以前会再逐个等一遍超时）
@@ -820,6 +814,12 @@
             notifyChanged(false);
         });
         audio.addEventListener('timeupdate', () => {
+            if (!audio.paused && !audio.ended && audio.readyState >= 3 && ['paused', 'error'].includes(playerState.status) && currentTrack()) {
+                playerState.status = 'playing';
+                playerState.error = '';
+                ownMedia();
+                notifyChanged(false);
+            }
             libData().position = audio.currentTime || 0;
             if (Date.now() - checkpoint > 10000) {
                 checkpoint = Date.now();
@@ -956,8 +956,25 @@
         }
 
         try {
-            if (t._directUrl) {
-                await loadAudio(t._directUrl, options.resume ? libData().position : 0, token, signal);
+            const startPos = options.resume ? libData().position : 0;
+            // 判断是不是 30 秒试听：接口标了试听，或实际时长很短而歌曲本身很长
+            const isPreviewAudio = (info) => {
+                if (info && info.trial) return true;
+                const d = audio && audio.duration;
+                const exp = Number(t.duration) || 0;
+                return Number.isFinite(d) && d > 0 && d <= 45 && exp >= 80;
+            };
+            // 依次尝试：返回 true 表示已经在播完整版
+            const tryUrl = async (info, pos) => {
+                await loadAudio(info.url, pos, token, signal);
+                if (signal.aborted || token !== generation) return true;
+                return !isPreviewAudio(info);
+            };
+            let previewUrl = '';
+            const isItunes = /^it_/.test(String(t.id || '')) || t.provider === 'itunes';
+
+            if (t._directUrl && !isItunes) {
+                await loadAudio(t._directUrl, startPos, token, signal);
                 loadedKey = t.key;
             } else if (t.platform === 'local') {
                 const asset = await hostAssets.get(t.assetId);
@@ -965,34 +982,74 @@
                 const blob = await (await fetch(asset.data)).blob();
                 if (signal.aborted) return;
                 objectUrl = URL.createObjectURL(blob);
-                await loadAudio(objectUrl, options.resume ? libData().position : 0, token, signal);
+                await loadAudio(objectUrl, startPos, token, signal);
                 loadedKey = t.key;
             } else {
                 let played = false;
-                try {
-                    const result = await MusicProviders.run('url', t.id, t.platform, { signal });
-                    if (signal.aborted || token !== generation) return;
-                    await loadAudio(result.url, options.resume ? libData().position : 0, token, signal);
-                    loadedKey = t.key;
-                    played = true;
-                } catch (firstErr) {
-                    if (signal.aborted || token !== generation || firstErr.name === 'NotAllowedError') throw firstErr;
+                let firstProvider = '';
+                if (isItunes && t._directUrl) previewUrl = t._directUrl;
+
+                if (!isItunes) {
+                    try {
+                        const result = await MusicProviders.run('url', t.id, t.platform, { signal });
+                        if (signal.aborted || token !== generation) return;
+                        firstProvider = result.provider || '';
+                        if (await tryUrl(result, startPos)) {
+                            loadedKey = t.key;
+                            played = true;
+                        } else {
+                            previewUrl = previewUrl || result.url;
+                        }
+                    } catch (firstErr) {
+                        if (signal.aborted || token !== generation || firstErr.name === 'NotAllowedError') throw firstErr;
+                    }
+
+                    // 拿到的是 30 秒试听：换别的接口再试同一首
+                    if (!played && previewUrl) {
+                        const others = MusicProviders.all().filter(p => (p.sources || []).includes(t.platform) && p.id !== firstProvider).slice(0, 4);
+                        for (const p of others) {
+                            if (signal.aborted || token !== generation) return;
+                            try {
+                                const r = await MusicProviders.run('url', t.id, t.platform, { signal, only: true, provider: p.id });
+                                if (await tryUrl(r, 0)) { loadedKey = t.key; played = true; break; }
+                            } catch (e2) {
+                                if (e2.name === 'AbortError' || signal.aborted || token !== generation) throw e2;
+                            }
+                        }
+                    }
                 }
 
+                // 还没有完整版：按歌名搜其他平台
                 if (!played) {
                     const altRes = await MusicProviders.run('search', `${t.name} ${t.artist}`, 'kuwo', { page: 1, signal }).catch(() => null);
-                    const altTrack = altRes?.tracks?.[0];
-                    if (altTrack && altTrack._directUrl) {
-                        await loadAudio(altTrack._directUrl, 0, token, signal);
-                        loadedKey = t.key;
-                        played = true;
-                    } else if (altTrack) {
-                        const altUrl = await MusicProviders.run('url', altTrack.id, altTrack.platform, { signal });
-                        await loadAudio(altUrl.url, 0, token, signal);
-                        loadedKey = t.key;
-                        played = true;
-                        if (!playerState.lyric.length) void fetchLyrics(t, altTrack);
+                    const altList = (altRes?.tracks || []).filter(x => x && x.provider !== 'itunes' && !/^it_/.test(String(x.id || ''))).slice(0, 3);
+                    for (const altTrack of altList) {
+                        if (signal.aborted || token !== generation) return;
+                        try {
+                            if (altTrack._directUrl) {
+                                if (await tryUrl({ url: altTrack._directUrl }, 0)) { loadedKey = t.key; played = true; break; }
+                            } else {
+                                const altUrl = await MusicProviders.run('url', altTrack.id, altTrack.platform, { signal });
+                                if (await tryUrl(altUrl, 0)) {
+                                    loadedKey = t.key;
+                                    played = true;
+                                    if (!playerState.lyric.length) void fetchLyrics(t, altTrack);
+                                    break;
+                                }
+                                previewUrl = previewUrl || altUrl.url;
+                            }
+                        } catch (e3) {
+                            if (e3.name === 'AbortError' || signal.aborted || token !== generation) throw e3;
+                        }
                     }
+                }
+
+                // 实在找不到完整版：播试听版，并提示一下
+                if (!played && previewUrl) {
+                    await loadAudio(previewUrl, 0, token, signal);
+                    loadedKey = t.key;
+                    played = true;
+                    if (typeof showToast === 'function') showToast('这首只找到 30 秒试听版');
                 }
                 if (!played) throw new Error('当前节点暂无可用音频流');
             }
@@ -3192,7 +3249,7 @@ ${wbSnippet}${cotSnippet}${mem404 ? `【你们在微信(404)近期的聊天记�
         if (!floatEl) return;
         const cur = MusicPlayer.current();
         const isPlaying = ['playing', 'buffering'].includes(MusicPlayer.state.status);
-        const visible = !!ui.hasEnteredMusic && !!cur && !screenEl.classList.contains('active') && ['playing', 'paused', 'buffering'].includes(MusicPlayer.state.status);
+        const visible = !!ui.hasEnteredMusic && !!cur && !screenEl.classList.contains('active') && ['playing', 'paused', 'buffering', 'loading', 'error'].includes(MusicPlayer.state.status);
         if (!visible) {
             floatEl.hidden = true;
             floatEl.style.display = 'none';
@@ -3352,6 +3409,7 @@ ${wbSnippet}${cotSnippet}${mem404 ? `【你们在微信(404)近期的聊天记�
                 if (moveY > 10) {
                     hasDragged = true;
                     ui.lyricScrolling = true;
+                    ui.lyricLastTouch = Date.now();
                     clearTimeout(lyricScrollTimer);
                     updateCenterLyric();
                     if (!screenEl.querySelector('.mp-lyric-seek-guide')) {
@@ -3368,6 +3426,7 @@ ${wbSnippet}${cotSnippet}${mem404 ? `【你们在微信(404)近期的聊天记�
             }, { passive: true });
             lrcBox.addEventListener('scroll', () => {
                 if (!ui.lyricScrolling) return;
+                ui.lyricLastTouch = Date.now();
                 updateCenterLyric();
                 clearTimeout(lyricScrollTimer);
                 lyricScrollTimer = setTimeout(() => {
@@ -4182,6 +4241,23 @@ ${wbSnippet}${cotSnippet}${mem404 ? `【你们在微信(404)近期的聊天记�
             if (fillEl) fillEl.style.width = `${pct}%`;
             if (thumbEl) thumbEl.style.left = `${pct}%`;
 
+            if (ui.playerMode === 'lyrics') {
+                // 自愈 1：手指拖动后没触发滚动事件，"拖动中"状态卡住会让歌词永远不再自动滚动
+                if (ui.lyricScrolling && Date.now() - (ui.lyricLastTouch || 0) > 3500) {
+                    ui.lyricScrolling = false;
+                    ui.lyricTargetIdx = -1;
+                    screenEl.querySelector('.mp-lyric-seek-guide')?.remove();
+                }
+                // 自愈 2：歌词是后来才加载到的，页面上还是空的，重画一次
+                const lyAll = MusicPlayer.state.lyric;
+                const boxAll = document.getElementById('ovo-lumen-lyrics');
+                if (boxAll && lyAll.length && boxAll.querySelectorAll('.mp-lyric-line').length !== lyAll.length
+                    && Date.now() - (ui.lyricRebuildAt || 0) > 2000) {
+                    ui.lyricRebuildAt = Date.now();
+                    renderApp();
+                    return;
+                }
+            }
             if (ui.playerMode === 'lyrics' && Date.now() >= ui.lyricSeekLockUntil) {
                 const lyrics = MusicPlayer.state.lyric;
                 const effectivePos = pos + MusicPlayer.state.lyricOffset + 0.25;
@@ -4199,7 +4275,18 @@ ${wbSnippet}${cotSnippet}${mem404 ? `【你们在微信(404)近期的聊天记�
                         changed = true;
                     }
                 });
-                if (changed) syncLyricsAutoScroll(false);
+                if (changed) {
+                    syncLyricsAutoScroll(false);
+                } else if (!ui.lyricScrolling && Date.now() - (ui.lyricResyncAt || 0) > 1500) {
+                    // 自愈 3：高亮的那句不在中间（滚动被打断过），拉回来
+                    ui.lyricResyncAt = Date.now();
+                    const bx = document.getElementById('ovo-lumen-lyrics');
+                    const ac = bx && bx.querySelector('.mp-lyric-line[data-active]');
+                    if (ac && bx.clientHeight > 0) {
+                        const off = (ac.getBoundingClientRect().top + ac.offsetHeight / 2) - (bx.getBoundingClientRect().top + bx.clientHeight / 2);
+                        if (Math.abs(off) > bx.clientHeight * 0.25) syncLyricsAutoScroll(false);
+                    }
+                }
             }
         });
 
