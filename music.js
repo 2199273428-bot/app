@@ -672,43 +672,149 @@
     });
     const basename = name => name.replace(/\.[^.]+$/, '').toLowerCase();
 
+    // 读文本：优先 UTF-8，不行再按 GBK（国内 .lrc 经常是 GBK 编码）
+    async function readTextSmart(file) {
+        const buf = await file.arrayBuffer();
+        try { return new TextDecoder('utf-8', { fatal: true }).decode(buf); } catch (_) {}
+        try { return new TextDecoder('gb18030').decode(buf); } catch (_) {}
+        return new TextDecoder('utf-8').decode(buf);
+    }
+
+    // 读 mp3 的 ID3v2 标签：歌名 / 歌手 / 专辑 / 内嵌封面
+    async function readId3(file) {
+        try {
+            if (!/\.mp3$/i.test(file.name)) return null;
+            const head = new Uint8Array(await file.slice(0, 10).arrayBuffer());
+            if (String.fromCharCode(head[0], head[1], head[2]) !== 'ID3') return null;
+            const ver = head[3];
+            if (ver !== 3 && ver !== 4) return null;
+            const size = (head[6] << 21) | (head[7] << 14) | (head[8] << 7) | head[9];
+            if (size <= 0 || size > 12 * 1024 * 1024) return null;
+            const buf = new Uint8Array(await file.slice(10, 10 + size).arrayBuffer());
+            const dec = (bytes, enc) => {
+                try {
+                    if (enc === 1) {
+                        const be = bytes[0] === 0xFE && bytes[1] === 0xFF;
+                        const hasBom = bytes[0] === 0xFF || bytes[0] === 0xFE;
+                        return new TextDecoder(be ? 'utf-16be' : 'utf-16le').decode(hasBom ? bytes.subarray(2) : bytes);
+                    }
+                    if (enc === 2) return new TextDecoder('utf-16be').decode(bytes);
+                    if (enc === 3) return new TextDecoder('utf-8').decode(bytes);
+                    let hi = false;
+                    for (let i = 0; i < bytes.length; i++) if (bytes[i] > 127) { hi = true; break; }
+                    return new TextDecoder(hi ? 'gb18030' : 'latin1').decode(bytes);
+                } catch (_) { return ''; }
+            };
+            const out = {};
+            let pos = 0;
+            while (pos + 10 <= buf.length) {
+                const id = String.fromCharCode(buf[pos], buf[pos + 1], buf[pos + 2], buf[pos + 3]);
+                if (!/^[A-Z0-9]{4}$/.test(id)) break;
+                const fsz = ver === 4
+                    ? ((buf[pos + 4] << 21) | (buf[pos + 5] << 14) | (buf[pos + 6] << 7) | buf[pos + 7])
+                    : (buf[pos + 4] * 16777216 + (buf[pos + 5] << 16) + (buf[pos + 6] << 8) + buf[pos + 7]);
+                pos += 10;
+                if (fsz <= 0 || pos + fsz > buf.length) break;
+                const fr = buf.subarray(pos, pos + fsz);
+                pos += fsz;
+                if (id === 'TIT2' || id === 'TPE1' || id === 'TALB') {
+                    const v = dec(fr.subarray(1), fr[0]).replace(/\0/g, '').trim();
+                    if (v) out[id === 'TIT2' ? 'title' : id === 'TPE1' ? 'artist' : 'album'] = v;
+                } else if (id === 'APIC' && !out.cover) {
+                    let p = 1;
+                    while (p < fr.length && fr[p] !== 0) p++;
+                    const mime = String.fromCharCode.apply(null, fr.subarray(1, p)) || 'image/jpeg';
+                    p += 2;
+                    if (fr[0] === 1 || fr[0] === 2) {
+                        while (p + 1 < fr.length && !(fr[p] === 0 && fr[p + 1] === 0)) p += 2;
+                        p += 2;
+                    } else {
+                        while (p < fr.length && fr[p] !== 0) p++;
+                        p += 1;
+                    }
+                    const img = fr.subarray(p);
+                    if (img.length > 200 && img.length < 1.5 * 1024 * 1024) {
+                        out.cover = await readFileAsDataUrl(new Blob([img], { type: /^image\//.test(mime) ? mime : 'image/jpeg' }));
+                    }
+                }
+            }
+            return out;
+        } catch (_) { return null; }
+    }
+
+    // 读时长（秒），读不到返回 0
+    function probeDuration(file) {
+        return new Promise(resolve => {
+            try {
+                const a = new Audio();
+                const u = URL.createObjectURL(file);
+                let tm = 0;
+                const done = v => { clearTimeout(tm); try { URL.revokeObjectURL(u); } catch (_) {} resolve(v); };
+                tm = setTimeout(() => done(0), 4000);
+                a.preload = 'metadata';
+                a.onloadedmetadata = () => done(Number.isFinite(a.duration) ? a.duration : 0);
+                a.onerror = () => done(0);
+                a.src = u;
+            } catch (_) { resolve(0); }
+        });
+    }
+
     async function importFiles(files) {
         const selected = [...files];
-        const lyrics = new Map(), covers = new Map();
+        const lyrics = new Map(), covers = new Map(), skipped = [];
         let count = 0;
         for (const file of selected) {
-            if (/\.lrc$/i.test(file.name)) {
-                if (file.size > 300000) throw new Error('歌词文件不能超过 300KB');
-                lyrics.set(basename(file.name), await file.text());
-            }
-            if (/\.(png|jpe?g|webp)$/i.test(file.name)) {
-                if (file.size > 2000000) throw new Error('封面不能超过 2MB');
-                covers.set(basename(file.name), await readFileAsDataUrl(file));
-            }
+            try {
+                if (/\.lrc$/i.test(file.name)) {
+                    if (file.size > 300000) { skipped.push(`${file.name}（歌词超过 300KB）`); continue; }
+                    lyrics.set(basename(file.name), await readTextSmart(file));
+                }
+                if (/\.(png|jpe?g|webp)$/i.test(file.name)) {
+                    if (file.size > 2000000) { skipped.push(`${file.name}（封面超过 2MB）`); continue; }
+                    covers.set(basename(file.name), await readFileAsDataUrl(file));
+                }
+            } catch (_) { skipped.push(file.name); }
         }
+        const audioFiles = selected.filter(f => /^audio\//i.test(f.type) || /\.(mp3|m4a|wav|ogg|flac|aac|opus)$/i.test(f.name));
+        // 歌词/封面按文件名配对；文件名对不上但只选了一首歌和一个文件时，也自动配上
+        const pick = (map, stem) => {
+            if (map.has(stem)) return map.get(stem);
+            for (const [k, v] of map) if (k && stem && (k.includes(stem) || stem.includes(k))) return v;
+            return audioFiles.length === 1 && map.size === 1 ? [...map.values()][0] : undefined;
+        };
         const assets = [], items = [];
-        for (const file of selected.filter(f => /^audio\//i.test(f.type) || /\.(mp3|m4a|wav|ogg|flac|aac|opus)$/i.test(f.name))) {
-            if (file.size > 35 * 1024 * 1024) throw new Error(`${file.name} 超过 35MB`);
-            const id = uid(), stem = basename(file.name), parts = file.name.replace(/\.[^.]+$/, '').split(' - ');
-            let encoded = await readFileAsDataUrl(file);
-            if (encoded.startsWith('data:application/octet-stream') || encoded.startsWith('data:;')) {
-                const ext = file.name.split('.').pop().toLowerCase();
-                const mime = ({ mp3: 'mpeg', m4a: 'mp4', wav: 'wav', flac: 'flac', ogg: 'ogg', opus: 'ogg', aac: 'aac' })[ext] || 'mpeg';
-                encoded = encoded.replace(/^data:[^;]*;/, `data:audio/${mime};`);
+        for (const file of audioFiles) {
+            if (file.size > 60 * 1024 * 1024) { skipped.push(`${file.name}（超过 60MB）`); continue; }
+            try {
+                const id = uid(), stem = basename(file.name), parts = file.name.replace(/\.[^.]+$/, '').split(' - ');
+                const tag = await readId3(file);
+                const duration = await probeDuration(file);
+                let encoded = await readFileAsDataUrl(file);
+                if (encoded.startsWith('data:application/octet-stream') || encoded.startsWith('data:;')) {
+                    const ext = file.name.split('.').pop().toLowerCase();
+                    const mime = ({ mp3: 'mpeg', m4a: 'mp4', wav: 'wav', flac: 'flac', ogg: 'ogg', opus: 'ogg', aac: 'aac' })[ext] || 'mpeg';
+                    encoded = encoded.replace(/^data:[^;]*;/, `data:audio/${mime};`);
+                }
+                assets.push({ id, data: encoded, name: file.name });
+                const fromName = parts.length > 1;
+                items.push(OVOMusicCore.track({
+                    id,
+                    assetId: id,
+                    platform: 'local',
+                    name: fromName ? parts.slice(1).join(' - ') : (tag?.title || parts[0]),
+                    artist: fromName ? parts[0] : (tag?.artist || '本地音乐'),
+                    album: tag?.album || '',
+                    duration,
+                    cover: pick(covers, stem) || tag?.cover || '',
+                    lyric: pick(lyrics, stem) || ''
+                }));
+                count++;
+            } catch (err) {
+                skipped.push(`${file.name}（读取失败）`);
             }
-            assets.push({ id, data: encoded, name: file.name });
-            items.push(OVOMusicCore.track({
-                id,
-                assetId: id,
-                platform: 'local',
-                name: parts.length > 1 ? parts.slice(1).join(' - ') : parts[0],
-                artist: parts.length > 1 ? parts[0] : '本地音乐',
-                cover: covers.get(stem),
-                lyric: lyrics.get(stem) || ''
-            }));
-            count++;
         }
-        if (!items.length) throw new Error('请选择音频文件');
+        importFiles.lastSkipped = skipped;
+        if (!items.length) throw new Error(skipped.length ? `没有可导入的歌曲：${skipped.slice(0, 2).join('、')}` : '请选择音频文件');
         const next = OVOMusicCore.planImport(libData(), { tracks: items }).library;
         if (assets.length) await hostAssets.bulkPut(assets);
         db.musicLibrary = next;
@@ -1019,27 +1125,46 @@
                     }
                 }
 
-                // 还没有完整版：按歌名搜其他平台
+                // 还没有完整版（常见于 VIP 歌曲）：按歌名在其他平台里找同一首
                 if (!played) {
-                    const altRes = await MusicProviders.run('search', `${t.name} ${t.artist}`, 'kuwo', { page: 1, signal }).catch(() => null);
-                    const altList = (altRes?.tracks || []).filter(x => x && x.provider !== 'itunes' && !/^it_/.test(String(x.id || ''))).slice(0, 3);
-                    for (const altTrack of altList) {
+                    const norm = x => String(x || '').toLowerCase().replace(/[\s()（）\[\]【】《》·\-_,，.。!！?？'"~]/g, '');
+                    const tn = norm(t.name), ta = norm(t.artist);
+                    const artistTokens = String(t.artist || '').split(/[\/&、,，;；+]|feat\.?/i).map(norm).filter(Boolean);
+                    const sameSong = x => {
+                        const xn = norm(x.name);
+                        if (!xn || !tn || !(xn.includes(tn) || tn.includes(xn))) return false;
+                        const xa = norm(x.artist);
+                        if (xa && ta && !(xa.includes(ta) || ta.includes(xa) || artistTokens.some(k => xa.includes(k)))) return false;
+                        const dx = Number(x.duration) || 0, dt = Number(t.duration) || 0;
+                        if (dx > 0 && dt > 0 && Math.abs(dx - dt) > 15) return false;
+                        return true;
+                    };
+                    const sources = ['kuwo', 'kugou', 'tencent', 'netease', 'joox', 'bilibili'].filter(sr => sr !== t.platform);
+                    let attempts = 0;
+                    for (const sr of sources) {
+                        if (played || attempts >= 8) break;
                         if (signal.aborted || token !== generation) return;
-                        try {
-                            if (altTrack._directUrl) {
-                                if (await tryUrl({ url: altTrack._directUrl }, 0)) { loadedKey = t.key; played = true; break; }
-                            } else {
-                                const altUrl = await MusicProviders.run('url', altTrack.id, altTrack.platform, { signal });
-                                if (await tryUrl(altUrl, 0)) {
-                                    loadedKey = t.key;
-                                    played = true;
-                                    if (!playerState.lyric.length) void fetchLyrics(t, altTrack);
-                                    break;
+                        const altRes = await MusicProviders.run('search', `${t.name} ${t.artist}`, sr, { page: 1, signal }).catch(() => null);
+                        const altList = (altRes?.tracks || []).filter(x => x && x.provider !== 'itunes' && !/^it_/.test(String(x.id || '')) && sameSong(x)).slice(0, 2);
+                        for (const altTrack of altList) {
+                            if (signal.aborted || token !== generation) return;
+                            attempts++;
+                            try {
+                                if (altTrack._directUrl) {
+                                    if (await tryUrl({ url: altTrack._directUrl }, 0)) { loadedKey = t.key; played = true; break; }
+                                } else {
+                                    const altUrl = await MusicProviders.run('url', altTrack.id, altTrack.platform || sr, { signal });
+                                    if (await tryUrl(altUrl, 0)) {
+                                        loadedKey = t.key;
+                                        played = true;
+                                        if (!playerState.lyric.length) void fetchLyrics(t, altTrack);
+                                        break;
+                                    }
+                                    previewUrl = previewUrl || altUrl.url;
                                 }
-                                previewUrl = previewUrl || altUrl.url;
+                            } catch (e3) {
+                                if (e3.name === 'AbortError' || signal.aborted || token !== generation) throw e3;
                             }
-                        } catch (e3) {
-                            if (e3.name === 'AbortError' || signal.aborted || token !== generation) throw e3;
                         }
                     }
                 }
@@ -3124,7 +3249,7 @@ ${wbSnippet}${cotSnippet}${mem404 ? `【你们在微信(404)近期的聊天记�
                 <option value="999" ${s.quality >= 740 ? 'selected' : ''}>无损音质（可用时）</option>
             </select>
             <button type="button" class="music-opt-row" data-act="import-link-modal">通过网易云 / QQ 音乐链接导入歌单</button>
-            <button type="button" class="music-opt-row" data-act="import-local-files">导入本地音频文件 (.mp3 / .flac / .lrc)</button>
+            <button type="button" class="music-opt-row" data-act="import-local-files">导入本地音频 (可同时选 .mp3 / .flac / .lrc / 封面图)</button>
             <button type="button" class="music-opt-row" data-act="export-json">导出音乐库备份 (.json)</button>
         `);
     }
@@ -4143,14 +4268,13 @@ ${wbSnippet}${cotSnippet}${mem404 ? `【你们在微信(404)近期的聊天记�
             } else if (act === 'import-local-files') {
                 const inp = document.createElement('input');
                 inp.type = 'file';
-                inp.accept = 'audio/*,.mp3,.m4a,.flac,.wav,.lrc';
-                inp.multiple = true;
+                inp.multiple = true;   // 不设置 accept：iOS 会把不认识的 .lrc 灰掉，导致选不了歌词
                 inp.onchange = async () => {
                     if (!inp.files?.length) return;
                     try {
                         const n = await importFiles(inp.files);
                         closeSheet();
-                        showToastMsg(`已导入 ${n} 首本地歌曲`);
+                        showToastMsg(`已导入 ${n} 首本地歌曲` + ((importFiles.lastSkipped || []).length ? `，跳过 ${(importFiles.lastSkipped || []).length} 个：${importFiles.lastSkipped[0]}` : ''));
                     } catch (err) {
                         showToastMsg(err.message || '导入失败');
                     }
