@@ -553,3 +553,34 @@ edit('www/js/modules/chat_ai_prompt.js',
 edit('www/js/modules/chat_ai_prompt.js',
   /不要连续重复发送同一表情/,
   function (m) { return '列表里括号内是该表情的用法说明（只在你选表情时参考语气，发送时只写名称，不要带括号）。' + m; });
+
+// ===== 带透明的 PNG/WebP 上传后不再被填白/变黑：有透明就保存成 PNG =====
+edit('www/js/utils.js',
+  /if \(file\.type === 'image\/png'\) \{\s*ctx\.fillStyle = '#FFFFFF';\s*ctx\.fillRect\(0, 0, width, height\);\s*\}\s*ctx\.drawImage\(img, 0, 0, width, height\);/,
+  function () {
+    return `if (/png|webp/.test(file.type || '')) {
+                    ctx.drawImage(img, 0, 0, width, height);
+                    let hasAlpha = false;
+                    try {
+                        const px = ctx.getImageData(0, 0, width, height).data;
+                        for (let k = 3; k < px.length; k += 4) { if (px[k] < 250) { hasAlpha = true; break; } }
+                    } catch (e) {}
+                    if (hasAlpha) { resolve(canvas.toDataURL('image/png')); return; }
+                    ctx.clearRect(0, 0, width, height);
+                }
+                if (file.type === 'image/png') {
+                    ctx.fillStyle = '#FFFFFF';
+                    ctx.fillRect(0, 0, width, height);
+                }
+
+                ctx.drawImage(img, 0, 0, width, height);`;
+  });
+
+// ===== 开屏防闪：样式没加载完之前先不显示页面（最多等 2.5 秒）=====
+edit('www/index.html',
+  /<head[^>]*>/,
+  function (m) {
+    return m + `
+<style id="uwu-boot-guard">html{background:#f5f5f5}@media (prefers-color-scheme: dark){html{background:#141516}}body{opacity:0}</style>
+<script>(function(){var done=false;function show(){if(done)return;done=true;var g=document.getElementById('uwu-boot-guard');if(g)g.parentNode.removeChild(g);}window.addEventListener('load',function(){setTimeout(show,400);});setTimeout(show,2500);})();</script>`;
+  });
