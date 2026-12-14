@@ -1240,10 +1240,60 @@
     });
   }
 
+  // 图片：弹出预览层，长按图片即可「存储到照片」；也可以点按钮走分享面板
+  function showImageSaveOverlay(href, name) {
+    return toBlob(href).then(function (blob) {
+      return new Promise(function (resolve, reject) {
+        var fr = new FileReader();
+        fr.onload = function () { resolve(String(fr.result)); };
+        fr.onerror = function () { reject(fr.error); };
+        fr.readAsDataURL(blob);
+      });
+    }).then(function (dataUrl) {
+      var old = document.getElementById('ext-img-save-ov'); if (old) old.remove();
+      var ov = document.createElement('div');
+      ov.id = 'ext-img-save-ov';
+      ov.style.cssText = 'position:fixed;left:0;top:0;right:0;bottom:0;z-index:200000;background:rgba(0,0,0,.88);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;box-sizing:border-box;';
+      var img = document.createElement('img');
+      img.src = dataUrl; img.alt = name || '';
+      img.style.cssText = 'max-width:86%;max-height:62%;object-fit:contain;border-radius:10px;-webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto;';
+      var tip = document.createElement('div');
+      tip.textContent = '长按图片，选择「存储到照片」';
+      tip.style.cssText = 'color:#fff;font-size:15px;margin-top:18px;text-align:center;';
+      var row = document.createElement('div');
+      row.style.cssText = 'display:flex;gap:12px;margin-top:18px;';
+      function mk(label, primary, fn) {
+        var b = document.createElement('button');
+        b.textContent = label; b.type = 'button';
+        b.style.cssText = 'border:0;border-radius:12px;padding:11px 22px;font-size:15px;font-weight:600;' + (primary ? 'background:#fff;color:#111;' : 'background:rgba(255,255,255,.18);color:#fff;');
+        b.addEventListener('click', fn);
+        return b;
+      }
+      row.appendChild(mk('分享 / 存到文件', true, function () {
+        saveAndShare(href, name).catch(function (e) {
+          var msg = String((e && e.message) || e || '');
+          if (/cancel/i.test(msg)) return;
+          toast('分享失败，请长按图片保存');
+        });
+      }));
+      row.appendChild(mk('关闭', false, function () { ov.remove(); }));
+      ov.appendChild(img); ov.appendChild(tip); ov.appendChild(row);
+      document.body.appendChild(ov);
+    });
+  }
+
   var origClick = HTMLAnchorElement.prototype.click;
   HTMLAnchorElement.prototype.click = function () {
     var a = this, name = a.getAttribute('download');
     if (name !== null && isNative() && /^(blob:|data:)/.test(a.href || '')) {
+      var isImg = /\.(png|jpe?g|webp|gif)$/i.test(name || a.download || '') || /^data:image\//.test(a.href || '') || (blobMap[a.href] && /^image\//.test(blobMap[a.href].type || ''));
+      if (isImg) {
+        showImageSaveOverlay(a.href, name || a.download).catch(function (e) {
+          console.warn('图片预览失败:', e);
+          saveAndShare(a.href, name || a.download).catch(function (e2) { toast('保存失败：' + String((e2 && e2.message) || e2 || '').slice(0, 40)); });
+        });
+        return;
+      }
       if (Date.now() < shareBusyUntil) { toast('上一个保存还没完成，请稍等'); return; }
       saveAndShare(a.href, name || a.download).catch(function (e) {
         var msg = String((e && e.message) || e || '');
@@ -3066,7 +3116,6 @@
           if (sig.aborted) throw err;
           window.__webFetchBad[origin] = 1;
           mode = 'native-fallback';
-          try { if (typeof showToast === 'function') showToast('接口不允许跨域，已改用原生通道（暂停无法断开请求）'); } catch (e1) {}
           return of.apply(self, args);
         });
       } else {
@@ -3075,11 +3124,6 @@
       if (!hasSig) return p;
       return new Promise(function (resolve, reject) {
         function onAbort() {
-          try {
-            if (typeof showToast === 'function') {
-              showToast(mode === 'web' ? '已断开请求' : '已停止显示，但该通道无法断开请求');
-            }
-          } catch (e2) {}
           var err;
           try { err = new DOMException('The operation was aborted.', 'AbortError'); }
           catch (e) { err = new Error('The operation was aborted.'); err.name = 'AbortError'; }
