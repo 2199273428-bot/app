@@ -2751,3 +2751,15 @@ body.dark-mode .music-float .music-float-close-btn {
     from { transform: translateY(100%); }
     to { transform: translateY(0); }
 }
+
+/* 迷你播放条：圆环里的播放/暂停图标居中（行内 svg 有基线间隙，会偏上） */
+.music-pill-ring-btn #ovo-pill-play-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    line-height: 0;
+    position: relative;
+}
+.music-pill-ring-btn #ovo-pill-play-icon svg { display: block; }
