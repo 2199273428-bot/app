@@ -3017,13 +3017,32 @@
 // 暂停回复：iOS 打包后 fetch 走原生网络层，AbortController 不一定能打断请求；
 // 这里让带 signal 的 fetch 在被中止时立刻 reject，暂停按钮才会真的有反应。
 (function () {
+  window.__webFetchBad = window.__webFetchBad || {};
   function wrapFetch() {
     var of = window.fetch;
     if (typeof of !== 'function' || of.__abortRace) return;
     var w = function (input, init) {
-      var p = of.apply(this, arguments);
       var sig = init && init.signal;
-      if (!sig || typeof sig.addEventListener !== 'function') return p;
+      var self = this, args = arguments, p;
+      var hasSig = !!(sig && typeof sig.addEventListener === 'function');
+      var webFetch = window.CapacitorWebFetch;
+      var origin = '';
+      if (hasSig && typeof webFetch === 'function') {
+        try { origin = new URL(typeof input === 'string' ? input : (input && input.url) || '', location.href).origin; } catch (e0) {}
+      }
+      if (hasSig && origin && typeof webFetch === 'function' && !window.__webFetchBad[origin]) {
+        // 带取消信号的请求（AI 调用）先走 WebView 自带 fetch：它支持真正取消；
+        // 如果被跨域等拦住，就记下这个站点，改回原来的原生网络。
+        p = webFetch.call(window, input, init).catch(function (err) {
+          if (err && err.name === 'AbortError') throw err;
+          if (sig.aborted) throw err;
+          window.__webFetchBad[origin] = 1;
+          return of.apply(self, args);
+        });
+      } else {
+        p = of.apply(self, args);
+      }
+      if (!hasSig) return p;
       return new Promise(function (resolve, reject) {
         function onAbort() {
           var err;
