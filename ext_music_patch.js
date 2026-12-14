@@ -3027,16 +3027,20 @@
       var hasSig = !!(sig && typeof sig.addEventListener === 'function');
       var webFetch = window.CapacitorWebFetch;
       var origin = '';
+      var mode = 'native';
       if (hasSig && typeof webFetch === 'function') {
         try { origin = new URL(typeof input === 'string' ? input : (input && input.url) || '', location.href).origin; } catch (e0) {}
       }
       if (hasSig && origin && typeof webFetch === 'function' && !window.__webFetchBad[origin]) {
         // 带取消信号的请求（AI 调用）先走 WebView 自带 fetch：它支持真正取消；
         // 如果被跨域等拦住，就记下这个站点，改回原来的原生网络。
+        mode = 'web';
         p = webFetch.call(window, input, init).catch(function (err) {
           if (err && err.name === 'AbortError') throw err;
           if (sig.aborted) throw err;
           window.__webFetchBad[origin] = 1;
+          mode = 'native-fallback';
+          try { if (typeof showToast === 'function') showToast('接口不允许跨域，已改用原生通道（暂停无法断开请求）'); } catch (e1) {}
           return of.apply(self, args);
         });
       } else {
@@ -3045,6 +3049,11 @@
       if (!hasSig) return p;
       return new Promise(function (resolve, reject) {
         function onAbort() {
+          try {
+            if (typeof showToast === 'function') {
+              showToast(mode === 'web' ? '已断开请求' : '已停止显示，但该通道无法断开请求');
+            }
+          } catch (e2) {}
           var err;
           try { err = new DOMException('The operation was aborted.', 'AbortError'); }
           catch (e) { err = new Error('The operation was aborted.'); err.name = 'AbortError'; }
