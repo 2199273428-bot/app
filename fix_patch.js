@@ -671,6 +671,14 @@ edit('www/js/ui.js',
   /if \(isTyping\(\)\) \{(\s*shell\.style\.height = vv\.height)/,
   function (m, rest) { return "if (isTyping() && !(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform())) {" + rest; });
 
+// 键盘：App 里由系统自己把页面顶起来，原版网页里“聚焦/失焦就把滚动位置重置到 0”的脚本会和系统抢（一顿一顿），原生环境下跳过
+edit('www/js/ui.js',
+  /document\.addEventListener\('focusin', \(e\) => \{\s*if \(e\.target\.tagName === 'INPUT' \|\| e\.target\.tagName === 'TEXTAREA'\) \{/,
+  function (m) { return m.replace(/\{\s*if \(e\.target\.tagName/, "{ if (window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform()) return;\n            if (e.target.tagName"); });
+edit('www/js/ui.js',
+  /document\.addEventListener\('focusout', \(e\) => \{\s*if \(e\.target\.tagName === 'INPUT' \|\| e\.target\.tagName === 'TEXTAREA'\) \{/,
+  function (m) { return m.replace(/\{\s*if \(e\.target\.tagName/, "{ if (window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform()) return;\n            if (e.target.tagName"); });
+
 // 自定义小组件 CSS 原来在 DOMContentLoaded 后 500ms 才注入，会晚于开屏显示；改成可提前调用
 edit('www/js/modules/widget_market.js',
   /setTimeout\(\(\) => \{(\s*if \(db\.widgetTemplates\) \{\s*db\.widgetTemplates\.forEach\(template => \{\s*const styleId)/,
