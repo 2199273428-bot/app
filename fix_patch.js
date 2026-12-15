@@ -659,4 +659,12 @@ function __uwuTimeSenseNote(chat) {
 // 开屏防闪：等应用初始化完（主页、小组件、自定义 CSS 都渲染好）再显示页面
 edit('www/js/main.js',
   /init\(\)\.then\(\(\) => \{/,
-  function (m) { return m + "\n        requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => { if (window.__uwuBootReveal) window.__uwuBootReveal(); }, 150)));"; });
+  function (m) { return m + "\n        try { if (window.__uwuInjectWidgetCss) window.__uwuInjectWidgetCss(); } catch (e) {}\n        requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => { try { if (window.__uwuInjectWidgetCss) window.__uwuInjectWidgetCss(); } catch (e) {} if (window.__uwuBootReveal) window.__uwuBootReveal(); }, 300)));"; });
+
+// 自定义小组件 CSS 原来在 DOMContentLoaded 后 500ms 才注入，会晚于开屏显示；改成可提前调用
+edit('www/js/modules/widget_market.js',
+  /setTimeout\(\(\) => \{(\s*if \(db\.widgetTemplates\) \{\s*db\.widgetTemplates\.forEach\(template => \{\s*const styleId)/,
+  function (m, rest) { return "window.__uwuInjectWidgetCss = () => {" + rest; });
+edit('www/js/modules/widget_market.js',
+  /\}, 500\); \/\/ 延迟等待 db 加载/,
+  function () { return "};\n    setTimeout(window.__uwuInjectWidgetCss, 500);"; });
