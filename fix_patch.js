@@ -582,7 +582,7 @@ edit('www/index.html',
   function (m) {
     return m + `
 <style id="uwu-boot-guard">html{background:#f5f5f5}@media (prefers-color-scheme: dark){html{background:#141516}}body{opacity:0}</style>
-<script>(function(){var done=false;function show(){if(done)return;done=true;var g=document.getElementById('uwu-boot-guard');if(g)g.parentNode.removeChild(g);}window.__uwuBootReveal=show;setTimeout(show,4000);})();</script>`;
+<script>(function(){var done=false;function show(){if(done)return;done=true;var g=document.getElementById('uwu-boot-guard');if(g)g.parentNode.removeChild(g);}window.__uwuBootReveal=show;setTimeout(show,2500);})();</script>`;
   });
 
 // ===== 修复：表情包名称匹配函数 findStickerByName 未定义（来自 zh_convert.js，之前没载入）=====
@@ -665,6 +665,11 @@ edit('www/js/main.js',
 edit('www/js/ui.js',
   /(\n\s*)\/\/ 收集 JS 代码/,
   function (m, ws) { return ws + "html = html.replace(/(<img\\b[^>]*?\\ssrc=)(\"\"|'')/gi, '$1\"data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==\"');" + m; });
+
+// 开屏提前放开：主页一渲染好（并补好小组件样式）就显示，不必等整个初始化跑完，减少冷启动白屏时间
+edit('www/js/main.js',
+  /(\n\s*)setupHomeScreen\(\);(\s*\n\s*if \(typeof renderConsoleLogs)/,
+  function (m, ws, rest) { return ws + "setupHomeScreen();" + ws + "try { if (window.__uwuInjectWidgetCss) window.__uwuInjectWidgetCss(); } catch (e) {}" + ws + "requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => { if (window.__uwuBootReveal) window.__uwuBootReveal(); }, 80)));" + rest; });
 
 // 键盘：打包成 App 后由系统原生缩放页面，原版网页里“跟着 visualViewport 改外壳高度”的脚本会和它抢（弹起时一顿一顿），原生环境下不再使用
 edit('www/js/ui.js',
