@@ -6479,7 +6479,7 @@ jobs:
                 "enabled": true
               },
               "Keyboard": {
-                "resize": "native",
+                "resize": "none",
                 "hideFormAccessoryBar": true
               },
               "SplashScreen": {
