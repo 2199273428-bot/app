@@ -582,5 +582,81 @@ edit('www/index.html',
   function (m) {
     return m + `
 <style id="uwu-boot-guard">html{background:#f5f5f5}@media (prefers-color-scheme: dark){html{background:#141516}}body{opacity:0}</style>
-<script>(function(){var done=false;function show(){if(done)return;done=true;var g=document.getElementById('uwu-boot-guard');if(g)g.parentNode.removeChild(g);}window.addEventListener('load',function(){setTimeout(show,400);});setTimeout(show,2500);})();</script>`;
+<script>(function(){var done=false;function show(){if(done)return;done=true;var g=document.getElementById('uwu-boot-guard');if(g)g.parentNode.removeChild(g);}window.__uwuBootReveal=show;setTimeout(show,4000);})();</script>`;
   });
+
+// ===== 修复：表情包名称匹配函数 findStickerByName 未定义（来自 zh_convert.js，之前没载入）=====
+edit('www/index.html',
+  /<script src="js\/modules\/chat_ai\.js"><\/script>/,
+  function (m) { return '<script src="js/modules/zh_convert.js"></script>\n' + m; });
+
+// ===== 时间戳分隔阈值：10 分钟 → 5 分钟（聊天里的时间分隔条 + 发给 AI 的时间标记）=====
+edit('www/js/modules/chat_render.js',
+  /timeDiff > 10 \* 60 \* 1000/g,
+  function () { return 'timeDiff > 5 * 60 * 1000'; });
+edit('www/js/modules/chat_ai.js',
+  /currentMsgTime - lastTimeMarkerForAI >= 10 \* 60 \* 1000/g,
+  function () { return 'currentMsgTime - lastTimeMarkerForAI >= 5 * 60 * 1000'; });
+
+// ===== 加强时间感知：告诉 AI「你上一轮最后一句」和「对方这一轮第一句」之间隔了多久 =====
+add('www/js/modules/chat_ai_prompt.js', `
+
+function __uwuTimeSenseNote(chat) {
+    if (!chat || !Array.isArray(chat.history)) return '';
+    if (db.apiSettings && db.apiSettings.timePerceptionEnabled === false) return '';
+    var real = function (m) {
+        return m && !m.isThinking && !m.isStatusUpdate && m.role !== 'system' && m.timestamp
+            && !/^\\s*\\[system/.test(String(m.content || ''));
+    };
+    var h = chat.history;
+    var end = h.length - 1;
+    while (end >= 0 && !real(h[end])) end--;
+    if (end < 0 || h[end].role !== 'user') return '';
+    var start = end;
+    while (start - 1 >= 0 && (h[start - 1].role === 'user' || !real(h[start - 1]))) start--;
+    while (start <= end && !(real(h[start]) && h[start].role === 'user')) start++;
+    var prev = null;
+    for (var i = start - 1; i >= 0; i--) { if (real(h[i])) { prev = h[i]; break; } }
+    var now = Date.now();
+    var hhmm = function (t) { var d = new Date(t); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+    var lines = ['[时间感知（只供你判断，不要原样复述这些数字）]'];
+    lines.push('现在是 ' + hhmm(now) + '。对方这一轮最新一句发于 ' + hhmm(h[end].timestamp) + '。');
+    if (prev && h[start].timestamp > prev.timestamp) {
+        var gap = h[start].timestamp - prev.timestamp;
+        var who = prev.role === 'assistant' ? '你' : '对方';
+        lines.push('上一轮最后一句（' + who + '说的）发于 ' + hhmm(prev.timestamp) + '，对方这一轮的第一句发于 ' + hhmm(h[start].timestamp) + '，中间隔了 ' + formatTimeGap(gap) + '。');
+        var mins = gap / 60000;
+        var tip;
+        if (mins < 2) tip = '几乎是连着聊的：直接接着上一句往下说，不要重新打招呼，也不要提时间。';
+        else if (mins < 10) tip = '对方隔了几分钟才回：可能在忙别的或在想怎么回，自然接上话题就好，不必提时间。';
+        else if (mins < 60) tip = '对方隔了二三十分钟：话题可能淡了一点。先回应对方这句，再看要不要顺带接上之前的话；可以随口问一句刚才在忙什么，但别质问。';
+        else if (mins < 240) tip = '隔了好几个小时：之前的话题大概率已经过去，按对方这句话本身回应，视情况带一句"刚才在忙吗"这类自然的关心。';
+        else tip = '隔了很久（可能是隔夜或隔天）：先看现在的时段自然问候（早/午/晚），之前没聊完的事可以轻轻带一句，但不要假装刚刚还在聊。';
+        lines.push(tip);
+    }
+    var gapNow = now - h[end].timestamp;
+    if (gapNow > 3 * 60000) lines.push('注意：对方最新一句已经是 ' + formatTimeGap(gapNow) + ' 前发的了，你是现在才看到/回复，回话时别当成对方刚刚说的。');
+    return '\\n\\n' + lines.join('\\n') + '\\n';
+}
+(function () {
+    var o = generatePrivateSystemPrompt;
+    generatePrivateSystemPrompt = function (character) {
+        var p = o.apply(this, arguments);
+        try { p += __uwuTimeSenseNote(character); } catch (e) { console.warn('[time-sense]', e); }
+        return p;
+    };
+    if (typeof generateGroupSystemPrompt === 'function') {
+        var og = generateGroupSystemPrompt;
+        generateGroupSystemPrompt = function (group) {
+            var p = og.apply(this, arguments);
+            try { p += __uwuTimeSenseNote(group); } catch (e) { console.warn('[time-sense]', e); }
+            return p;
+        };
+    }
+})();
+`);
+
+// 开屏防闪：等应用初始化完（主页、小组件、自定义 CSS 都渲染好）再显示页面
+edit('www/js/main.js',
+  /init\(\)\.then\(\(\) => \{/,
+  function (m) { return m + "\n        requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => { if (window.__uwuBootReveal) window.__uwuBootReveal(); }, 150)));"; });
