@@ -6355,6 +6355,12 @@ jobs:
                       if (delta > 0) area.scrollTop = Math.max(0, area.scrollTop + delta);
                     }
                   }
+                  // 键盘弹起、页面缩小后，让聊天记录跟着滚到底（否则最新消息会被盖在输入栏后面）
+                  function stickMsgBottom() { var a = document.getElementById('message-area'); if (a) a.scrollTop = a.scrollHeight; }
+                  function stickMsgSoon() { [0, 80, 200, 400, 700].forEach(function(t) { setTimeout(stickMsgBottom, t); }); }
+                  document.addEventListener('focusin', function(e) { if (e.target && e.target.id === 'message-input' && isChatRoomVisible()) stickMsgSoon(); }, true);
+                  window.addEventListener('resize', function() { var act = document.activeElement; if (act && act.id === 'message-input' && isChatRoomVisible()) stickMsgSoon(); });
+                  if (window.visualViewport) window.visualViewport.addEventListener('resize', function() { var act = document.activeElement; if (act && act.id === 'message-input' && isChatRoomVisible()) stickMsgSoon(); });
                   document.addEventListener('focusout', function(e) {
                     if (e.target && e.target.id === 'message-input') {
                       setTimeout(function() {
