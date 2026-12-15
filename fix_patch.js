@@ -666,6 +666,11 @@ edit('www/js/ui.js',
   /(\n\s*)\/\/ 收集 JS 代码/,
   function (m, ws) { return ws + "html = html.replace(/(<img\\b[^>]*?\\ssrc=)(\"\"|'')/gi, '$1\"data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==\"');" + m; });
 
+// 键盘：打包成 App 后由系统原生缩放页面，原版网页里“跟着 visualViewport 改外壳高度”的脚本会和它抢（弹起时一顿一顿），原生环境下不再使用
+edit('www/js/ui.js',
+  /if \(isTyping\(\)\) \{(\s*shell\.style\.height = vv\.height)/,
+  function (m, rest) { return "if (isTyping() && !(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform())) {" + rest; });
+
 // 自定义小组件 CSS 原来在 DOMContentLoaded 后 500ms 才注入，会晚于开屏显示；改成可提前调用
 edit('www/js/modules/widget_market.js',
   /setTimeout\(\(\) => \{(\s*if \(db\.widgetTemplates\) \{\s*db\.widgetTemplates\.forEach\(template => \{\s*const styleId)/,
