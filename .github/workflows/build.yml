@@ -6358,9 +6358,6 @@ jobs:
                   // 键盘弹起、页面缩小后，让聊天记录跟着滚到底（否则最新消息会被盖在输入栏后面）
                   function stickMsgBottom() { var a = document.getElementById('message-area'); if (a) a.scrollTop = a.scrollHeight; }
                   function stickMsgSoon() { [0, 120, 350].forEach(function(t) { setTimeout(stickMsgBottom, t); }); }
-                  document.addEventListener('focusin', function(e) { if (e.target && e.target.id === 'message-input' && isChatRoomVisible()) stickMsgSoon(); }, true);
-                  window.addEventListener('resize', function() { var act = document.activeElement; if (act && act.id === 'message-input' && isChatRoomVisible()) stickMsgSoon(); });
-                  if (window.visualViewport) window.visualViewport.addEventListener('resize', function() { var act = document.activeElement; if (act && act.id === 'message-input' && isChatRoomVisible()) stickMsgSoon(); });
                   document.addEventListener('focusout', function(e) {
                     if (e.target && e.target.id === 'message-input') {
                       setTimeout(function() {
@@ -6371,11 +6368,8 @@ jobs:
                       }, 280);
                     }
                   }, true);
-                  window.addEventListener('scroll', function() { if (window.scrollY !== 0) window.scrollTo(0, 0); }, { passive: true });
                   if (window.visualViewport) {
-                    window.visualViewport.addEventListener('scroll', function() { if (window.scrollY !== 0) window.scrollTo(0, 0); });
                     window.visualViewport.addEventListener('resize', function() {
-                      window.scrollTo(0, 0);
                       if (!isChatRoomVisible()) { resetChatInputBarPosition(); return; }
                       // 已有原生键盘高度回调时，不再用 visualViewport，避免两路来源叠加
                       if (kbPlugin && typeof kbPlugin.addListener === 'function') return;
@@ -6388,7 +6382,6 @@ jobs:
                   var kbPlugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Keyboard;
                   if (kbPlugin && typeof kbPlugin.addListener === 'function') {
                     kbPlugin.addListener('keyboardWillShow', function(info) {
-                      window.scrollTo(0, 0);
                       if (!isChatRoomVisible()) return;
                       var act = document.activeElement;
                       if (!act || act.id !== 'message-input') return;
