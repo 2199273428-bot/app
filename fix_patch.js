@@ -661,6 +661,11 @@ edit('www/js/main.js',
   /init\(\)\.then\(\(\) => \{/,
   function (m) { return m + "\n        try { if (window.__uwuInjectWidgetCss) window.__uwuInjectWidgetCss(); } catch (e) {}\n        requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => { try { if (window.__uwuInjectWidgetCss) window.__uwuInjectWidgetCss(); } catch (e) {} if (window.__uwuBootReveal) window.__uwuBootReveal(); }, 300)));"; });
 
+// 自定义小组件里图片变量为空时 <img src=""> 不可点击（点不开编辑弹窗）→ 渲染时补一张透明占位图
+edit('www/js/ui.js',
+  /(\n\s*)\/\/ 收集 JS 代码/,
+  function (m, ws) { return ws + "html = html.replace(/(<img\\b[^>]*?\\ssrc=)(\"\"|'')/gi, '$1\"data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==\"');" + m; });
+
 // 自定义小组件 CSS 原来在 DOMContentLoaded 后 500ms 才注入，会晚于开屏显示；改成可提前调用
 edit('www/js/modules/widget_market.js',
   /setTimeout\(\(\) => \{(\s*if \(db\.widgetTemplates\) \{\s*db\.widgetTemplates\.forEach\(template => \{\s*const styleId)/,
