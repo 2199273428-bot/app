@@ -686,7 +686,9 @@
               '【消息撤回严格规范】：如果你要撤回上一轮已经发出去的某句话，直接输出撤回指令即可（或直接自然接话），绝对禁止在当前轮把上一轮那句要撤回的话重新发一遍再撤回本轮！\n' +
               '【音乐分享与一起听克制规则】：日常聊天请以自然对话为主。除非用户明确要求你推荐歌曲、分享音乐，或主动提出想一起听歌，否则不要主动发送 @@MUSIC_SHARE@@ 或 @@MUSIC_TOGETHER@@ 指令。';
             if (!cleanedMsgs.some(function (m) { return m && typeof m.content === 'string' && m.content.indexOf('【消息撤回严格规范】') >= 0; })) {
-              cleanedMsgs.splice(Math.max(0, cleanedMsgs.length - 1), 0, { role: 'system', content: extraRules });
+              var __sj = -1;
+              for (var __q = 0; __q < cleanedMsgs.length; __q++) { if (cleanedMsgs[__q] && cleanedMsgs[__q].role === 'system') { __sj = __q; break; } }
+              cleanedMsgs.splice(__sj + 1, 0, { role: 'system', content: extraRules });
             }
             val = Object.assign({}, val, { messages: cleanedMsgs });
           } catch (e) {} finally { inHook = false; }
