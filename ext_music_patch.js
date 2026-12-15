@@ -2248,7 +2248,7 @@
     [e.bar, e.pin, e.panel].forEach(function (el) { if (el) { el.style.transform = 'translateY(' + (curY(el) + dy) + 'px)'; } });
     if (e.area) { e.area.style.paddingBottom = ((parseFloat(e.area.style.paddingBottom) || 12) - dy) + 'px'; e.area.scrollTop = e.area.scrollHeight; }
   }
-  function schedule(h) { lastKb = h || lastKb; [120, 420, 800].forEach(function (d) { setTimeout(fix, d); }); }
+  function schedule(h) { return; lastKb = h || lastKb; [120, 420, 800].forEach(function (d) { setTimeout(fix, d); }); }
   var kn = 0, kt = setInterval(function () {
     var k = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Keyboard;
     if (k && typeof k.addListener === 'function') {
