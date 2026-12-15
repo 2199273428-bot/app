@@ -102,7 +102,7 @@ jobs:
             done
 
             # 移植功能：陪伴(phone_status) / 角色发图·照片传送(chat_inline_photo) / 新版隔空投送生图(chat_ai_airdrop)
-            for PF in phone_status.js chat_inline_photo.js chat_ai_airdrop.js; do
+            for PF in phone_status.js chat_inline_photo.js chat_ai_airdrop.js zh_convert.js; do
               PF_SRC=$(find "$QQ_ROOT" -type f -name "$PF" | head -n 1)
               [ -n "$PF_SRC" ] && cp "$PF_SRC" "www/js/modules/$PF"
             done
