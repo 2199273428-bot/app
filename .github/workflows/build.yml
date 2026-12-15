@@ -1800,7 +1800,9 @@ jobs:
                     } else {
                       var extraNote = buildRealtimeAwarenessNote();
                       if (extraNote && !nextMsgs.some(function(m) { return m && typeof m.content === 'string' && m.content.indexOf('【商店原生下单与代付指令】') >= 0; })) {
-                        nextMsgs.splice(nextMsgs.length - 1, 0, { role: 'system', content: extraNote });
+                        var __si = -1;
+                        for (var __k = 0; __k < nextMsgs.length; __k++) { if (nextMsgs[__k] && nextMsgs[__k].role === 'system') { __si = __k; break; } }
+                        nextMsgs.splice(__si + 1, 0, { role: 'system', content: extraNote });
                       }
                     }
                     return origStringify.call(this, Object.assign({}, val, { messages: nextMsgs }));
@@ -6312,6 +6314,8 @@ jobs:
                     }
                   }
                   function setKeyboardOffset(nextH) {
+                    // 还原原版 UwU 的键盘行为：由原生 resize + 页面 visualViewport 自己处理，这里不再额外抬升
+                    if (true) { if (currentKbH !== 0) resetChatInputBarPosition(); return; }
                     if (!isChatRoomVisible()) {
                       if (currentKbH !== 0) resetChatInputBarPosition();
                       return;
