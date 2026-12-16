@@ -903,3 +903,13 @@ edit('www/js/modules/chat_ai_prompt.js', /historySlice = historySlice\.filter\(m
         if (tparts.length) { tparts.forEach(p => { historyText += p.text; }); }
         else if (typeof msg.content === 'string') { historyText += msg.content; }
     });`);
+
+// ===== 关了「消息顶部弹窗」的角色：从源头不弹（原来是弹出来再用脚本藏，所以会闪一下）；不在聊天室时一律记未读 =====
+edit('www/js/modules/chat_render.js', /showToast\(\{\s*\n\s*avatar: senderAvatar,\s*\n\s*name: senderName,\s*\n\s*message: previewText\.substring\(0, 30\)\s*\n\s*\}\);/,
+  () => `if (!(senderChat && senderChat.msgBannerNotify === false)) showToast({
+                avatar: senderAvatar,
+                name: senderName,
+                message: previewText.substring(0, 30)
+            });`);
+edit('www/js/modules/chat_render.js', /\|\| \['chat-list-screen', 'contacts-screen', 'more-screen'\]\.some\(id => document\.getElementById\(id\)\?\.classList\.contains\('active'\)\)\) \{/,
+  () => "|| !document.getElementById('chat-room-screen')?.classList.contains('active')) {");
