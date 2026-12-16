@@ -6337,17 +6337,11 @@ jobs:
                     if (!host) return;
                     if (kbShiftEl && kbShiftEl !== host) clearKbShift();
                     var shift;
-                    if (act.id === 'message-input') {
-                      var probe0 = document.createElement('div');
-                      probe0.style.cssText = 'position:fixed;left:0;bottom:0;width:0;height:env(safe-area-inset-bottom,0px);visibility:hidden;pointer-events:none;';
-                      document.body.appendChild(probe0);
-                      var sb0 = probe0.offsetHeight || 0;
-                      probe0.remove();
-                      shift = Math.max(0, lastKbH - sb0);
-                    } else {
-                      var rb = act.getBoundingClientRect().bottom + (host.__kbShift || 0);
-                      shift = Math.max(0, Math.round(rb + 14 - (window.innerHeight - lastKbH)));
-                    }
+                    var rb = act.getBoundingClientRect().bottom;
+                    var rpb = document.getElementById('reply-preview-bar');
+                    if (act.id === 'message-input' && rpb && rpb.classList.contains('visible')) { rb = Math.max(rb, rpb.getBoundingClientRect().bottom); }
+                    rb += (host.__kbShift || 0);
+                    shift = Math.max(0, Math.round(rb + 14 - (window.innerHeight - lastKbH)));
                     shift = Math.min(shift, Math.round(window.innerHeight * 0.6));
                     currentKbH = shift;
                     host.__kbShift = shift;
