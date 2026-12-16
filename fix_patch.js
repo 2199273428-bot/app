@@ -713,11 +713,11 @@ edit('www/js/modules/chat_ai.js', /const targetSticker = findStickerByName\(stic
 edit('www/js/chat.js', /statusContent\.appendChild\(indicator\);/, () => `statusContent.appendChild(indicator);
             (function () {
                 const bar = document.createElement('div');
-                bar.style.cssText = 'display:flex;justify-content:center;gap:12px;margin-top:10px;';
+                bar.style.cssText = 'display:flex;justify-content:center;gap:12px;margin-top:10px;position:relative;z-index:6;padding-bottom:calc(env(safe-area-inset-bottom,0px) + 56px);';
                 const mk = (txt) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = txt; b.style.cssText = 'border:none;border-radius:16px;padding:7px 18px;font-size:14px;background:rgba(255,255,255,.92);color:#e5484d;'; return b; };
                 const delOne = mk('删除这条');
                 const delAll = mk('清空全部');
-                const purge = (list) => {
+                const purge = (list, keepOpen) => {
                     const h = char.statusPanel.history || [];
                     const raws = list.map(x => x.raw).filter(Boolean);
                     const stamps = list.map(x => x.timestamp);
@@ -730,18 +730,31 @@ edit('www/js/chat.js', /statusContent\.appendChild\(indicator\);/, () => `status
                     }
                     saveData();
                     if (currentChatId === char.id && typeof renderMessages === 'function') { try { renderMessages(false, false); } catch (e) {} }
-                    statusOverlay.classList.remove('visible');
+                    if (!keepOpen) statusOverlay.classList.remove('visible');
                     if (typeof showToast === 'function') showToast('已删除');
+                };
+                const removeSlide = (idx) => {
+                    const slide = swiper.children[idx];
+                    if (slide) slide.remove();
+                    slidesData.splice(idx, 1);
+                    if (!slidesData.length) {
+                        statusContent.innerHTML = '<p style="text-align:center; color:#999;">暂无状态信息</p>';
+                        return;
+                    }
+                    const w2 = swiper.offsetWidth || 1;
+                    const cur = Math.min(slidesData.length - 1, Math.max(0, Math.round(swiper.scrollLeft / w2)));
+                    indicator.textContent = (cur + 1) + ' / ' + slidesData.length;
+                    for (let i = cur - 2; i <= cur + 2; i++) loadSlideContent(i);
                 };
                 delOne.addEventListener('click', () => {
                     const w = swiper.offsetWidth || 1;
                     const idx = Math.min(slidesData.length - 1, Math.max(0, Math.round(swiper.scrollLeft / w)));
-                    if (!confirm('删除这条状态栏？')) return;
-                    purge([slidesData[idx]]);
+                    purge([slidesData[idx]], true);
+                    removeSlide(idx);
                 });
                 delAll.addEventListener('click', () => {
                     if (!confirm('清空这个角色所有状态栏记录？')) return;
-                    purge(slidesData.slice());
+                    purge(slidesData.slice(), false);
                     char.statusPanel.currentStatusRaw = ''; char.statusPanel.currentStatusHtml = ''; saveData();
                 });
                 bar.appendChild(delOne); bar.appendChild(delAll);
@@ -761,7 +774,7 @@ edit('www/js/modules/chat_ai_prompt.js', /鼓励进行朋友圈的动态发布�
 edit('www/js/modules/chat_ai_prompt.js', /(prompt|systemPrompt) \+= `B\. 纯线上互动[^`]*`;/, (m, v) => "if (localStorage.getItem('uwu_online_role') !== '0') { " + m + " } else { " + v + " += '\\n'; }");
 edit('www/js/modules/chat_ai_call.js', /(prompt|systemPrompt) \+= `B\. 纯线上互动[^`]*`;/, (m, v) => "if (localStorage.getItem('uwu_online_role') !== '0') { " + m + " } else { " + v + " += '\\n'; }");
 edit('www/index.html', /(<div class="kkt-item">)((?:(?!<div class="kkt-item">)[\s\S])*?id="time-perception-switch")/, (m, a, b) =>
-  '<div class="kkt-item"><div class="kkt-item-content"><div class="kkt-item-title">线上角色限制</div><div class="kkt-item-subtitle">角色严格保持线上身份，不提及现实见面</div></div><div class="kkt-item-control"><label class="kkt-switch"><input type="checkbox" id="online-role-switch"><span class="kkt-slider"></span></label></div></div>\n                        ' + a + b);
+  '<div class="kkt-item"><div class="kkt-item-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"></path></svg></div><div class="kkt-item-content"><div class="kkt-item-title">线上角色限制</div><div class="kkt-item-subtitle">角色严格保持线上身份，不提及现实见面</div></div><div class="kkt-item-control"><label class="kkt-switch"><input type="checkbox" id="online-role-switch"><span class="kkt-slider"></span></label></div></div>\n                        ' + a + b);
 add('www/js/modules/settings_api.js', `(function () {
   function bind() {
     var sw = document.getElementById('online-role-switch');
@@ -791,3 +804,8 @@ edit('www/js/modules/chat_render.js',
                 }
             });
             const lastPendingTransferIndex = -1;`);
+
+// ===== 美化兼容：通话记录气泡也带上 sent/received 类（自定义气泡 CSS 才能套到它）；引用条文字不再被左侧截断 =====
+edit('www/js/modules/chat_render.js', /' call-sent' : ' call-received'\);/, () => "' call-sent sent' : ' call-received received');");
+add('www/css/chat.css', `.quoted-message{max-width:min(230px,66vw) !important;text-align:left !important;direction:ltr !important;text-overflow:ellipsis !important}
+.message-wrapper.sent .quoted-message{text-align:left !important}`);
