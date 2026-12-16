@@ -6299,8 +6299,7 @@ jobs:
                   }
                   function resetChatInputBarPosition() {
                     currentKbH = 0;
-                    var __scr = document.getElementById('chat-room-screen');
-                    if (__scr) { __scr.style.transition = 'transform 0.25s cubic-bezier(0.2, 0.9, 0.3, 1)'; __scr.style.transform = ''; }
+                    lastKbH = 0; clearKbShift();
                     var area = document.getElementById('message-area'), inputEl = document.getElementById('message-input');
                     var inputBar = inputEl ? (inputEl.closest('.chat-input-container, .chat-input-wrapper, .chat-input-bar, .input-area') || inputEl.parentElement) : null;
                     var panel = document.getElementById('chat-expansion-panel');
@@ -6315,26 +6314,52 @@ jobs:
                       area.style.paddingBottom = area.dataset.origPadBottom ? (area.dataset.origPadBottom + 'px') : '';
                     }
                   }
+                  var kbShiftEl = null, lastKbH = 0;
+                  function clearKbShift() {
+                    if (kbShiftEl) { kbShiftEl.style.transition = 'transform 0.25s cubic-bezier(0.2, 0.9, 0.3, 1)'; kbShiftEl.style.transform = ''; kbShiftEl.__kbShift = 0; kbShiftEl = null; }
+                    var cr = document.getElementById('chat-room-screen');
+                    if (cr) { cr.style.transform = ''; cr.__kbShift = 0; }
+                  }
+                  function kbHost(act) {
+                    var h = act.closest && act.closest('.screen');
+                    if (h) return h;
+                    for (var n = act; n && n !== document.body; n = n.parentElement) {
+                      if (window.getComputedStyle(n).position === 'fixed') return n;
+                    }
+                    return null;
+                  }
+                  function applyKbShift(h) {
+                    lastKbH = Math.max(0, Math.round(h || 0));
+                    var act = document.activeElement;
+                    var isField = act && (act.tagName === 'INPUT' || act.tagName === 'TEXTAREA' || act.isContentEditable);
+                    if (!lastKbH || !isField) { clearKbShift(); return; }
+                    var host = kbHost(act);
+                    if (!host) return;
+                    if (kbShiftEl && kbShiftEl !== host) clearKbShift();
+                    var shift;
+                    if (act.id === 'message-input') {
+                      var probe0 = document.createElement('div');
+                      probe0.style.cssText = 'position:fixed;left:0;bottom:0;width:0;height:env(safe-area-inset-bottom,0px);visibility:hidden;pointer-events:none;';
+                      document.body.appendChild(probe0);
+                      var sb0 = probe0.offsetHeight || 0;
+                      probe0.remove();
+                      shift = Math.max(0, lastKbH - sb0);
+                    } else {
+                      var rb = act.getBoundingClientRect().bottom + (host.__kbShift || 0);
+                      shift = Math.max(0, Math.round(rb + 14 - (window.innerHeight - lastKbH)));
+                    }
+                    shift = Math.min(shift, Math.round(window.innerHeight * 0.6));
+                    currentKbH = shift;
+                    host.__kbShift = shift;
+                    kbShiftEl = host;
+                    host.style.willChange = 'transform';
+                    host.style.transition = 'transform 0.25s cubic-bezier(0.2, 0.9, 0.3, 1)';
+                    host.style.transform = shift > 0 ? ('translate3d(0,-' + shift + 'px,0)') : '';
+                  }
+                  document.addEventListener('focusin', function() { if (lastKbH > 0) setTimeout(function() { applyKbShift(lastKbH); }, 30); }, true);
                   function setKeyboardOffset(nextH) {
                     // 键盘不改变网页大小(resize none)：键盘弹起时把整个聊天页整体平移上去，效果和原版整页被顶起来一样
-                    if (true) {
-                      var scr0 = document.getElementById('chat-room-screen');
-                      if (!scr0 || !isChatRoomVisible()) return;
-                      nextH = Math.max(0, Math.round(nextH || 0));
-                      if (nextH > 0) {
-                        var probe0 = document.createElement('div');
-                        probe0.style.cssText = 'position:fixed;left:0;bottom:0;width:0;height:env(safe-area-inset-bottom,0px);visibility:hidden;pointer-events:none;';
-                        document.body.appendChild(probe0);
-                        var sb0 = probe0.offsetHeight || 0;
-                        probe0.remove();
-                        nextH = Math.min(Math.max(0, nextH - sb0), Math.round(window.innerHeight * 0.6));
-                      }
-                      currentKbH = nextH;
-                      scr0.style.willChange = 'transform';
-                      scr0.style.transition = 'transform 0.25s cubic-bezier(0.2, 0.9, 0.3, 1)';
-                      scr0.style.transform = nextH > 0 ? ('translate3d(0,-' + nextH + 'px,0)') : '';
-                      return;
-                    }
+                    if (true) { applyKbShift(nextH); return; }
                     if (!isChatRoomVisible()) {
                       if (currentKbH !== 0) resetChatInputBarPosition();
                       return;
@@ -6399,11 +6424,8 @@ jobs:
                   var kbPlugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Keyboard;
                   if (kbPlugin && typeof kbPlugin.addListener === 'function') {
                     kbPlugin.addListener('keyboardWillShow', function(info) {
-                      if (!isChatRoomVisible()) return;
-                      var act = document.activeElement;
-                      if (!act || act.id !== 'message-input') return;
                       var h = (info && info.keyboardHeight) ? info.keyboardHeight : 0;
-                      if (h > 0) setKeyboardOffset(h);
+                      if (h > 0) applyKbShift(h);
                     });
                     kbPlugin.addListener('keyboardWillHide', function() {
                       window.scrollTo(0, 0);
