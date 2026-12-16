@@ -88,6 +88,7 @@
       '#chat-room-screen .input-container, #chat-room-screen .input-wrapper, #chat-room-screen [class*="input-bar"],',
       '#chat-room-screen [class*="input-area"], #chat-room-screen [class*="input-wrap"], #chat-room-screen [class*="chat-bottom"],',
       '#chat-room-screen [id*="input-bar"], #chat-room-screen [id*="input-area"], #chat-room-screen [id*="chat-input"] { z-index: 20 !important; }',
+      '#chat-room-screen .message-input-area .input-wrapper { z-index: auto !important; }',
 
       '#ohni-standalone-screen { overflow-y: auto !important; -webkit-overflow-scrolling: touch !important; }',
       '#ohni-standalone-screen > div, #ohni-standalone-screen .ohni-app, #ohni-standalone-screen .ohni-body, #ohni-standalone-screen .ohni-scroll {',
