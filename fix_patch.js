@@ -807,8 +807,7 @@ edit('www/js/modules/chat_render.js',
 
 // ===== 美化兼容：通话记录气泡也带上 sent/received 类（自定义气泡 CSS 才能套到它）；引用条文字不再被左侧截断 =====
 edit('www/js/modules/chat_render.js', /' call-sent' : ' call-received'\);/, () => "' call-sent sent' : ' call-received received');");
-add('www/css/chat.css', `.quoted-message{max-width:min(230px,66vw) !important;text-align:left !important;direction:ltr !important;text-overflow:ellipsis !important}
-.message-wrapper.sent .quoted-message{text-align:left !important}`);
+
 
 
 function soft(){try{edit.apply(null,arguments)}catch(e){console.log('SKIP edit: '+String(e.message).slice(0,160))}}
@@ -816,8 +815,6 @@ function softAdd(){try{add.apply(null,arguments)}catch(e){console.log('SKIP add:
 // ===== 美化兼容2：通话气泡保持一行；引用预览条随自定义 CSS 放到输入栏内 =====
 softAdd('www/css/chat.css', `.message-bubble.call-record-bubble{display:inline-flex !important;flex-direction:row !important;align-items:center !important;justify-content:flex-start !important;gap:10px !important;white-space:nowrap !important}
 .message-bubble.call-record-bubble .call-record-text,.message-bubble.call-record-bubble .call-record-icon{display:inline-flex !important;align-items:center !important}`);
-soft('www/js/modules/chat_ops.js', /previewBar\.classList\.add\('visible'\);/, () =>
-  "try{var __ib=document.getElementById('message-input-default'),__w=previewBar.parentElement&&previewBar.parentElement.classList.contains('chat-input-wrapper')?previewBar.parentElement:(window.__rpWrap||(window.__rpWrap=document.querySelector('.chat-input-wrapper')));var __css=Array.prototype.map.call(document.querySelectorAll('.dynamic-chat-style-tag'),function(x){return x.textContent}).join('');if(__ib&&__w){if(__css.indexOf('#reply-preview-bar')>-1){if(previewBar.parentElement!==__ib)__ib.appendChild(previewBar);}else if(previewBar.parentElement!==__w){__w.insertBefore(previewBar,__ib);}}}catch(e){}previewBar.classList.add('visible');");
 
 // ===== 状态栏：历史条数填 0 时，无论开关/正则如何，状态更新消息和调试用的思考消息都不再发给 AI =====
 soft('www/js/utils.js', /(\n\s*)(\/\/ 3\. 状态栏移除逻辑)/, (m, a, b) =>
@@ -825,10 +822,9 @@ soft('www/js/utils.js', /(\n\s*)(\/\/ 3\. 状态栏移除逻辑)/, (m, a, b) =>
   a + "filteredHistory = filteredHistory.filter(function (m) { return !m.isThinking; });" + a + b);
 
 // ===== 美化兼容3：引用名字被 text-indent 截掉；预览条离输入框太远；状态栏过滤也繁简通吃 =====
-soft('www/js/modules/chat_render.js', /<span class="quoted-sender">回复 \$\{quotedSenderName\}<\/span>/g, () => '<span class="quoted-sender"><span class="qs-prefix">回复 </span>${quotedSenderName}</span>');
-soft('www/js/ui.js', /(function updateCustomBubbleStyle\(chatId, css, enabled\) \{)/, (m, a) => a + "\n    try { document.body.classList.toggle('custom-bubble-on', !!(enabled && css)); } catch (e) {}");
-softAdd('www/css/chat.css', `.custom-bubble-on .qs-prefix{display:none !important}
-.custom-bubble-on .message-wrapper .quoted-message{text-indent:0 !important;padding-left:8px !important;padding-right:9px !important;border-left-width:0 !important}`);
+
+
+
 soft('www/js/utils.js', /regex = new RegExp\(pattern, flags\);/, () => "regex = (typeof zhTolerantRegex === 'function' ? zhTolerantRegex : function (p, f) { return new RegExp(p, f); })(pattern, flags);");
 soft('www/js/utils.js', /const partRegex = new RegExp\(pattern, flags\);/, () => "const partRegex = (typeof zhTolerantRegex === 'function' ? zhTolerantRegex : function (p, f) { return new RegExp(p, f); })(pattern, flags);");
 
@@ -871,23 +867,37 @@ window.syncTimeHintRow = function () {
 document.addEventListener('change', function (e) { if (e.target && e.target.id === 'time-perception-switch') window.syncTimeHintRow(); });
 setInterval(function () { if (window.syncTimeHintRow) window.syncTimeHintRow(); }, 800);`);
 
-// 长按消息弹菜单时，不要顺带把键盘弹出来
+// 长按消息弹菜单时，不要顺带把键盘弹出来；也不要让松手那一下"点中"菜单项（会触发编辑/引用而弹键盘）
 softAdd('www/js/chat.js', `
 (function () {
   if (typeof handleMessageLongPress !== 'function') return;
   var __orig = handleMessageLongPress;
+  window.__lpPending = false; window.__lpBlockUntil = 0; window.__lpKbWasOpen = false;
   handleMessageLongPress = function () {
     window.__lpAt = Date.now();
-    try { var a = document.activeElement; if (a && a.id === 'message-input' && a.__kbWasOpen !== true) { /* 键盘本来开着就保持 */ } } catch (e) {}
+    window.__lpPending = true;
+    window.__lpBlockUntil = Date.now() + 1500;
     return __orig.apply(this, arguments);
   };
+  document.addEventListener('touchstart', function () {
+    if (!window.__lpPending) window.__lpKbWasOpen = !!(document.activeElement && document.activeElement.id === 'message-input');
+  }, true);
+  function endTouch(e) {
+    if (window.__lpPending) {
+      window.__lpPending = false;
+      window.__lpBlockUntil = Date.now() + 500;
+      if (e.cancelable) e.preventDefault();
+    }
+  }
+  document.addEventListener('touchend', endTouch, { capture: true, passive: false });
+  document.addEventListener('touchcancel', endTouch, true);
+  document.addEventListener('click', function (e) {
+    if (Date.now() < window.__lpBlockUntil && e.isTrusted) { e.stopPropagation(); e.preventDefault(); }
+  }, true);
   document.addEventListener('focusin', function (e) {
     var t = e.target;
-    if (t && t.id === 'message-input' && window.__lpAt && Date.now() - window.__lpAt < 600 && !window.__lpKbWasOpen) { try { t.blur(); } catch (x) {} }
+    if (t && t.id === 'message-input' && (window.__lpPending || Date.now() < window.__lpBlockUntil) && !window.__lpKbWasOpen) { try { t.blur(); } catch (x) {} }
   }, true);
-  document.addEventListener('touchstart', function (e) { window.__lpKbWasOpen = (document.activeElement && document.activeElement.id === 'message-input'); }, true);
-  var ma = document.getElementById('message-area');
-  if (ma) ma.addEventListener('touchend', function (e) { if (window.__lpAt && Date.now() - window.__lpAt < 700 && e.cancelable) e.preventDefault(); }, { passive: false });
 })();`);
 soft('www/js/modules/chat_render.js', /(if \(chatType === 'group'\) note\.senderId = 'user_me';\s*chat\.history\.splice\(idx, 0, note\);\s*orig\.call\(window, note, chatId, chatType\);)/, (m) => "if (db.apiSettings && db.apiSettings.timeHintHidden) { var __t = note.content.replace('[system-display:', '[system: '); note.id = 'msg_context_timesense_' + message.timestamp; note.role = 'user'; note.content = __t; note.parts = [{ type: 'text', text: __t }]; }\n            " + m);
 
@@ -914,3 +924,18 @@ edit('www/js/modules/chat_render.js', /\|\| \['chat-list-screen', 'contacts-scre
   () => "|| !document.getElementById('chat-room-screen')?.classList.contains('active')) {");
 
 
+
+// ===== AI 来电：弹窗对准发起通话的那个聊天；响铃满 1 分钟才算未接听；拒绝/未接听/忙线都写一条调试可见的隐藏消息告诉 AI =====
+soft('www/js/modules/chat_ai.js', /window\.VideoCallModule\.receiveCall\(type\);/, () => 'window.VideoCallModule.receiveCall(type, targetChatId);');
+soft('www/js/modules/video_call.js', /\}, 120000\);\s*\n\s*\n\s*const avatarUrl = chat\.avatar/, (m) => m.replace('120000', '60000'));
+soft('www/js/modules/video_call.js', /(chat\.history\.push\(msg\);\s*\n\s*await saveData\(\);)(\s*\n\s*if \(typeof renderMessages === 'function' && typeof currentChatId !== 'undefined' && currentChatId === chat\.id\) \{)/, (m, a, b) =>
+  `chat.history.push(msg);
+        if (initiator === 'ai') {
+            var __why = { rejected: '用户拒绝了你的' + typeLabel + '通话（没有接通）', missed: '你的' + typeLabel + '通话响铃了一分钟，用户一直没有接听，已自动挂断（用户没有在通话）', busy: '用户正在和别人通话，你的' + typeLabel + '通话对方忙线（没有接通）' }[state];
+            if (__why) {
+                var __t = '[system: ' + __why + '。请不要把用户当作正在通话中。]';
+                chat.history.push({ id: 'msg_sys_call_' + Date.now() + '_' + Math.random(), role: 'user', content: __t, parts: [{ type: 'text', text: __t }], timestamp: Date.now() + 1 });
+            }
+        }
+        await saveData();` + b);
+soft('www/js/modules/video_call.js', /const name = chat\.remarkName \|\| chat\.name;/g, () => 'const name = chat.remarkName || chat.realName || chat.name;');
