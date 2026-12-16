@@ -956,3 +956,33 @@ soft('www/js/modules/video_call.js', /const name = chat\.remarkName \|\| chat\.n
     } catch (e) { console.log('SKIP 名字回退 ' + f + ' ' + e.message); }
   });
 })();
+
+// ===== 美化兼容：美化 CSS 把引用条写成 absolute（按"在输入栏内部"设计）时，把引用条挪进输入栏；没有美化时保持 UwU 原位 =====
+softAdd('www/js/chat.js', `
+(function () {
+  function sync() {
+    try {
+      var bar = document.getElementById('reply-preview-bar');
+      if (!bar) return;
+      var area = document.getElementById('message-input-default');
+      var wrap = bar.parentElement;
+      if (!area || !wrap) return;
+      if (bar.parentElement === area) {
+        // 已在输入栏里：美化关了就放回原位
+        if (getComputedStyle(bar).position !== 'absolute') {
+          area.classList.remove('rb-in-area');
+          area.parentElement.insertBefore(bar, area);
+        }
+      } else if (getComputedStyle(bar).position === 'absolute') {
+        area.appendChild(bar);
+        area.classList.add('rb-in-area');
+      }
+    } catch (e) {}
+  }
+  setInterval(sync, 400);
+  document.addEventListener('click', function () { setTimeout(sync, 30); }, true);
+  var st = document.createElement('style');
+  st.textContent = '.message-input-area.rb-in-area{position:relative}';
+  document.head.appendChild(st);
+})();
+`);
