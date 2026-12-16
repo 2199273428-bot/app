@@ -830,12 +830,12 @@ soft('www/js/utils.js', /const partRegex = new RegExp\(pattern, flags\);/, () =>
 
 
 // ===== 第5轮：备注为空显示网名 / 隐藏时间提示 / 长按不弹键盘 =====
-soft('www/js/modules/chat_render.js', /quotedSenderName = chat\.remarkName;/g, () => 'quotedSenderName = chat.remarkName || chat.realName || chat.name || "";');
-soft('www/js/modules/chat_render.js', /senderName = senderChat\.remarkName;/g, () => 'senderName = senderChat.remarkName || senderChat.realName || senderChat.name;');
-soft('www/js/modules/chat_ops.js', /senderName = chat\.remarkName;/g, () => 'senderName = chat.remarkName || chat.realName || chat.name || "";');
-soft('www/js/chat.js', /chatRoomTitle\.textContent = \(type === 'private'\) \? chat\.remarkName : chat\.name;/, () => "chatRoomTitle.textContent = (type === 'private') ? (chat.remarkName || chat.realName || chat.name) : chat.name;");
-soft('www/js/settings.js', /chatRoomTitle\.textContent = e\.remarkName;/g, () => 'chatRoomTitle.textContent = e.remarkName || e.realName || e.name;');
-soft('www/js/modules/settings_chat.js', /chatRoomTitle\.textContent = e\.remarkName;/g, () => 'chatRoomTitle.textContent = e.remarkName || e.realName || e.name;');
+soft('www/js/modules/chat_render.js', /quotedSenderName = chat\.remarkName;/g, () => 'quotedSenderName = chat.remarkName || chat.charNickname || chat.realName || chat.name || "";');
+soft('www/js/modules/chat_render.js', /senderName = senderChat\.remarkName;/g, () => 'senderName = senderChat.remarkName || senderChat.charNickname || senderChat.realName || senderChat.name;');
+soft('www/js/modules/chat_ops.js', /senderName = chat\.remarkName;/g, () => 'senderName = chat.remarkName || chat.charNickname || chat.realName || chat.name || "";');
+soft('www/js/chat.js', /chatRoomTitle\.textContent = \(type === 'private'\) \? chat\.remarkName : chat\.name;/, () => "chatRoomTitle.textContent = (type === 'private') ? (chat.remarkName || chat.charNickname || chat.realName || chat.name) : chat.name;");
+soft('www/js/settings.js', /chatRoomTitle\.textContent = e\.remarkName;/g, () => 'chatRoomTitle.textContent = e.remarkName || e.charNickname || e.realName || e.name;');
+soft('www/js/modules/settings_chat.js', /chatRoomTitle\.textContent = e\.remarkName;/g, () => 'chatRoomTitle.textContent = e.remarkName || e.charNickname || e.realName || e.name;');
 
 // 隐藏时间提示（来自 qqd）：开启后不在聊天里显示，改成 [system: …] 隐藏消息（调试里可见、仍给 AI 看）
 soft('www/index.html', /(id="time-perception-switch">\s*<span class="kkt-slider"><\/span>\s*<\/label>\s*<\/div>\s*<\/div>)/, (m) => m + `
@@ -938,4 +938,21 @@ soft('www/js/modules/video_call.js', /(chat\.history\.push\(msg\);\s*\n\s*await 
             }
         }
         await saveData();` + b);
-soft('www/js/modules/video_call.js', /const name = chat\.remarkName \|\| chat\.name;/g, () => 'const name = chat.remarkName || chat.realName || chat.name;');
+soft('www/js/modules/video_call.js', /const name = chat\.remarkName \|\| chat\.name;/g, () => 'const name = chat.remarkName || chat.charNickname || chat.realName || chat.name;');
+
+
+// ===== 没有备注名时：显示「角色网名」（没有网名再用真名）——列表、顶栏、引用、来电、搜索、联系人等 =====
+(function () {
+  const files = ['video_call.js', 'chat_list.js', 'chat_ai.js', 'search.js'].map(f => 'www/js/modules/' + f)
+    .concat(['www/js/contacts.js', 'www/js/group_chat.js', 'www/js/modules/chat_ai_prompt.js']);
+  const re = /(\b[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)?)\.remarkName\b(?!\s*(?:=[^=]|\|\||&&|===|!==|==|!=|\.|\)\s*\|\|))/g;
+  files.forEach(f => {
+    try {
+      const src = fs.readFileSync(f, 'utf8');
+      let n = 0;
+      const out = src.replace(re, (m, o) => { n++; return `(${o}.remarkName || ${o}.charNickname || ${o}.realName || ${o}.name)`; });
+      if (n) fs.writeFileSync(f, out);
+      console.log('名字回退', f, n);
+    } catch (e) { console.log('SKIP 名字回退 ' + f + ' ' + e.message); }
+  });
+})();
