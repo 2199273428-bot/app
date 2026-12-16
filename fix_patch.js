@@ -828,8 +828,7 @@ soft('www/js/utils.js', /(\n\s*)(\/\/ 3\. 状态栏移除逻辑)/, (m, a, b) =>
 soft('www/js/modules/chat_render.js', /<span class="quoted-sender">回复 \$\{quotedSenderName\}<\/span>/g, () => '<span class="quoted-sender"><span class="qs-prefix">回复 </span>${quotedSenderName}</span>');
 soft('www/js/ui.js', /(function updateCustomBubbleStyle\(chatId, css, enabled\) \{)/, (m, a) => a + "\n    try { document.body.classList.toggle('custom-bubble-on', !!(enabled && css)); } catch (e) {}");
 softAdd('www/css/chat.css', `.custom-bubble-on .qs-prefix{display:none !important}
-.custom-bubble-on .message-wrapper .quoted-message{text-indent:0 !important;padding-left:8px !important;padding-right:9px !important;border-left-width:0 !important}
-.message-input-area #reply-preview-bar{bottom:calc(-4px + env(safe-area-inset-bottom)) !important}`);
+.custom-bubble-on .message-wrapper .quoted-message{text-indent:0 !important;padding-left:8px !important;padding-right:9px !important;border-left-width:0 !important}`);
 soft('www/js/utils.js', /regex = new RegExp\(pattern, flags\);/, () => "regex = (typeof zhTolerantRegex === 'function' ? zhTolerantRegex : function (p, f) { return new RegExp(p, f); })(pattern, flags);");
 soft('www/js/utils.js', /const partRegex = new RegExp\(pattern, flags\);/, () => "const partRegex = (typeof zhTolerantRegex === 'function' ? zhTolerantRegex : function (p, f) { return new RegExp(p, f); })(pattern, flags);");
 
@@ -913,3 +912,5 @@ edit('www/js/modules/chat_render.js', /showToast\(\{\s*\n\s*avatar: senderAvatar
             });`);
 edit('www/js/modules/chat_render.js', /\|\| \['chat-list-screen', 'contacts-screen', 'more-screen'\]\.some\(id => document\.getElementById\(id\)\?\.classList\.contains\('active'\)\)\) \{/,
   () => "|| !document.getElementById('chat-room-screen')?.classList.contains('active')) {");
+
+
