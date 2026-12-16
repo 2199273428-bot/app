@@ -818,5 +818,14 @@ edit('www/js/modules/chat_ops.js', /previewBar\.classList\.add\('visible'\);/, (
 
 // ===== 状态栏：历史条数填 0 时，无论开关/正则如何，状态更新消息和调试用的思考消息都不再发给 AI =====
 edit('www/js/utils.js', /(\n\s*)(\/\/ 3\. 状态栏移除逻辑)/, (m, a, b) =>
-  a + "if (chat.statusPanel && parseInt(chat.statusPanel.historyLimit, 10) === 0) { filteredHistory = filteredHistory.filter(function (m) { return !m.isStatusUpdate; }); }" +
+  a + "if (chat.statusPanel && parseInt(chat.statusPanel.historyLimit, 10) === 0) { var __rp = chat.statusPanel.regexPattern || ''; var __mm = __rp.match(/^\\/(.*?)\\/([a-z]*)$/); var __pt = __mm ? __mm[1] : __rp; var __re = null; try { if (__pt) __re = new RegExp(__pt, 'gs'); } catch (e) {} filteredHistory = filteredHistory.filter(function (m) { if (!m.isStatusUpdate) return true; if (__re && typeof m.content === 'string') { var c2 = m.content.replace(__re, '').trim(); if (c2 && c2 !== m.content) { m.content = c2; if (Array.isArray(m.parts)) m.parts = m.parts.map(function (p) { return (p && typeof p.text === 'string') ? Object.assign({}, p, { text: p.text.replace(__re, '').trim() }) : p; }).filter(function (p) { return !(p && p.type === 'text' && !p.text); }); return true; } } return false; }); }" +
   a + "filteredHistory = filteredHistory.filter(function (m) { return !m.isThinking; });" + a + b);
+
+// ===== 美化兼容3：引用名字被 text-indent 截掉；预览条离输入框太远；状态栏过滤也繁简通吃 =====
+edit('www/js/modules/chat_render.js', /<span class="quoted-sender">回复 \$\{quotedSenderName\}<\/span>/g, () => '<span class="quoted-sender"><span class="qs-prefix">回复 </span>${quotedSenderName}</span>');
+edit('www/js/ui.js', /(function updateCustomBubbleStyle\(chatId, css, enabled\) \{)/, (m, a) => a + "\n    try { document.body.classList.toggle('custom-bubble-on', !!(enabled && css)); } catch (e) {}");
+add('www/css/chat.css', `.custom-bubble-on .qs-prefix{display:none !important}
+.custom-bubble-on .message-wrapper .quoted-message{text-indent:0 !important;padding-left:8px !important;padding-right:9px !important;border-left-width:0 !important}
+.message-input-area #reply-preview-bar{bottom:calc(-4px + env(safe-area-inset-bottom)) !important}`);
+edit('www/js/utils.js', /const regex = new RegExp\(pattern, flags\);/, () => "const regex = (typeof zhTolerantRegex === 'function' ? zhTolerantRegex : function (p, f) { return new RegExp(p, f); })(pattern, flags);");
+edit('www/js/utils.js', /const partRegex = new RegExp\(pattern, flags\);/, () => "const partRegex = (typeof zhTolerantRegex === 'function' ? zhTolerantRegex : function (p, f) { return new RegExp(p, f); })(pattern, flags);");
