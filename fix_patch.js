@@ -809,3 +809,14 @@ edit('www/js/modules/chat_render.js',
 edit('www/js/modules/chat_render.js', /' call-sent' : ' call-received'\);/, () => "' call-sent sent' : ' call-received received');");
 add('www/css/chat.css', `.quoted-message{max-width:min(230px,66vw) !important;text-align:left !important;direction:ltr !important;text-overflow:ellipsis !important}
 .message-wrapper.sent .quoted-message{text-align:left !important}`);
+
+// ===== 美化兼容2：通话气泡保持一行；引用预览条随自定义 CSS 放到输入栏内 =====
+add('www/css/chat.css', `.message-bubble.call-record-bubble{display:inline-flex !important;flex-direction:row !important;align-items:center !important;justify-content:flex-start !important;gap:10px !important;white-space:nowrap !important}
+.message-bubble.call-record-bubble .call-record-text,.message-bubble.call-record-bubble .call-record-icon{display:inline-flex !important;align-items:center !important}`);
+edit('www/js/modules/chat_ops.js', /previewBar\.classList\.add\('visible'\);/, () =>
+  "try{var __ib=document.getElementById('message-input-default'),__w=previewBar.parentElement&&previewBar.parentElement.classList.contains('chat-input-wrapper')?previewBar.parentElement:(window.__rpWrap||(window.__rpWrap=document.querySelector('.chat-input-wrapper')));var __css=Array.prototype.map.call(document.querySelectorAll('.dynamic-chat-style-tag'),function(x){return x.textContent}).join('');if(__ib&&__w){if(__css.indexOf('#reply-preview-bar')>-1){if(previewBar.parentElement!==__ib)__ib.appendChild(previewBar);}else if(previewBar.parentElement!==__w){__w.insertBefore(previewBar,__ib);}}}catch(e){}previewBar.classList.add('visible');");
+
+// ===== 状态栏：历史条数填 0 时，无论开关/正则如何，状态更新消息和调试用的思考消息都不再发给 AI =====
+edit('www/js/utils.js', /(\n\s*)(\/\/ 3\. 状态栏移除逻辑)/, (m, a, b) =>
+  a + "if (chat.statusPanel && parseInt(chat.statusPanel.historyLimit, 10) === 0) { filteredHistory = filteredHistory.filter(function (m) { return !m.isStatusUpdate; }); }" +
+  a + "filteredHistory = filteredHistory.filter(function (m) { return !m.isThinking; });" + a + b);
