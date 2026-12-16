@@ -102,7 +102,7 @@ jobs:
             done
 
             # 移植功能：陪伴(phone_status) / 角色发图·照片传送(chat_inline_photo) / 新版隔空投送生图(chat_ai_airdrop)
-            for PF in phone_status.js chat_inline_photo.js chat_ai_airdrop.js zh_convert.js; do
+            for PF in phone_status.js chat_inline_photo.js chat_ai_airdrop.js zh_convert.js chat_io.js; do
               PF_SRC=$(find "$QQ_ROOT" -type f -name "$PF" | head -n 1)
               [ -n "$PF_SRC" ] && cp "$PF_SRC" "www/js/modules/$PF"
             done
@@ -1780,7 +1780,7 @@ jobs:
                     var st = getExtTogetherState();
                     var activeTog = !!(st && st.status === 'active' && st.charId);
                     var chat = isTogetherReq ? (st ? findCharById(st.charId) : getCurrentPrivateChat()) : getCurrentPrivateChat();
-                    var uNick = (chat && chat.userNickname) ? chat.userNickname : (chat && chat.myName ? chat.myName : '我');
+                    var uNick = (chat && chat.myRemarkName) ? chat.myRemarkName : ((chat && chat.userNickname) ? chat.userNickname : (chat && chat.myName ? chat.myName : '我'));
                     var cNick = (chat && chat.charNickname) ? chat.charNickname : (chat && chat.realName ? chat.realName : 'TA');
                     var nextMsgs = val.messages.map(function(m) {
                       if (!m || typeof m.content !== 'string') return m;
@@ -4828,8 +4828,6 @@ jobs:
                   var myNickItem = myNickLeaf ? (myNickLeaf.closest('.kkt-item') || myNickLeaf.parentElement) : null;
                   if (myNickItem && myNickItem.parentElement) {
                     var wrapU = document.createElement('div'); wrapU.id = 'ext-user-profile-rows';
-                    wrapU.appendChild(makeTextRow('ext-user-nick-row', '我的网名', '美化变量 {{user_nickname}}', function() { var c = getCurrentPrivateChat(); return c ? c.userNickname : ''; }, '输入你的网名', async function(v) { var c = getCurrentPrivateChat(); if (c) { c.userNickname = v; if (typeof saveData === 'function') await saveData(); } }));
-                    wrapU.appendChild(makeSwitchRow('ext-user-nick-vis-row', '角色可见网名', '开启后角色在回复时会获知你的网名', function() { var c = getCurrentPrivateChat(); return !!(c && c.userNicknameVisible); }, false, async function(on) { var c = getCurrentPrivateChat(); if (c) { c.userNicknameVisible = on; if (typeof saveData === 'function') await saveData(); } }));
                     wrapU.appendChild(makeCalendarRow('ext-user-bday-row', '我的生日', '点击用日历选择日期', function() { var c = getCurrentPrivateChat(); return c ? c.userBirthday : ''; }, async function(v) { var c = getCurrentPrivateChat(); if (c) { c.userBirthday = v; if (typeof saveData === 'function') await saveData(); } }));
                     wrapU.appendChild(makeSwitchRow('ext-user-age-row', '开启动态年龄', '让角色知道你的当前年龄和生日', function() { var c = getCurrentPrivateChat(); return !!(c && c.userDynamicAgeEnabled); }, false, async function(on) { var c = getCurrentPrivateChat(); if (c) { c.userDynamicAgeEnabled = on; if (typeof saveData === 'function') await saveData(); } }));
                     myNickItem.insertAdjacentElement('afterend', wrapU);
@@ -6301,6 +6299,8 @@ jobs:
                   }
                   function resetChatInputBarPosition() {
                     currentKbH = 0;
+                    var __scr = document.getElementById('chat-room-screen');
+                    if (__scr) { __scr.style.transition = 'transform 0.25s cubic-bezier(0.2, 0.9, 0.3, 1)'; __scr.style.transform = ''; }
                     var area = document.getElementById('message-area'), inputEl = document.getElementById('message-input');
                     var inputBar = inputEl ? (inputEl.closest('.chat-input-container, .chat-input-wrapper, .chat-input-bar, .input-area') || inputEl.parentElement) : null;
                     var panel = document.getElementById('chat-expansion-panel');
@@ -6316,8 +6316,25 @@ jobs:
                     }
                   }
                   function setKeyboardOffset(nextH) {
-                    // 还原原版 UwU 的键盘行为：由原生 resize + 页面 visualViewport 自己处理，这里不再额外抬升
-                    if (true) { if (currentKbH !== 0) resetChatInputBarPosition(); return; }
+                    // 键盘不改变网页大小(resize none)：键盘弹起时把整个聊天页整体平移上去，效果和原版整页被顶起来一样
+                    if (true) {
+                      var scr0 = document.getElementById('chat-room-screen');
+                      if (!scr0 || !isChatRoomVisible()) return;
+                      nextH = Math.max(0, Math.round(nextH || 0));
+                      if (nextH > 0) {
+                        var probe0 = document.createElement('div');
+                        probe0.style.cssText = 'position:fixed;left:0;bottom:0;width:0;height:env(safe-area-inset-bottom,0px);visibility:hidden;pointer-events:none;';
+                        document.body.appendChild(probe0);
+                        var sb0 = probe0.offsetHeight || 0;
+                        probe0.remove();
+                        nextH = Math.min(Math.max(0, nextH - sb0), Math.round(window.innerHeight * 0.6));
+                      }
+                      currentKbH = nextH;
+                      scr0.style.willChange = 'transform';
+                      scr0.style.transition = 'transform 0.25s cubic-bezier(0.2, 0.9, 0.3, 1)';
+                      scr0.style.transform = nextH > 0 ? ('translate3d(0,-' + nextH + 'px,0)') : '';
+                      return;
+                    }
                     if (!isChatRoomVisible()) {
                       if (currentKbH !== 0) resetChatInputBarPosition();
                       return;
