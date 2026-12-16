@@ -1494,9 +1494,15 @@
       '<div class="pd-amt"><small>¥</small>' + info.amount + '</div><div class="pd-sub">' + sub + '</div>' +
       '<div class="pd-items">' + items + '</div>' +
       '<div class="pd-notice"><p class="t">付款须知</p><p>1.代付订单创建成功后15分钟内未付款，订单会自动取消，你可以重新下单。</p><p>2.当代付订单退款成功后，实付金额将原路退还代付人。</p></div>' +
-      '<button class="pd-btn" type="button">' + (st === 'pending' ? '等待好友代付' : '完成') + '</button></div>';
+      '<button class="pd-btn" type="button"' + ((st === 'pending' && msg.role === 'assistant') ? ' data-pay="1"' : '') + '>' + (st === 'pending' ? (msg.role === 'assistant' ? '帮朋友代付' : '等待好友代付') : '完成') + '</button></div>';
     document.body.appendChild(ov);
-    ov.addEventListener('click', function (e) { if (e.target === ov || e.target.className === 'pd-btn') closeDetail(); });
+    ov.addEventListener('click', function (e) {
+      if (e.target === ov || e.target.className === 'pd-btn') {
+        var doPay = e.target.getAttribute && e.target.getAttribute('data-pay') === '1';
+        closeDetail();
+        if (doPay && typeof window.sendPayResponse === 'function' && statusOf(msg) === 'pending') window.sendPayResponse(msg.id, 'pay');
+      }
+    });
     if (st === 'pending') {
       var tick = function () {
         var left = Math.max(0, PAY_TTL - (Date.now() - msg.timestamp));
@@ -2184,8 +2190,7 @@
       if (has('引用') && typeof window.__fwdOpen === 'function') list.push({ label: '转发', action: function () { enterMultiSelectMode(id); setMsMode('fwd'); } });
       items.forEach(function (it) {
         if (it.label === '删除') return;
-        if (it.label === '引用' && window.__quoteSelectable && window.__quoteSelectable(id)) { list.push(it); list.push({ label: '选字引用', action: function () { window.__quoteOpenSelect(id); } }); return; }
-        if (it.label === '从这里创建分支' || /调试/.test(it.label)) return;
+                if (it.label === '从这里创建分支' || /调试/.test(it.label)) return;
         list.push(it);
       });
       if (favIt) list.push(favIt);
@@ -2258,260 +2263,6 @@
       k.addListener('keyboardWillHide', function () { lastKb = 0; });
     } else if (++kn > 20) clearInterval(kt);
   }, 500);
-})();
-
-// ============================================================
-// 微信式引用：选几个字引用、引用框样式、AI 知道原话和片段
-// ============================================================
-(function () {
-  if (window.__quoteV1) return;
-  window.__quoteV1 = true;
-  var css = document.createElement('style');
-  css.textContent =
-    '#reply-preview-bar{margin:0 12px 6px!important;padding:7px 10px!important;background:#e9e9e9!important;border:0!important;border-radius:8px!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}' +
-    '#reply-preview-bar .reply-preview-content{border-left:0!important;padding-left:0!important}#reply-preview-bar .reply-preview-name,#reply-preview-bar .reply-preview-text{display:none!important}' +
-    '#reply-preview-bar .qb{font-size:14px;color:#666;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-all}' +
-    '.qb-img{height:36px;max-width:64px;object-fit:cover;border-radius:3px;vertical-align:middle}' +
-    '.qd-img{height:18px;max-width:30px;object-fit:cover;border-radius:2px;vertical-align:middle}' +
-    '.q-file{display:inline-flex;align-items:center;gap:4px;vertical-align:middle}.q-file svg{width:18px;height:18px}' +
-    '.qf{display:inline-block;width:.55em;overflow:hidden;vertical-align:bottom;opacity:.5;-webkit-mask-image:linear-gradient(90deg,#000,transparent);mask-image:linear-gradient(90deg,#000,transparent)}' +
-    '#cancel-reply-btn{width:20px!important;height:20px!important;min-width:20px;border-radius:50%!important;background:#aaa!important;color:#fff!important;font-size:14px!important;line-height:20px!important;padding:0!important;flex:none}' +
-    '#qsel{position:fixed;inset:0;z-index:100003;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center}' +
-    '#qsel .qs-sheet{width:100%;max-width:520px;background:#fff;border-radius:16px 16px 0 0;padding:14px 16px calc(14px + env(safe-area-inset-bottom));box-sizing:border-box}' +
-    '#qsel .qs-h{text-align:center;font-weight:700;margin-bottom:4px}#qsel .qs-t{text-align:center;color:#999;font-size:12px;margin-bottom:10px}' +
-    '#qsel .qs-body{max-height:42vh;overflow:auto;font-size:17px;line-height:1.7;word-break:break-all;background:#f6f6f6;border-radius:10px;padding:10px 12px;-webkit-user-select:none;user-select:none}' +
-    '#qsel .qs-body span.on{background:#cfe5ff;border-radius:2px}' +
-    '#qsel .qs-btns{display:flex;gap:10px;margin-top:12px}#qsel .qs-btns button{flex:1;padding:11px;border-radius:10px;border:0;font-size:15px;background:#eee;color:#222}#qsel .qs-btns .ok{background:#222;color:#fff}#qsel .qs-btns .ok:disabled{opacity:.35}';
-  document.head.appendChild(css);
-
-  function esc(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
-  function curChat() { try { return currentChatType === 'private' ? db.characters.find(function (c) { return c.id === currentChatId; }) : db.groups.find(function (g) { return g.id === currentChatId; }); } catch (e) { return null; } }
-  function msgIn(chat, id) { return chat && (chat.history || []).find(function (m) { return m.id === id; }); }
-  function unwrap(t) { var m = String(t || '').trim().match(/^\[[^\[\]：:]+?的消息[：:]\s*([\s\S]+)\]$/); return (m ? m[1] : String(t || '')).replace(/\[发送时间:.*?\]/g, '').trim(); }
-  function describe(chat, msg) {
-    if (msg.fileCard) return { kind: 'file', text: '[檔案] ' + (msg.fileCard.name || ''), name: msg.fileCard.name || '' };
-    var it = null;
-    try { if (window.__fwdToItem) it = window.__fwdToItem(chat, msg); } catch (e) {}
-    if (!it) it = { kind: 'text', text: unwrap(msg.content) };
-    if (it.kind === 'text' && /^\[|^<[^>]+转发的聊天记录>/.test(String(msg.content || '').trim()) && it.text !== unwrap(msg.content)) it.kind = 'other';
-    return it;
-  }
-  window.__quoteSelectable = function (id) {
-    var ch = curChat(), m = msgIn(ch, id); if (!m || m.isWithdrawn) return false;
-    var d = describe(ch, m); var t = unwrap(m.content);
-    return d.kind === 'text' && !/^\[/.test(t) && !m.forwardCard && !m.vote && !m.qn && t.length >= 2;
-  };
-  function fileIconHtml(id) {
-    var el = document.querySelector('#message-area .message-wrapper[data-id="' + id + '"] .wx-file-icon');
-    return '<span class="q-file">' + (el ? el.innerHTML : '<svg viewBox="0 0 24 24" fill="none" stroke="#4a90e2" stroke-width="1.8"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/></svg>') + '</span>';
-  }
-  // 生成引用内容（输入栏和气泡共用）：thumb = 缩略图 class
-  function bodyHtml(chat, q, imgCls) {
-    var orig = q.messageId ? msgIn(chat, q.messageId) : null;
-    if (q.part) {
-      var full = q.full || '', after = (q.pe != null && q.pe < Array.from(full).length) ? Array.from(full)[q.pe] : '';
-      return esc(q.part) + (after ? '<span class="qf">' + esc(after) + '</span>' : '');
-    }
-    if (orig) {
-      var d = describe(chat, orig);
-      if ((d.kind === 'sticker' || d.kind === 'image') && d.img) return '<img class="' + imgCls + '" src="' + esc(d.img) + '">';
-      if (d.kind === 'file') return '[檔案] ' + fileIconHtml(orig.id);
-      if (d.kind === 'forward' || orig.forwardCard) return '[聊天记录]';
-      if (d.kind !== 'text') return esc(d.text);
-    }
-    return esc(q.content);
-  }
-
-  // ---------- 输入栏上的引用框 ----------
-  function paintBar() {
-    var bar = document.getElementById('reply-preview-bar'); if (!bar || typeof currentQuoteInfo === 'undefined' || !currentQuoteInfo) return;
-    var box = bar.querySelector('.reply-preview-content'); if (!box) return;
-    var chat = curChat(), q = currentQuoteInfo;
-    var old = box.querySelector('.qb'); if (old) old.remove();
-    var qb = document.createElement('div'); qb.className = 'qb';
-    qb.innerHTML = esc(q.senderName) + '：' + bodyHtml(chat, { messageId: q.id, part: q.part, full: q.full, pe: q.pe, content: q.content }, 'qb-img');
-    box.appendChild(qb);
-  }
-  var oq = window.startQuoteReply;
-  if (typeof oq === 'function') {
-    window.startQuoteReply = function (id, opt) {
-      oq.call(this, id);
-      try {
-        var chat = curChat(), m = msgIn(chat, id); if (!m || !currentQuoteInfo) return;
-        var d = describe(chat, m);
-        if (d.kind === 'file') currentQuoteInfo.content = '[文件：' + (d.name || '') + ']';
-        else if (m.forwardCard || d.kind === 'forward') currentQuoteInfo.content = '[聊天记录]';
-        else if (d.kind === 'image') currentQuoteInfo.content = '[图片]';
-        if (opt && opt.part) { currentQuoteInfo.part = opt.part; currentQuoteInfo.pe = opt.pe; currentQuoteInfo.content = opt.part.slice(0, 200); }
-        currentQuoteInfo.full = unwrap(m.content).slice(0, 600);
-        currentQuoteInfo.kind = d.kind;
-        paintBar();
-      } catch (e) {}
-    };
-  }
-  // 发送时把片段信息一起存进消息
-  var oa = window.addMessageBubble;
-  if (typeof oa === 'function') {
-    window.addMessageBubble = function (message) {
-      try {
-        if (message && message.role === 'user' && message.quote && typeof currentQuoteInfo !== 'undefined' && currentQuoteInfo && currentQuoteInfo.id === message.quote.messageId && message.quote.full == null) {
-          message.quote.full = currentQuoteInfo.full || ''; message.quote.kind = currentQuoteInfo.kind || 'text';
-          if (currentQuoteInfo.part) { message.quote.part = currentQuoteInfo.part; message.quote.pe = currentQuoteInfo.pe; }
-        }
-      } catch (e) {}
-      return oa.apply(this, arguments);
-    };
-  }
-
-  // ---------- 气泡下面的引用框 ----------
-  function hookBubble() {
-    if (typeof window.createMessageBubbleElement !== 'function' || window.createMessageBubbleElement.__qHook) return false;
-    var orig = window.createMessageBubbleElement;
-    window.createMessageBubbleElement = function (message) {
-      var w = orig.apply(this, arguments);
-      try {
-        if (w && message && message.quote) {
-          var qd = w.querySelector('.quoted-message'), chat = curChat();
-          if (qd && chat && !qd.dataset.qv) {
-            qd.dataset.qv = '1';
-            var nm = (qd.querySelector('.quoted-sender') || {}).textContent || '';
-            nm = nm.replace(/^回复\s*/, '');
-            qd.innerHTML = '<span class="quoted-sender">' + esc(nm) + '</span><span class="quoted-text">' + bodyHtml(chat, message.quote, 'qd-img') + '</span>';
-          }
-        }
-      } catch (e) {}
-      return w;
-    };
-    window.createMessageBubbleElement.__qHook = true;
-    return true;
-  }
-  var hn = 0, ht = setInterval(function () { if (hookBubble() || ++hn > 80) clearInterval(ht); }, 400);
-
-  // ---------- 选字引用面板 ----------
-  window.__quoteOpenSelect = function (id) {
-    var chat = curChat(), m = msgIn(chat, id); if (!m) return;
-    var chars = Array.from(unwrap(m.content)); if (!chars.length) return;
-    var old = document.getElementById('qsel'); if (old) old.remove();
-    var ov = document.createElement('div'); ov.id = 'qsel';
-    ov.innerHTML = '<div class="qs-sheet"><div class="qs-h">选择要引用的文字</div><div class="qs-t">点一下起点，再点一下终点</div><div class="qs-body"></div><div class="qs-btns"><button type="button" class="cc">取消</button><button type="button" class="all">全选</button><button type="button" class="ok" disabled>引用</button></div></div>';
-    var body = ov.querySelector('.qs-body'), a = -1, b = -1, spans = [];
-    chars.forEach(function (c, i) { var sp = document.createElement('span'); sp.textContent = c; sp.dataset.i = i; body.appendChild(sp); spans.push(sp); });
-    function paint() { var lo = Math.min(a, b), hi = Math.max(a, b); spans.forEach(function (sp, i) { sp.classList.toggle('on', a >= 0 && i >= lo && i <= hi); }); ov.querySelector('.ok').disabled = a < 0; }
-    body.addEventListener('click', function (e) {
-      var sp = e.target.closest('span'); if (!sp || !body.contains(sp)) return; var i = +sp.dataset.i;
-      if (a < 0 || (a >= 0 && b !== a)) { a = i; b = i; } else { b = i; }
-      paint();
-    });
-    ov.querySelector('.cc').addEventListener('click', function () { ov.remove(); });
-    ov.querySelector('.all').addEventListener('click', function () { a = 0; b = chars.length - 1; paint(); });
-    ov.querySelector('.ok').addEventListener('click', function () {
-      var lo = Math.min(a, b), hi = Math.max(a, b); ov.remove();
-      window.startQuoteReply(id, { part: chars.slice(lo, hi + 1).join(''), pe: hi + 1 });
-    });
-    ov.addEventListener('click', function (e) { if (e.target === ov) ov.remove(); });
-    document.body.appendChild(ov);
-  };
-
-  // ---------- 给 AI 的提示：原话 + 选中的片段 + 离现在多久 ----------
-  window.__quoteFull = function (chat, msg) { var q = msg.quote || {}; return q.full ? q.full : q.content; };
-  window.__quoteNote = function (chat, msg) {
-    try {
-      var q = msg.quote || {}, note = '';
-      if (q.part) note += '\n[system: 用户引用这句话时，只特别圈选了其中的片段“' + q.part + '”，整句原话是“' + (q.full || q.content) + '”。请主要针对这个片段回应，同时你清楚整句话原本的意思。]';
-      var hist = chat.history || [], oi = q.messageId ? hist.findIndex(function (m) { return m.id === q.messageId; }) : -1, ci = hist.indexOf(msg);
-      if (oi >= 0 && ci >= 0) {
-        note += (ci - oi > 40)
-          ? '\n[system: 被引用的这句话是较早之前的消息，你不一定记得自己说过，但现在能看到原文，按内容自然回应即可。]'
-          : '\n[system: 被引用的是最近几轮里的话，你应该记得。]';
-      }
-      return note;
-    } catch (e) { return ''; }
-  };
-})();
-
-// ============================================================
-// 长按引用框 → 「定位到原文位置」
-// ============================================================
-(function () {
-  if (window.__quoteLocV1) return;
-  window.__quoteLocV1 = true;
-  var css = document.createElement('style');
-  css.textContent =
-    '#q-loc{position:fixed;z-index:100004;background:#f7f7f7;color:#111;border-radius:12px;padding:14px 22px;font-size:16px;box-shadow:0 6px 22px rgba(0,0,0,.18);white-space:nowrap}' +
-    '#q-loc .qa{position:absolute;bottom:-6px;width:12px;height:12px;background:#f7f7f7;transform:rotate(45deg);border-radius:2px}' +
-    '@keyframes qflash{0%,55%{background:rgba(128,128,128,.16)}100%{background:transparent}}' +
-    '.message-wrapper.q-flash{animation:qflash 2.2s ease-out;border-radius:10px}';
-  document.head.appendChild(css);
-  function curChat() { try { return currentChatType === 'private' ? db.characters.find(function (c) { return c.id === currentChatId; }) : db.groups.find(function (g) { return g.id === currentChatId; }); } catch (e) { return null; } }
-  function plain(m) { var t = String(m.content || '').trim().match(/^\[[^\[\]：:]+?的消息[：:]\s*([\s\S]+)\]$/); return t ? t[1] : String(m.content || ''); }
-  function targetId(wrap) {
-    var chat = curChat(); if (!chat) return null;
-    var me = (chat.history || []).find(function (m) { return m.id === wrap.dataset.id; }); if (!me || !me.quote) return null;
-    var q = me.quote;
-    if (q.messageId && (chat.history || []).some(function (m) { return m.id === q.messageId; })) return q.messageId;
-    var key = String(q.full || q.content || '').replace(/\s+/g, ''); if (key.length < 2) return null;
-    var idx = chat.history.indexOf(me), found = null;
-    for (var i = idx - 1; i >= 0; i--) { if (plain(chat.history[i]).replace(/\s+/g, '').indexOf(key) >= 0) { found = chat.history[i].id; break; } }
-    return found;
-  }
-  function locate(id, tries) {
-    var area = document.getElementById('message-area'); if (!area) return;
-    var chat = curChat(); tries = tries || 0;
-    var idx = chat && chat.history ? chat.history.findIndex(function (m) { return m.id === id; }) : -1;
-    if (idx < 0) { if (tries < 6) return setTimeout(function () { locate(id, tries + 1); }, 300); if (typeof showToast === 'function') showToast('找不到原文'); return; }
-    function find(i) { return area.querySelector('.message-wrapper[data-id="' + chat.history[i].id + '"]'); }
-    var size = (typeof MESSAGES_PER_PAGE !== 'undefined') ? MESSAGES_PER_PAGE : 20;
-    var need = Math.ceil((chat.history.length - idx) / size);
-    try { var g = 0; while (currentPage < need && g++ < 400) { currentPage++; renderMessages(true, false); } } catch (e) {}
-    var el = find(idx);
-    if (!el) {            // 这条本身不显示（系统消息等）：定位到最近的可见消息
-      for (var d = 1; d < 40 && !el; d++) { if (idx + d < chat.history.length) el = find(idx + d); if (!el && idx - d >= 0) el = find(idx - d); }
-    }
-    if (!el) { if (tries < 6) return setTimeout(function () { locate(id, tries + 1); }, 300); if (typeof showToast === 'function') showToast('找不到原文'); return; }
-    area.style.scrollBehavior = 'auto';
-    el.scrollIntoView({ block: 'center' });
-    setTimeout(function () { area.style.scrollBehavior = ''; }, 50);
-    el.classList.remove('q-flash'); void el.offsetWidth; el.classList.add('q-flash');
-    setTimeout(function () { el.classList.remove('q-flash'); }, 2400);
-  }
-  window.__locateMsg = locate;
-  function closePop() { var o = document.getElementById('q-loc'); if (o) o.remove(); }
-  function show(qd, x) {
-    closePop();
-    var wrap = qd.closest('.message-wrapper'); if (!wrap) return;
-    var id = targetId(wrap);
-    var pop = document.createElement('div'); pop.id = 'q-loc'; pop.innerHTML = '定位到原文位置<div class="qa"></div>';
-    document.body.appendChild(pop);
-    var r = qd.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
-    var left = Math.max(8, Math.min(window.innerWidth - w - 8, x - w / 2));
-    pop.style.left = left + 'px'; pop.style.top = Math.max(8, r.top - h - 10) + 'px';
-    pop.querySelector('.qa').style.left = Math.max(10, Math.min(w - 22, x - left - 6)) + 'px';
-    pop.addEventListener('click', function (e) { e.stopPropagation(); closePop(); if (id) locate(id); else if (typeof showToast === 'function') showToast('找不到原文'); });
-    setTimeout(function () {
-      var off = function (e) { if (!pop.contains(e.target)) { closePop(); document.removeEventListener('touchstart', off, true); document.removeEventListener('click', off, true); } };
-      document.addEventListener('touchstart', off, true); document.addEventListener('click', off, true);
-    }, 300);
-  }
-  var timer = null, fired = false, sx = 0, sy = 0;
-  function bind() {
-    var area = document.getElementById('message-area'); if (!area || area.__qlBound) return !!area;
-    area.__qlBound = true;
-    area.addEventListener('touchstart', function (e) {
-      fired = false; var qd = e.target.closest && e.target.closest('.quoted-message'); if (!qd) return;
-      e.stopPropagation(); var t = e.touches[0]; sx = t.clientX; sy = t.clientY;
-      clearTimeout(timer);
-      timer = setTimeout(function () { fired = true; show(qd, sx); }, 450);
-    }, true);
-    area.addEventListener('touchmove', function (e) { var t = e.touches[0]; if (Math.abs(t.clientX - sx) > 8 || Math.abs(t.clientY - sy) > 8) clearTimeout(timer); }, true);
-    area.addEventListener('touchend', function (e) { clearTimeout(timer); if (fired) { e.preventDefault(); setTimeout(function () { fired = false; }, 400); } }, true);
-    area.addEventListener('contextmenu', function (e) {
-      var qd = e.target.closest && e.target.closest('.quoted-message'); if (!qd) return;
-      e.preventDefault(); e.stopPropagation(); show(qd, e.clientX);
-    }, true);
-    area.addEventListener('click', function (e) { if (fired && e.target.closest && e.target.closest('.quoted-message')) { e.stopPropagation(); e.preventDefault(); fired = false; } }, true);
-    return true;
-  }
-  var n = 0, t = setInterval(function () { bind(); if (++n > 200) clearInterval(t); }, 1000);
 })();
 
 // ============================================================
