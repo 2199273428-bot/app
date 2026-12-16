@@ -6336,17 +6336,26 @@ jobs:
                     var host = kbHost(act);
                     if (!host) return;
                     if (kbShiftEl && kbShiftEl !== host) clearKbShift();
-                    var shift;
+                    var shift, prev = host.__kbShift || 0;
+                    // 先去掉平移再量位置（量动画中途的位置会算多，导致输入栏和键盘之间空出一大块）
+                    host.style.transition = 'none';
+                    host.style.transform = '';
+                    void host.offsetHeight;
                     var rb = act.getBoundingClientRect().bottom;
                     var rpb = document.getElementById('reply-preview-bar');
                     if (act.id === 'message-input' && rpb && rpb.classList.contains('visible')) { rb = Math.max(rb, rpb.getBoundingClientRect().bottom); }
-                    rb += (host.__kbShift || 0);
                     shift = Math.max(0, Math.round(rb + 14 - (window.innerHeight - lastKbH)));
                     shift = Math.min(shift, Math.round(window.innerHeight * 0.6));
                     currentKbH = shift;
                     host.__kbShift = shift;
                     kbShiftEl = host;
                     host.style.willChange = 'transform';
+                    if (Math.abs(shift - prev) <= 2) {
+                      host.__kbShift = prev;
+                      host.style.transform = prev > 0 ? ('translate3d(0,-' + prev + 'px,0)') : '';
+                      return;
+                    }
+                    void host.offsetHeight;
                     host.style.transition = 'transform 0.25s cubic-bezier(0.2, 0.9, 0.3, 1)';
                     host.style.transform = shift > 0 ? ('translate3d(0,-' + shift + 'px,0)') : '';
                   }
