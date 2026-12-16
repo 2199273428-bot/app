@@ -4636,7 +4636,7 @@ jobs:
                   );
                   candidates.forEach(function(el) {
                     if (!el) return;
-                    if (el.closest('#chat-room-screen, #chat-list-screen, #chat-settings-screen, #moments-screen, #peek-screen, #music-standalone-screen, #ext-cmodal-ov')) return;
+                    if (el.closest('#chat-room-screen, #chat-list-screen, #chat-settings-screen, #moments-screen, #peek-screen, #music-standalone-screen, #ext-cmodal-ov, #vc-incoming-modal, #vc-floating-window, #vc-scene-loading, #vc-scene-call')) return;
                     if (mutedList.length && isBannerForMutedChar(el)) {
                       el.classList.add('ext-banner-muted');
                       el.style.setProperty('display', 'none', 'important');
