@@ -713,7 +713,7 @@ edit('www/js/modules/chat_ai.js', /const targetSticker = findStickerByName\(stic
 edit('www/js/chat.js', /statusContent\.appendChild\(indicator\);/, () => `statusContent.appendChild(indicator);
             (function () {
                 const bar = document.createElement('div');
-                bar.style.cssText = 'display:flex;justify-content:center;gap:12px;margin-top:10px;position:relative;z-index:6;padding-bottom:calc(env(safe-area-inset-bottom,0px) + 56px);';
+                bar.style.cssText = 'display:flex;justify-content:center;gap:12px;position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 18px);z-index:6;';
                 const mk = (txt) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = txt; b.style.cssText = 'border:none;border-radius:16px;padding:7px 18px;font-size:14px;background:rgba(255,255,255,.92);color:#e5484d;'; return b; };
                 const delOne = mk('删除这条');
                 const delAll = mk('清空全部');
@@ -832,3 +832,74 @@ softAdd('www/css/chat.css', `.custom-bubble-on .qs-prefix{display:none !importan
 .message-input-area #reply-preview-bar{bottom:calc(-4px + env(safe-area-inset-bottom)) !important}`);
 soft('www/js/utils.js', /regex = new RegExp\(pattern, flags\);/, () => "regex = (typeof zhTolerantRegex === 'function' ? zhTolerantRegex : function (p, f) { return new RegExp(p, f); })(pattern, flags);");
 soft('www/js/utils.js', /const partRegex = new RegExp\(pattern, flags\);/, () => "const partRegex = (typeof zhTolerantRegex === 'function' ? zhTolerantRegex : function (p, f) { return new RegExp(p, f); })(pattern, flags);");
+
+
+// ===== 第5轮：备注为空显示网名 / 隐藏时间提示 / 长按不弹键盘 =====
+soft('www/js/modules/chat_render.js', /quotedSenderName = chat\.remarkName;/g, () => 'quotedSenderName = chat.remarkName || chat.realName || chat.name || "";');
+soft('www/js/modules/chat_render.js', /senderName = senderChat\.remarkName;/g, () => 'senderName = senderChat.remarkName || senderChat.realName || senderChat.name;');
+soft('www/js/modules/chat_ops.js', /senderName = chat\.remarkName;/g, () => 'senderName = chat.remarkName || chat.realName || chat.name || "";');
+soft('www/js/chat.js', /chatRoomTitle\.textContent = \(type === 'private'\) \? chat\.remarkName : chat\.name;/, () => "chatRoomTitle.textContent = (type === 'private') ? (chat.remarkName || chat.realName || chat.name) : chat.name;");
+soft('www/js/settings.js', /chatRoomTitle\.textContent = e\.remarkName;/g, () => 'chatRoomTitle.textContent = e.remarkName || e.realName || e.name;');
+soft('www/js/modules/settings_chat.js', /chatRoomTitle\.textContent = e\.remarkName;/g, () => 'chatRoomTitle.textContent = e.remarkName || e.realName || e.name;');
+
+// 隐藏时间提示（来自 qqd）：开启后不在聊天里显示，改成 [system: …] 隐藏消息（调试里可见、仍给 AI 看）
+soft('www/index.html', /(id="time-perception-switch">\s*<span class="kkt-slider"><\/span>\s*<\/label>\s*<\/div>\s*<\/div>)/, (m) => m + `
+                        <div class="kkt-item" id="time-hint-row" style="display:none;">
+                            <div class="kkt-item-icon">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>
+                            </div>
+                            <div class="kkt-item-content">
+                                <div class="kkt-item-title">隐藏时间提示</div>
+                                <div class="kkt-item-subtitle">“距离上次聊天…”不在聊天里显示，改为调试里可见、仍会给 AI 看</div>
+                            </div>
+                            <div class="kkt-item-control">
+                                <label class="kkt-switch">
+                                    <input type="checkbox" id="time-hint-hidden-switch">
+                                    <span class="kkt-slider"></span>
+                                </label>
+                            </div>
+                        </div>`);
+for (const f of ['www/js/settings.js', 'www/js/modules/settings_api.js']) {
+  soft(f, /timePerceptionEnabled: document\.getElementById\('time-perception-switch'\)\.checked,/g, (m) => m + " timeHintHidden: !!(document.getElementById('time-hint-hidden-switch') || {}).checked,");
+  soft(f, /(if \(db\.apiSettings && typeof db\.apiSettings\.timePerceptionEnabled !== 'undefined'\) \{ document\.getElementById\('time-perception-switch'\)\.checked = db\.apiSettings\.timePerceptionEnabled; \})/g, (m) => m + " { var __th = document.getElementById('time-hint-hidden-switch'); if (__th) __th.checked = !!(db.apiSettings && db.apiSettings.timeHintHidden); if (window.syncTimeHintRow) window.syncTimeHintRow(); }");
+}
+soft('www/js/chat.js', /chat\.history\.push\(visualMessage\);/, () => "if (db.apiSettings && db.apiSettings.timeHintHidden) { var __t = displayContent.replace('[system-display:', '[system: '); visualMessage.id = 'msg_context_timesense_' + Date.now(); visualMessage.role = 'user'; visualMessage.content = __t; visualMessage.parts = [{ type: 'text', text: __t }]; }\n                chat.history.push(visualMessage);");
+softAdd('www/js/modules/settings_api.js', `
+window.syncTimeHintRow = function () {
+  var on = document.getElementById('time-perception-switch'), row = document.getElementById('time-hint-row');
+  if (row) row.style.display = (on && on.checked) ? '' : 'none';
+};
+document.addEventListener('change', function (e) { if (e.target && e.target.id === 'time-perception-switch') window.syncTimeHintRow(); });
+setInterval(function () { if (window.syncTimeHintRow) window.syncTimeHintRow(); }, 800);`);
+
+// 长按消息弹菜单时，不要顺带把键盘弹出来
+softAdd('www/js/chat.js', `
+(function () {
+  if (typeof handleMessageLongPress !== 'function') return;
+  var __orig = handleMessageLongPress;
+  handleMessageLongPress = function () {
+    window.__lpAt = Date.now();
+    try { var a = document.activeElement; if (a && a.id === 'message-input' && a.__kbWasOpen !== true) { /* 键盘本来开着就保持 */ } } catch (e) {}
+    return __orig.apply(this, arguments);
+  };
+  document.addEventListener('focusin', function (e) {
+    var t = e.target;
+    if (t && t.id === 'message-input' && window.__lpAt && Date.now() - window.__lpAt < 600 && !window.__lpKbWasOpen) { try { t.blur(); } catch (x) {} }
+  }, true);
+  document.addEventListener('touchstart', function (e) { window.__lpKbWasOpen = (document.activeElement && document.activeElement.id === 'message-input'); }, true);
+  var ma = document.getElementById('message-area');
+  if (ma) ma.addEventListener('touchend', function (e) { if (window.__lpAt && Date.now() - window.__lpAt < 700 && e.cancelable) e.preventDefault(); }, { passive: false });
+})();`);
+soft('www/js/modules/chat_render.js', /(if \(chatType === 'group'\) note\.senderId = 'user_me';\s*chat\.history\.splice\(idx, 0, note\);\s*orig\.call\(window, note, chatId, chatType\);)/, (m) => "if (db.apiSettings && db.apiSettings.timeHintHidden) { var __t = note.content.replace('[system-display:', '[system: '); note.id = 'msg_context_timesense_' + message.timestamp; note.role = 'user'; note.content = __t; note.parts = [{ type: 'text', text: __t }]; }\n            " + m);
+
+// ===== 角色资料页的 Token 估算：和真实发送一致（走状态栏过滤、不重复计 content+parts）=====
+edit('www/js/modules/chat_ai_prompt.js', /historySlice = historySlice\.filter\(m => !m\.isContextDisabled\);\s*\n\s*let historyText = '';\s*\n\s*historySlice\.forEach\(msg => \{\s*\n\s*historyText \+= msg\.content;\s*\n\s*if \(msg\.parts\) \{\s*\n\s*msg\.parts\.forEach\(p => \{\s*\n\s*if \(p\.type === 'text'\) historyText \+= p\.text;\s*\n\s*\}\);\s*\n\s*\}\s*\n\s*\}\);/,
+  () => `try { if (typeof filterHistoryForAI === 'function') historySlice = filterHistoryForAI(chat, historySlice); } catch (e) {}
+    historySlice = historySlice.filter(m => !m.isContextDisabled && !m.isThinking);
+
+    let historyText = '';
+    historySlice.forEach(msg => {
+        var tparts = Array.isArray(msg.parts) ? msg.parts.filter(p => p && p.type === 'text' && typeof p.text === 'string') : [];
+        if (tparts.length) { tparts.forEach(p => { historyText += p.text; }); }
+        else if (typeof msg.content === 'string') { historyText += msg.content; }
+    });`);
