@@ -986,3 +986,32 @@ softAdd('www/js/chat.js', `
   document.head.appendChild(st);
 })();
 `);
+
+// ===== 撤回：让 AI 真的知道撤回了（parts 优先于 content）；是否「看到」原文由 AI 按上下文/时间自己判断，不设概率 =====
+softAdd('www/js/modules/chat_ops.js', `
+(function () {
+  var _orig = withdrawMessage;
+  window.withdrawMessage = withdrawMessage = async function (messageId) {
+    var chat = (currentChatType === 'private') ? db.characters.find(function (c) { return c.id === currentChatId; }) : db.groups.find(function (g) { return g.id === currentChatId; });
+    var m0 = chat && chat.history && chat.history.find(function (m) { return m.id === messageId; });
+    var wasWithdrawn = m0 && m0.isWithdrawn;
+    var sentAt = m0 && m0.timestamp;
+    await _orig(messageId);
+    try {
+      var m = chat && chat.history.find(function (x) { return x.id === messageId; });
+      if (!m || !m.isWithdrawn || wasWithdrawn) return;
+      var secs = Math.max(0, Math.round((Date.now() - sentAt) / 1000));
+      var ago = secs < 60 ? secs + '秒' : Math.round(secs / 60) + '分钟';
+      var replied = chat.history.some(function (x) { return x.role === 'assistant' && x.timestamp > sentAt && x.id !== messageId; });
+      var note = '（该消息发出' + ago + '后被撤回；撤回前你' + (replied ? '已经回复过它之后的内容' : '还没有回复过它') + '）';
+      m.content = m.content.replace(/\\]$/, '') + note + ']';
+      m.parts = [{ type: 'text', text: m.content }];
+      delete m.quote;
+      await saveData();
+    } catch (e) { console.log('withdraw patch', e); }
+  };
+})();
+`);
+soft('www/js/modules/chat_ai_prompt.js',
+  /(- \[\$\{character\.myName\} 撤回了一条消息：xxx\]：)/,
+  (m) => "- 撤回消息里会带一段括号说明：撤回距发出多久、撤回前你是否已回复。你是否「看到」了被撤回的内容，请你自己根据上下文和时间判断（例如发出几秒内就撤回、你还没回复，多半没来得及看到；已经聊了一阵或你已回复过，就可能已经看到）。看到了就按人设自然反应；没看到就只知道对方撤回了一条消息，不要假装知道内容。\n" + m);
