@@ -4398,6 +4398,102 @@ jobs:
                 return false;
               }
 
+              // ===== 通知图片：显示预览→该 AI 的头像（或你为 TA 单独设的图）；不显示预览→你设的默认图 =====
+              var NOTIFY_IMG_KEY = 'ext_ios_notify_imgs';
+              function getNotifyImgs() { try { return JSON.parse(localStorage.getItem(NOTIFY_IMG_KEY) || '{}') || {}; } catch (e) { return {}; } }
+              function setNotifyImgs(o) { try { localStorage.setItem(NOTIFY_IMG_KEY, JSON.stringify(o)); } catch (e) {} }
+              function imgToSmallJpeg(src) {
+                return new Promise(function(resolve) {
+                  var done = false;
+                  function fin(v) { if (!done) { done = true; resolve(v); } }
+                  try {
+                    var im = new Image();
+                    im.crossOrigin = 'anonymous';
+                    im.onload = function() {
+                      try {
+                        var s = Math.min(im.naturalWidth, im.naturalHeight) || 1;
+                        var c = document.createElement('canvas'); c.width = c.height = 256;
+                        var x = c.getContext('2d'); x.fillStyle = '#ffffff'; x.fillRect(0, 0, 256, 256);
+                        x.drawImage(im, (im.naturalWidth - s) / 2, (im.naturalHeight - s) / 2, s, s, 0, 0, 256, 256);
+                        fin(c.toDataURL('image/jpeg', 0.85));
+                      } catch (e) { fin(null); }
+                    };
+                    im.onerror = function() { fin(null); };
+                    setTimeout(function() { fin(null); }, 4000);
+                    im.src = src;
+                  } catch (e) { fin(null); }
+                });
+              }
+              async function resolveNotifyImage(charId, showPreview) {
+                var imgs = getNotifyImgs();
+                if (!showPreview) return imgs._default || null;
+                var src = imgs[String(charId)];
+                if (!src) {
+                  var ch = (typeof db !== 'undefined' && db.characters || []).find(function(x) { return String(x.id) === String(charId); });
+                  src = ch && ch.avatar;
+                }
+                if (!src) return imgs._default || null;
+                var out = (src.indexOf('data:image/jpeg') === 0 && src.length < 200000) ? src : await imgToSmallJpeg(src);
+                return out || imgs._default || null;
+              }
+              async function buildNotifyAttachments(charId, showPreview) {
+                try {
+                  var FS = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Filesystem;
+                  var du = await resolveNotifyImage(charId, showPreview);
+                  if (!du || !FS) return undefined;
+                  var fn = 'notify_' + Date.now() + '_' + Math.floor(Math.random() * 1000000) + '.jpg';
+                  await FS.writeFile({ path: 'notify/' + fn, data: du.split(',')[1], directory: 'CACHE', recursive: true });
+                  var u = await FS.getUri({ path: 'notify/' + fn, directory: 'CACHE' });
+                  return [{ id: 'img', url: u.uri }];
+                } catch (e) { return undefined; }
+              }
+              function buildNotifyImgRows(box) {
+                if (!box || box.querySelector('#ext-notify-img-rows')) return;
+                var wrap = document.createElement('div');
+                wrap.id = 'ext-notify-img-rows';
+                wrap.style.cssText = 'border-top:1px solid rgba(0,0,0,0.06);padding:12px 16px;';
+                var head = document.createElement('div');
+                head.style.cssText = 'font-size:15px;color:#111;';
+                head.textContent = '通知右侧图片';
+                var sub = document.createElement('div');
+                sub.style.cssText = 'font-size:12px;color:#8e8e93;margin:2px 0 8px;';
+                sub.textContent = '显示预览时：用 TA 的头像（可单独换图）；关闭预览时：用「默认图」。左边图标是 iOS 规定的 App 图标，改不了';
+                wrap.appendChild(head); wrap.appendChild(sub);
+                function row(key, label, avatar) {
+                  var r = document.createElement('div');
+                  r.style.cssText = 'display:flex;align-items:center;gap:10px;padding:6px 0;';
+                  var th = document.createElement('img');
+                  th.style.cssText = 'width:30px;height:30px;border-radius:6px;object-fit:cover;background:#eee;';
+                  var nm = document.createElement('div');
+                  nm.style.cssText = 'flex:1;font-size:14px;color:#111;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';
+                  nm.textContent = label;
+                  function refresh() { var m = getNotifyImgs(); th.src = m[key] || avatar || 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=='; }
+                  function mk(txt, fn) { var b = document.createElement('button'); b.type = 'button'; b.textContent = txt; b.style.cssText = 'height:30px;padding:0 10px;border-radius:7px;border:1px solid #d1d1d6;background:#fff;font-size:13px;color:#111;'; b.addEventListener('click', fn); return b; }
+                  var fi = document.createElement('input'); fi.type = 'file'; fi.accept = 'image/*'; fi.style.display = 'none';
+                  fi.addEventListener('change', function() {
+                    var f = fi.files && fi.files[0]; if (!f) return;
+                    var rd = new FileReader();
+                    rd.onload = async function() {
+                      var small = await imgToSmallJpeg(rd.result);
+                      if (!small) { if (typeof showToast === 'function') showToast('图片读取失败'); return; }
+                      var m = getNotifyImgs(); m[key] = small; setNotifyImgs(m); refresh();
+                    };
+                    rd.readAsDataURL(f); fi.value = '';
+                  });
+                  r.appendChild(th); r.appendChild(nm);
+                  r.appendChild(mk('上传', function() { fi.click(); }));
+                  r.appendChild(mk('清除', function() { var m = getNotifyImgs(); delete m[key]; setNotifyImgs(m); refresh(); }));
+                  r.appendChild(fi); refresh(); wrap.appendChild(r);
+                }
+                row('_default', '默认图（关闭预览时用）', '');
+                try {
+                  ((typeof db !== 'undefined' && db.characters) || []).forEach(function(c) {
+                    row(String(c.id), getCharBannerDisplayName(c), c.avatar && c.avatar.length < 300000 ? c.avatar : '');
+                  });
+                } catch (e) {}
+                box.appendChild(wrap);
+              }
+
               // 发送单条 iOS 系统锁屏通知（每条独立随机 ID，保证一条消息占一条不合并）
               async function sendIOSSystemNotification(title, body, charId) {
                 var cfg = getSysNotifyConfig();
@@ -4406,18 +4502,23 @@ jobs:
                 bindNativeNotifyClickListener();
                 var plugin = getNativeLocalNotifyPlugin();
                 if (plugin) {
+                  var __att = await buildNotifyAttachments(charId, cfg.showPreview);
+                  var __n = {
+                    id: Math.floor(100000 + Math.random() * 1900000000),
+                    title: title,
+                    body: body,
+                    extra: { charId: charId ? String(charId) : '' },
+                    schedule: { at: new Date(Date.now() + 150) }
+                  };
+                  if (__att) __n.attachments = __att;
                   try {
-                    await plugin.schedule({
-                      notifications: [{
-                        id: Math.floor(100000 + Math.random() * 1900000000),
-                        title: title,
-                        body: body,
-                        extra: { charId: charId ? String(charId) : '' },
-                        schedule: { at: new Date(Date.now() + 150) }
-                      }]
-                    });
+                    await plugin.schedule({ notifications: [__n] });
                     return;
-                  } catch (e) {}
+                  } catch (e) {
+                    if (__att) {
+                      try { delete __n.attachments; __n.id = Math.floor(100000 + Math.random() * 1900000000); await plugin.schedule({ notifications: [__n] }); return; } catch (e2) {}
+                    }
+                  }
                 }
 
                 if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
@@ -4471,6 +4572,7 @@ jobs:
                   '</div>';
 
                 importBtn.parentElement.insertBefore(card, importBtn.nextSibling);
+                try { buildNotifyImgRows(card.children[1]); } catch (e) {}
 
                 card.querySelector('#ext-banner-enable-chk').addEventListener('change', async function(e) {
                   var c = getSysNotifyConfig();
