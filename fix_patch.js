@@ -1015,3 +1015,16 @@ softAdd('www/js/modules/chat_ops.js', `
 soft('www/js/modules/chat_ai_prompt.js',
   /(- \[\$\{character\.myName\} 撤回了一条消息：xxx\]：)/,
   (m) => "- 撤回消息里会带一段括号说明：撤回距发出多久、撤回前你是否已回复。你是否「看到」了被撤回的内容，请你自己根据上下文和时间判断（例如发出几秒内就撤回、你还没回复，多半没来得及看到；已经聊了一阵或你已回复过，就可能已经看到）。看到了就按人设自然反应；没看到就只知道对方撤回了一条消息，不要假装知道内容。\n" + m);
+
+// ===== 撤回/旁白名字 undefined：按 备注名→网名→真名→名字，群聊取发送者 =====
+soft('www/js/modules/chat_render.js',
+  /`\$\{chat\.remarkName \|\| chat\.name\}撤回了一条消息`/,
+  () => "`${(chat.members && senderId) ? (((chat.members.find(m => m.id === senderId) || {}).groupNickname) || ((chat.members.find(m => m.id === senderId) || {}).realName) || '对方') : (chat.remarkName || chat.charNickname || chat.realName || chat.name || '对方')}撤回了一条消息`");
+
+// ===== 状态栏：每轮要按最新剧情更新，别照抄上一轮 =====
+soft('www/js/modules/chat_ai_prompt.js',
+  /额外输出要求：\$\{character\.statusPanel\.promptSuffix\}\\n/,
+  (m) => m.slice(0, -2) + "\\n【状态栏更新规则】每一轮的状态栏都必须根据本轮最新的聊天内容和剧情重新写：时间、地点、正在做的事、心情、数值等要随剧情推进而变化。不要照抄或只微调上一轮的文字，如果这一轮真的没有变化，也请换一种具体的描述方式，写出新的细节。\\n");
+soft('www/js/modules/chat_ai_prompt.js',
+  /16\. 额外输出要求：\$\{character\.statusPanel\.promptSuffix\}\\n/,
+  (m) => m.slice(0, -2) + "\\n【状态栏更新规则】每一轮的状态栏都必须根据本轮最新的聊天内容和剧情重新写：时间、地点、正在做的事、心情、数值等要随剧情推进而变化。不要照抄或只微调上一轮的文字，如果这一轮真的没有变化，也请换一种具体的描述方式，写出新的细节。\\n");
