@@ -4448,10 +4448,28 @@ jobs:
                 } catch (e) { return undefined; }
               }
               function buildNotifyImgRows(box) {
-                if (!box || box.querySelector('#ext-notify-img-rows')) return;
+                if (!box || box.querySelector('#ext-notify-img-entry')) return;
+                var ent = document.createElement('div');
+                ent.id = 'ext-notify-img-entry';
+                ent.style.cssText = 'display:flex;align-items:center;justify-content:space-between;padding:13px 16px;border-top:1px solid rgba(0,0,0,0.06);cursor:pointer;';
+                ent.innerHTML = '<span style="font-size:15px;color:#111111;">通知右侧图片</span><span style="font-size:13px;color:#8e8e93;">设置 ›</span>';
+                ent.addEventListener('click', openNotifyImgPanel);
+                box.appendChild(ent);
+              }
+              function openNotifyImgPanel() {
+                var old = document.getElementById('ext-notify-img-overlay');
+                if (old) old.remove();
+                var ov = document.createElement('div');
+                ov.id = 'ext-notify-img-overlay';
+                ov.style.cssText = 'position:fixed;left:0;top:0;right:0;bottom:0;z-index:2147483000;background:rgba(0,0,0,0.4);display:flex;align-items:flex-end;justify-content:center;';
+                var sheet = document.createElement('div');
+                sheet.style.cssText = 'width:100%;max-height:80%;overflow:auto;background:#fff;border-radius:16px 16px 0 0;padding:16px 16px calc(24px + env(safe-area-inset-bottom));box-sizing:border-box;';
+                ov.appendChild(sheet);
+                ov.addEventListener('click', function(e) { if (e.target === ov) ov.remove(); });
+                var box = sheet;
                 var wrap = document.createElement('div');
                 wrap.id = 'ext-notify-img-rows';
-                wrap.style.cssText = 'border-top:1px solid rgba(0,0,0,0.06);padding:12px 16px;';
+                wrap.style.cssText = 'padding:0;';
                 var head = document.createElement('div');
                 head.style.cssText = 'font-size:15px;color:#111;';
                 head.textContent = '通知右侧图片';
@@ -4492,6 +4510,8 @@ jobs:
                   });
                 } catch (e) {}
                 box.appendChild(wrap);
+                var cb = document.createElement('button'); cb.type = 'button'; cb.textContent = '完成'; cb.style.cssText = 'width:100%;height:42px;margin-top:12px;border:none;border-radius:10px;background:#111;color:#fff;font-size:15px;'; cb.addEventListener('click', function() { ov.remove(); }); sheet.appendChild(cb);
+                document.body.appendChild(ov);
               }
 
               // 发送单条 iOS 系统锁屏通知（每条独立随机 ID，保证一条消息占一条不合并）
