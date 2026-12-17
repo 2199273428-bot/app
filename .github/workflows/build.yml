@@ -6545,15 +6545,22 @@ jobs:
 
       - name: Custom App Icon (optional)
         run: |
-          # 仓库根目录放一张 app-icon.png（建议 1024x1024，方形）就会替换 App 图标；没有就保持默认
-          if [ -f "app-icon.png" ]; then
-            ICONSET=$(find ios/App/App/Assets.xcassets/AppIcon.appiconset -maxdepth 0 | head -1)
-            echo "替换 App 图标 -> $ICONSET"
-            sips -z 1024 1024 app-icon.png --out /tmp/app-icon-1024.png
-            for f in "$ICONSET"/*.png; do cp /tmp/app-icon-1024.png "$f"; done
-            [ -z "$(ls "$ICONSET"/*.png 2>/dev/null)" ] && cp /tmp/app-icon-1024.png "$ICONSET/AppIcon-512@2x.png"
+          # 仓库根目录放一张 app-icon.png（或 .jpg/.jpeg，大小写不限，建议 1024x1024 方形）就会替换 App 图标
+          SRC=$(find . -maxdepth 1 -type f \( -iname 'app-icon.png' -o -iname 'app-icon.jpg' -o -iname 'app-icon.jpeg' \) | head -1)
+          echo "仓库根目录文件："; ls -la . | head -40
+          if [ -n "$SRC" ]; then
+            echo "找到图标文件：$SRC"
+            ICONSET="ios/App/App/Assets.xcassets/AppIcon.appiconset"
+            ls -la "$ICONSET" || true
+            cat "$ICONSET/Contents.json" || true
+            # 去掉透明通道（先转 jpeg 再转回 png），并缩放到 1024
+            sips -s format jpeg -z 1024 1024 "$SRC" --out /tmp/icon-flat.jpg
+            sips -s format png /tmp/icon-flat.jpg --out /tmp/icon-1024.png
+            for f in "$ICONSET"/*.png; do [ -f "$f" ] && cp /tmp/icon-1024.png "$f"; done
+            cp /tmp/icon-1024.png "$ICONSET/AppIcon-512@2x.png"
+            echo "替换后："; ls -la "$ICONSET"
           else
-            echo "没有 app-icon.png，保持默认图标"
+            echo "没有找到 app-icon.png/jpg，保持默认图标"
           fi
 
       - name: Build Unsigned IPA
