@@ -1028,3 +1028,11 @@ soft('www/js/modules/chat_ai_prompt.js',
 soft('www/js/modules/chat_ai_prompt.js',
   /16\. 额外输出要求：\$\{character\.statusPanel\.promptSuffix\}\\n/,
   (m) => m.slice(0, -2) + "\\n【状态栏更新规则】每一轮的状态栏都必须根据本轮最新的聊天内容和剧情重新写：时间、地点、正在做的事、心情、数值等要随剧情推进而变化。不要照抄或只微调上一轮的文字，如果这一轮真的没有变化，也请换一种具体的描述方式，写出新的细节。\\n");
+
+// ===== 社区页兼容：皮肤的「朋友圈」页需要 #phone-screen > div > #burnout-bubble / #temp-live-entry-btn（新版结构），补上隐藏的占位元素 =====
+soft('www/index.html',
+  /(<main class="community-content">[\s\S]*?<\/main>)/,
+  (m) => m + '\n        <div class="skin-moments-compat" aria-hidden="true"><div id="burnout-bubble"></div><button id="temp-live-entry-btn" type="button" tabindex="-1"></button></div>');
+softAdd('www/css/chat.css', `
+#phone-screen > .skin-moments-compat { height: 0; overflow: hidden; margin: 0; padding: 0; border: 0; }
+`);
