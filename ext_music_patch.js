@@ -887,6 +887,7 @@
         var gap = msg.timestamp - chat.history[i - 1].timestamp;
         if (gap > 30 * 60 * 1000) {
           var note = { id: 'msg_visual_timesense_' + msg.timestamp, role: 'system', content: '[system-display:距离上次聊天已经过去 ' + formatTimeGap(gap) + ']', parts: [], timestamp: msg.timestamp - 2 };
+          if (db.apiSettings && db.apiSettings.timeHintHidden) { var __t = note.content.replace('[system-display:', '[system: '); note.id = 'msg_context_timesense_' + msg.timestamp; note.role = 'user'; note.content = __t; note.parts = [{ type: 'text', text: __t }]; }
           chat.history.splice(i, 0, note);
           chat.lastUserMessageTimestamp = msg.timestamp;
           origAdd.call(this, note, chatId, chatType);
