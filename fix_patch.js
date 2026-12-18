@@ -1062,3 +1062,14 @@ soft('www/js/modules/peek.js',
 soft('www/js/modules/peek.js',
   /const author = singleComment\.querySelector\('\.moment-comment-name'\)\?\.textContent;/,
   () => "const __nm = singleComment.querySelector('.moment-comment-name');\n            const author = __nm ? (__nm.dataset.raw || __nm.textContent) : undefined;");
+
+// ===== 夜间模式：沿用功能包里的 dark_mode.css / dark_mode.js（聊天页自带保护不变色），默认「跟随系统」=====
+(function () {
+  const fs2 = require('fs');
+  if (!fs2.existsSync('www/ext/dark_mode.css') || !fs2.existsSync('www/ext/dark_mode.js')) { console.log('SKIP dark: 功能包里没有 dark_mode.css/js'); return; }
+  soft('www/ext/dark_mode.js', /return 'off';\s*\n\s*\}\s*\n\s*let mode = storedMode\(\);/, (m) => m.replace("return 'off';", "return 'auto';"));
+  const boot = '<script>(function(){try{var m=localStorage.getItem("uwu_dark_mode")||"auto";var d=m==="on"||(m==="auto"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.setAttribute("data-ui",d?"dark":"light");if(d){var c=document.createElement("meta");c.name="color-scheme";c.content="dark";document.head.appendChild(c);var b=document.createElement("style");b.id="dm-boot";b.textContent="html{background:#121315}";document.head.appendChild(b);}}catch(e){}})();</script>';
+  soft('www/index.html', /<head[^>]*>/i, (m) => m + '\n' + boot);
+  soft('www/index.html', /<\/head>/i, () => '<link rel="stylesheet" href="ext/dark_mode.css">\n</head>');
+  soft('www/index.html', /<\/body>/i, () => '<script src="ext/dark_mode.js"></script>\n</body>');
+})();
