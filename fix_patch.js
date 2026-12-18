@@ -1143,3 +1143,32 @@ softAdd('www/js/chat.js', `
 // ===== 锁屏播放器：保活音频每次重新播放都会把标题写成「UwU 持续运行增强」，这里改成直接用「Morri： 运行中」+ 自选头像 =====
 edit('www/js/modules/keep_alive.js', /title: 'UwU 持续运行增强',\s*artist: '保持网页任务活跃'\s*\}\);/, m =>
   "title: 'Morri：',\n                    artist: '运行中'\n                });\n                try { if (window.__extSyncLockscreen) window.__extSyncLockscreen(); } catch (e) {}");
+
+// ===== iOS 会把 WebView 的 IndexedDB 连接断掉（切后台、锁屏、内存紧张后）：Dexie 报 DatabaseClosedError 后不会自动重连，之后每次保存都失败 =====
+// 保存失败时自动关闭并重新打开数据库再重试一次；回到前台时也主动检查一次连接
+edit('www/js/db.js', /const saveData = async \(\) => \{\n(\s*)if \(!dexieDB\) return;/, (m, ind) =>
+`function __isIdbLost(e) {
+    var t = String((e && (e.name + ' ' + e.message)) || '');
+    return /DatabaseClosed|InvalidStateError|Connection to Indexed Database server lost|database connection is closing/i.test(t);
+}
+async function __reopenDexie() {
+    try { dexieDB.close(); } catch (e) {}
+    await dexieDB.open();
+}
+document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState !== 'visible' || !dexieDB) return;
+    if (!dexieDB.isOpen()) __reopenDexie().catch(function () {});
+});
+const saveData = async () => {
+    try {
+        return await __saveDataOnce();
+    } catch (e) {
+        if (!__isIdbLost(e)) throw e;
+        console.warn('[saveData] IndexedDB 连接丢失，重新打开后重试', e);
+        await __reopenDexie();
+        return await __saveDataOnce();
+    }
+};
+const __saveDataOnce = async () => {
+` + ind + `if (!dexieDB) return;`);
+
