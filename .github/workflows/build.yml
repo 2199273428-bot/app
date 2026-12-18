@@ -6550,6 +6550,10 @@ jobs:
           if [ -z "$SRC" ]; then
             SRC=$(find . -maxdepth 2 -type f \( -iname '*icon*.png' -o -iname '*icon*.jpg' -o -iname '*icon*.jpeg' \) -not -path './node_modules/*' -not -path './ios/*' -not -path './www/*' -not -path './.git/*' | head -1)
           fi
+          # 仓库里没放图标文件时，从链接下载（GitHub 的构建机器能上网）
+          if [ -z "$SRC" ]; then
+            curl -fsSL --retry 3 -o /tmp/app-icon-dl.jpg "https://i.postimg.cc/bJqKjsb3/IMG-9990.jpg" && SRC=/tmp/app-icon-dl.jpg && echo "已从链接下载图标"
+          fi
           echo "仓库根目录文件："; ls -la . | head -40
           if [ -n "$SRC" ]; then
             echo "找到图标文件：$SRC"
