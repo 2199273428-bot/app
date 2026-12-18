@@ -4529,18 +4529,37 @@ jobs:
                     var cKey = String(c.id);
                     var lastIdx = c.history.length - 1;
 
+                    var lastMsg = c.history[lastIdx] || {};
                     if (!(cKey in lastMsgIdMap)) {
-                      lastMsgIdMap[cKey] = lastIdx;
+                      lastMsgIdMap[cKey] = { id: lastMsg.id, ts: lastMsg.timestamp || 0 };
                       return;
                     }
-                    var prevIdx = lastMsgIdMap[cKey];
-                    if (lastIdx > prevIdx) {
+                    // 用「上次见到的最后一条消息 id」定位新消息，而不是用数组下标：
+                    // 删除消息 / 重新生成 / 回退之后下标会变小，旧的下标水位线会让后面的新消息一直不弹通知。
+                    var rec = lastMsgIdMap[cKey];
+                    var startIdx = lastIdx + 1;
+                    var foundIdx = -1;
+                    if (rec.id !== undefined) {
+                      for (var k = lastIdx; k >= 0; k--) {
+                        if (c.history[k] && c.history[k].id === rec.id) { foundIdx = k; break; }
+                      }
+                    }
+                    if (foundIdx >= 0) {
+                      startIdx = foundIdx + 1;
+                    } else {
+                      for (var k2 = 0; k2 <= lastIdx; k2++) {
+                        if (c.history[k2] && (c.history[k2].timestamp || 0) > rec.ts) { startIdx = k2; break; }
+                      }
+                    }
+                    if (startIdx <= lastIdx) {
                       var cfg = getSysNotifyConfig();
-                      for (var i = prevIdx + 1; i <= lastIdx; i++) {
+                      for (var i = startIdx; i <= lastIdx; i++) {
                         var m = c.history[i];
                         if (!m) continue;
                         var isAi = (m.role === 'assistant' || m.role === 'char' || m.sender === 'char' || m.sender === 'ai' || (m.role && m.role !== 'user'));
                         if (!isAi) continue;
+                        // 状态栏数据（如 [TW: id=... || m=...]）和思考过程是单独存的一条消息，不是真正的聊天内容，不弹系统通知
+                        if (m.isStatusUpdate || m.isThinking) continue;
                         if (inChatRoom && curId === cKey) continue;
 
                                                 var text = '';
@@ -4584,8 +4603,8 @@ jobs:
                           sendIOSSystemNotification('Morri：', '你收到一条消息', c.id);
                         }
                       }
-                      lastMsgIdMap[cKey] = lastIdx;
                     }
+                    lastMsgIdMap[cKey] = { id: lastMsg.id, ts: lastMsg.timestamp || 0 };
                   });
                 }, 800);
               }
