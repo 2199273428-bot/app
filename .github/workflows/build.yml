@@ -6132,6 +6132,14 @@ jobs:
                     var origSwitch = window.switchScreen;
                     window.switchScreen = function(targetId) {
                       if (targetId === 'home-screen' && Date.now() < blockHomeJumpUntil) return;
+                      if ((targetId === 'phone-screen' || targetId === 'uwu-community-screen') && (function() { try { return getComputedStyle(document.documentElement).getPropertyValue('--text-moment2').trim() !== ''; } catch (e) { return false; } })()) {
+                        // 美化皮肤带「动态/朋友圈」页（--text-moment2 有定义）时，发现这一栏打开皮肤的动态页，而不是原版社区页
+                        scr.classList.remove('active'); document.body.classList.remove('ohni-full');
+                        var __pm = document.getElementById('phone-screen'); if (__pm) __pm.style.display = '';
+                        var rm = origSwitch.call(this, 'phone-screen'); syncBottomNavState('phone-screen');
+                        document.querySelectorAll('.bottom-nav .nav-item').forEach(function(b) { b.classList.toggle('active', b.dataset.target === 'uwu-community-screen'); });
+                        return rm;
+                      }
                       if (targetId === 'phone-screen') { scr.classList.remove('active'); document.body.classList.remove('ohni-full'); var r = origSwitch.call(this, 'uwu-community-screen'); syncBottomNavState('uwu-community-screen'); return r; }
                       var res = origSwitch.apply(this, arguments); syncBottomNavState(targetId);
                       if (targetId === 'peek-screen') setTimeout(injectPeekDeleteBtn, 30);
