@@ -2194,7 +2194,11 @@ jobs:
                     '<div class="ext-cmodal-foot"><button type="button" id="dd-silent" class="ext-cbtn">无痕删除</button><button type="button" id="dd-aware" class="ext-cbtn danger">删除 (AI知道)</button></div>',
                     function(ov, close) {
                       ov.querySelector('#dd-close').addEventListener('click', close);
+                      var __delBusy = false;
                       async function execDelete(aiKnows) {
+                        if (__delBusy) return;   // 防连点：存库期间再点一次会重复写入"删除提示"
+                        __delBusy = true;
+                        close();                 // 先关弹窗，不要等 saveData（大数据时要好几秒，看起来像"没点中"）
                         var removedSummaries = [];
                         chat.history = chat.history.filter(function(m) {
                           if (m && ids.indexOf(String(m.id)) >= 0) {
@@ -2204,6 +2208,12 @@ jobs:
                           }
                           return true;
                         });
+                        // 先把被删消息的气泡从界面上摘掉，不依赖后面的整页重绘
+                        try {
+                          Array.from(document.querySelectorAll('#message-area .message-wrapper')).forEach(function(el) {
+                            if (el.dataset && ids.indexOf(String(el.dataset.id)) >= 0) el.remove();
+                          });
+                        } catch (err) {}
                         if (aiKnows) {
                           var myN = chat.myName || '我';
                           var disp = ids.length > 1 ? (myN + ' 删除了 ' + ids.length + ' 条消息') : (myN + ' 删除了一条消息');
@@ -2211,10 +2221,10 @@ jobs:
                         }
                         if (typeof exitMultiSelectMode === 'function') { try { exitMultiSelectMode(); } catch (err) {} }
                         else { var cancelBtn = document.getElementById('cancel-multi-select-btn') || Array.from(document.querySelectorAll('#chat-room-screen button, #chat-screen button')).find(function(b) { return (b.textContent || '').trim() === '取消'; }); if (cancelBtn) cancelBtn.click(); }
-                        if (typeof saveData === 'function') await saveData();
-                        if (typeof renderMessages === 'function') renderMessages(false, true);
-                        if (typeof renderChatList === 'function') renderChatList();
-                        close();
+                        try { if (typeof saveData === 'function') await saveData(); } catch (err) { console.error('[delete] saveData 失败', err); }
+                        try { if (typeof currentPage !== 'undefined') currentPage = 1; } catch (err) {}
+                        if (typeof renderMessages === 'function') { try { renderMessages(false, true); } catch (err) { console.error('[delete] renderMessages 失败', err); } }
+                        if (typeof renderChatList === 'function') { try { renderChatList(); } catch (err) {} }
                       }
                       ov.querySelector('#dd-silent').addEventListener('click', function() { execDelete(false); });
                       ov.querySelector('#dd-aware').addEventListener('click', function() { execDelete(true); });
