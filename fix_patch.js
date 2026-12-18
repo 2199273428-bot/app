@@ -1172,3 +1172,6 @@ const saveData = async () => {
 const __saveDataOnce = async () => {
 ` + ind + `if (!dexieDB) return;`);
 
+// ===== 点引用块 → 「定位到原文位置」→ 跳到原消息（原文再早也会自动加载历史）；脚本在 quote_jump.js =====
+add('www/js/chat.js', fs.readFileSync(__dirname + '/quote_jump.js', 'utf8'));
+
