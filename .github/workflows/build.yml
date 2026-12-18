@@ -376,7 +376,6 @@ jobs:
             #chat-room-screen [id*="chat-input"] {
               position: relative !important;
               z-index: 999 !important;
-              background-color: #f7f7f7 !important;
               transition: none !important;
               animation: none !important;
               backdrop-filter: none !important;
@@ -6547,6 +6546,10 @@ jobs:
         run: |
           # 仓库根目录放一张 app-icon.png（或 .jpg/.jpeg，大小写不限，建议 1024x1024 方形）就会替换 App 图标
           SRC=$(find . -maxdepth 1 -type f \( -iname 'app-icon.png' -o -iname 'app-icon.jpg' -o -iname 'app-icon.jpeg' \) | head -1)
+          # 找不到就放宽：根目录里任何文件名带 icon 的 png/jpg（排除构建目录）
+          if [ -z "$SRC" ]; then
+            SRC=$(find . -maxdepth 2 -type f \( -iname '*icon*.png' -o -iname '*icon*.jpg' -o -iname '*icon*.jpeg' \) -not -path './node_modules/*' -not -path './ios/*' -not -path './www/*' -not -path './.git/*' | head -1)
+          fi
           echo "仓库根目录文件："; ls -la . | head -40
           if [ -n "$SRC" ]; then
             echo "找到图标文件：$SRC"
@@ -6560,7 +6563,7 @@ jobs:
             cp /tmp/icon-1024.png "$ICONSET/AppIcon-512@2x.png"
             echo "替换后："; ls -la "$ICONSET"
           else
-            echo "没有找到 app-icon.png/jpg，保持默认图标"
+            echo "::warning::没有找到图标文件（请把图片命名为 app-icon.png 放在仓库根目录），保持默认图标"
           fi
 
       - name: Build Unsigned IPA
