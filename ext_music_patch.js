@@ -581,6 +581,8 @@
     } catch (e) {}
   }
 
+  window.__extSyncLockscreen = syncLockscreenMediaSession;
+
   function formatLockscreenBody(rawBody) {
     if (!rawBody) return '';
     var s = String(rawBody).trim();
