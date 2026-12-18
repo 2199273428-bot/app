@@ -58,7 +58,7 @@ jobs:
             QQ_ROOT=$(dirname "$QQ_INDEX")
 
             # 提取独立模块到 www/ext/
-            for f in ohni.js ohni.css wallet.js wallet.css calendar.js health.js; do
+            for f in ohni.js ohni.css wallet.js wallet.css calendar.js health.js dark_mode.js dark_mode.css; do
               FOUND=$(find temp_qq -name "$f" | head -n 1)
               [ -n "$FOUND" ] && cp "$FOUND" "www/ext/$f"
             done
