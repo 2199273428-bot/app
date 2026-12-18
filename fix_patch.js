@@ -874,12 +874,16 @@ softAdd('www/js/chat.js', `
   var __orig = handleMessageLongPress;
   window.__lpPending = false; window.__lpBlockUntil = 0; window.__lpKbWasOpen = false;
   handleMessageLongPress = function () {
+    // 多选模式下原函数会直接 return、根本不弹菜单；这时不能挂"吞掉松手/点击"，否则这一下点击被吞，要点两遍
+    if (typeof isInMultiSelectMode !== 'undefined' && isInMultiSelectMode) return __orig.apply(this, arguments);
     window.__lpAt = Date.now();
     window.__lpPending = true;
     window.__lpBlockUntil = Date.now() + 1500;
     return __orig.apply(this, arguments);
   };
   document.addEventListener('touchstart', function () {
+    // 新的一次触摸开始：上一次长按遗留的"待吞掉松手"状态一律作废（松手事件没送到 document 时它会卡住，下一次点击就被吞）
+    window.__lpPending = false;
     if (!window.__lpPending) window.__lpKbWasOpen = !!(document.activeElement && document.activeElement.id === 'message-input');
   }, true);
   function endTouch(e) {
