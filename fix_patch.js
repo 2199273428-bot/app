@@ -1089,9 +1089,39 @@ soft('www/js/modules/peek.js',
         .observe(document.documentElement, { childList: true, subtree: true });`);
   // index.html：先清掉可能已有的，再各加一份（避免样式/脚本重复加载）
   let h = fs2.readFileSync('www/index.html', 'utf8');
-  h = h.replace(/<link rel="stylesheet" href="ext\/dark_mode\.css">\s*/g, '').replace(/<script src="ext\/dark_mode\.js"><\/script>\s*/g, '');
+  h = h.replace(/<link rel="stylesheet" href="ext\/dark_mode\.css"[^>]*>\s*/g, '').replace(/<script src="ext\/dark_mode\.js"><\/script>\s*/g, '');
   const boot = '<script>(function(){try{var m=localStorage.getItem("uwu_dark_mode")||"auto";var d=m==="on"||(m==="auto"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.setAttribute("data-ui",d?"dark":"light");if(d){var c=document.createElement("meta");c.name="color-scheme";c.content="dark";document.head.appendChild(c);var b=document.createElement("style");b.id="dm-boot";b.textContent="html{background:#121315}";document.head.appendChild(b);}}catch(e){}})();</script>';
   h = h.replace(/<head[^>]*>/i, (m) => m + '\n' + boot);
-  const hi = h.toLowerCase().indexOf('</head>'); if (hi >= 0) h = h.slice(0, hi) + '<link rel="stylesheet" href="ext/dark_mode.css">\n<script src="ext/dark_mode.js" defer></script>\n' + h.slice(hi);
+  const hi = h.toLowerCase().indexOf('</head>'); if (hi >= 0) h = h.slice(0, hi) + '<link rel="stylesheet" href="ext/dark_mode.css" media="(prefers-color-scheme: dark)">\n<script src="ext/dark_mode.js" defer></script>\n' + h.slice(hi);
   fs2.writeFileSync('www/index.html', h);
 })();
+
+// ===== 发布动态的底部弹层（所在位置/提醒谁看等）：键盘弹起时整块弹层跟着上移 =====
+softAdd('www/js/chat.js', `
+(function () {
+  var kb = 0;
+  function sheet() { return document.querySelector('.mc-sheet-mask.show .mc-sheet'); }
+  function fit() {
+    var s = sheet(); if (!s) return;
+    s.style.transition = 'none'; s.style.transform = ''; void s.offsetHeight;
+    var act = document.activeElement;
+    if (!kb || !act || !s.contains(act)) { s.style.transition = ''; return; }
+    var probe = document.createElement('div');
+    probe.style.cssText = 'position:fixed;left:0;bottom:0;width:0;height:env(safe-area-inset-bottom,0px);visibility:hidden;pointer-events:none;';
+    document.body.appendChild(probe); var sab = probe.offsetHeight || 0; probe.remove();
+    var need = Math.round(s.getBoundingClientRect().bottom - (window.innerHeight - kb) - 0);
+    need = Math.min(Math.max(0, need), Math.round(window.innerHeight * 0.6));
+    if (need > 0) { void s.offsetHeight; s.style.transition = 'transform .25s cubic-bezier(.2,.9,.3,1)'; s.style.transform = 'translateY(-' + need + 'px)'; }
+  }
+  function show(h) { kb = Math.max(0, Math.round(h || 0)); setTimeout(fit, 60); setTimeout(fit, 320); }
+  function hide() { kb = 0; var s = sheet() || document.querySelector('.mc-sheet'); if (s) { s.style.transition = 'transform .2s ease'; s.style.transform = ''; } }
+  try {
+    var K = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Keyboard;
+    if (K && K.addListener) { K.addListener('keyboardWillShow', function (i) { show(i && i.keyboardHeight); }); K.addListener('keyboardWillHide', hide); K.addListener('keyboardDidHide', hide); }
+    window.addEventListener('keyboardWillShow', function (e) { show(e && e.keyboardHeight); });
+    window.addEventListener('keyboardWillHide', hide);
+  } catch (e) {}
+  document.addEventListener('focusin', function (e) { if (kb && e.target && e.target.closest && e.target.closest('.mc-sheet')) setTimeout(fit, 60); }, true);
+  document.addEventListener('focusout', function (e) { if (e.target && e.target.closest && e.target.closest('.mc-sheet')) setTimeout(function () { if (!document.activeElement || !document.activeElement.closest || !document.activeElement.closest('.mc-sheet')) hide(); }, 120); }, true);
+})();
+`);
