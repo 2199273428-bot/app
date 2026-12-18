@@ -16,7 +16,7 @@
     '.qj-tip.qj-down::after{top:-6px;box-shadow:-2px -2px 4px rgba(0,0,0,.06);}' +
     'body.dark .qj-tip,html[data-ui="dark"] .qj-tip{background:#2c2c2e;color:#f2f2f7;}' +
     '.message-wrapper.qj-flash{animation:qjFlash 2.6s ease-out 1;}' +
-    '@keyframes qjFlash{0%,55%{background-color:rgba(255,205,70,.42);}100%{background-color:rgba(255,205,70,0);}}';
+    '@keyframes qjFlash{0%,55%{background-color:rgba(150,150,155,.20);}100%{background-color:rgba(150,150,155,0);}}';
   document.head.appendChild(st);
 
   // ---------- 工具 ----------
