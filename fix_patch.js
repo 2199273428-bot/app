@@ -812,6 +812,10 @@ edit('www/js/modules/chat_render.js', /' call-sent' : ' call-received'\);/, () =
 
 function soft(){try{edit.apply(null,arguments)}catch(e){console.log('SKIP edit: '+String(e.message).slice(0,160))}}
 function softAdd(){try{add.apply(null,arguments)}catch(e){console.log('SKIP add: '+String(e.message).slice(0,160))}}
+// ===== 发送后引用条不消失：原来要等 await saveData() 存完才清引用，存库慢（或失败）时引用条会一直挂着；改成气泡一上屏就清 =====
+soft('www/js/chat.js', /(addMessageBubble\(message, currentChatId, currentChatType\);\s*\n\s*triggerHapticFeedback\('success'\);)/, (m) =>
+  m + "\n    if (currentQuoteInfo) { cancelQuoteReply(); }");
+
 // ===== 美化兼容2：通话气泡保持一行；引用预览条随自定义 CSS 放到输入栏内 =====
 softAdd('www/css/chat.css', `.message-bubble.call-record-bubble{display:inline-flex !important;flex-direction:row !important;align-items:center !important;justify-content:flex-start !important;gap:10px !important;white-space:nowrap !important}
 .message-bubble.call-record-bubble .call-record-text,.message-bubble.call-record-bubble .call-record-icon{display:inline-flex !important;align-items:center !important}`);
@@ -878,7 +882,7 @@ softAdd('www/js/chat.js', `
     if (typeof isInMultiSelectMode !== 'undefined' && isInMultiSelectMode) return __orig.apply(this, arguments);
     window.__lpAt = Date.now();
     window.__lpPending = true;
-    window.__lpBlockUntil = Date.now() + 1500;
+    window.__lpBlockUntil = Date.now() + 600;   // 手指还按着时点击发不出来，不需要长时间拦截；拦太久会把菜单里的第一下点击吞掉
     return __orig.apply(this, arguments);
   };
   document.addEventListener('touchstart', function () {
@@ -889,13 +893,14 @@ softAdd('www/js/chat.js', `
   function endTouch(e) {
     if (window.__lpPending) {
       window.__lpPending = false;
-      window.__lpBlockUntil = Date.now() + 500;
+      window.__lpBlockUntil = Date.now() + 350;
       if (e.cancelable) e.preventDefault();
     }
   }
   document.addEventListener('touchend', endTouch, { capture: true, passive: false });
   document.addEventListener('touchcancel', endTouch, true);
   document.addEventListener('click', function (e) {
+    if (e.target && e.target.closest && e.target.closest('.context-menu, .wx-menu, .modal-overlay, #ext-cmodal-ov')) return;   // 菜单和弹窗里的点击永远放行
     if (Date.now() < window.__lpBlockUntil && e.isTrusted) { e.stopPropagation(); e.preventDefault(); }
   }, true);
   document.addEventListener('focusin', function (e) {
