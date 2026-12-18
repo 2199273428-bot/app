@@ -378,17 +378,8 @@ jobs:
               z-index: 999 !important;
               transition: none !important;
               animation: none !important;
-              backdrop-filter: none !important;
-              -webkit-backdrop-filter: none !important;
             }
-            html[data-ui="dark"] #chat-room-screen [class*="input-bar"],
-            html[data-ui="dark"] #chat-room-screen [class*="input-area"],
-            html[data-ui="dark"] #chat-room-screen [class*="input-wrap"],
-            html[data-ui="dark"] #chat-room-screen [class*="chat-bottom"],
-            body.dark-mode #chat-room-screen [class*="input-bar"],
-            body.dark-mode #chat-room-screen [class*="input-area"] {
-              background-color: #1c1c1e !important;
-            }
+            /* 聊天页底栏的外观（背景色/毛玻璃）一律交还给 UwU 原版 chat.css：这里只保留"键盘弹起不卡顿"所需的层级与动画开关，不再改底栏颜色 */
 
            /* 2. 仅放大真正识别为相册照片的图片（横屏图至少 145px 宽，且不溢出气泡压头像） */
             #chat-room-screen img[data-ext-photo="1"] {
@@ -3792,7 +3783,7 @@ jobs:
                   var coverImg = momScr.querySelector('.moments-cover-img');
                   if (!coverImg) return;
                   var targetChar = resolveMomentsTargetChar();
-                  if (targetChar && targetChar.momentsCover && coverImg.src !== targetChar.momentsCover) {
+                  if (targetChar && targetChar.momentsCover && coverImg.getAttribute('src') !== targetChar.momentsCover) {
                     coverImg.src = targetChar.momentsCover;
                   }
                 }
@@ -6048,7 +6039,7 @@ jobs:
                 var suggestBar = document.getElementById('ext-sticker-suggest-bar');
                 if (suggestBar) suggestBar.classList.remove('visible');
                 var isComm = (targetId === 'uwu-community-screen') || !!(document.getElementById('uwu-community-screen') && document.getElementById('uwu-community-screen').classList.contains('active'));
-                document.body.classList.toggle('uwu-comm-active', isComm);
+                document.body.classList.remove('uwu-comm-active');
                 if (nav) { if (isComm || targetId === 'home-screen' || targetId === 'chat-list-screen' || targetId === 'more-screen') nav.style.display = 'flex'; else if (targetId) nav.style.display = ''; }
               }
 
@@ -6121,7 +6112,19 @@ jobs:
                 safeRun(function() {
                   if (typeof window.setupOhniModule !== 'function') return;
                   var origPhoneScr = document.getElementById('phone-screen');
-                  if (origPhoneScr && !document.getElementById('uwu-community-screen')) { var commScr = origPhoneScr.cloneNode(true); commScr.id = 'uwu-community-screen'; if (origPhoneScr.parentNode) origPhoneScr.parentNode.appendChild(commScr); origPhoneScr.style.display = 'none'; }
+                  if (origPhoneScr && !document.getElementById('uwu-community-screen')) { var commScr = origPhoneScr.cloneNode(true); commScr.id = 'uwu-community-screen'; if (origPhoneScr.parentNode) origPhoneScr.parentNode.appendChild(commScr); origPhoneScr.style.display = 'none';
+                    // 与 UwU 原版 community.js 完全一致的搜索行为（克隆节点不带监听，这里补上）
+                    var commInput = commScr.querySelector('.community-search-input-container input');
+                    if (commInput && !commInput.dataset.commBound) {
+                      commInput.dataset.commBound = '1';
+                      commInput.addEventListener('keydown', async function(e) {
+                        if (e.key !== 'Enter') return;
+                        var q = commInput.value.trim();
+                        if (q === 'UwU社区') { if (typeof loadCommunityDetail === 'function') { await loadCommunityDetail(); commInput.value = ''; } }
+                        else if (q !== '') { if (typeof showToast === 'function') showToast('试试搜索 "UwU社区" 吧！'); }
+                      });
+                    }
+                  }
                   var scr = document.getElementById('ohni-standalone-screen');
                   if (!scr) { scr = document.createElement('div'); scr.id = 'ohni-standalone-screen'; document.body.appendChild(scr); }
                   scr.innerHTML = '<div id="ohni-root" class="ohni-root"></div>';
@@ -6132,14 +6135,6 @@ jobs:
                     var origSwitch = window.switchScreen;
                     window.switchScreen = function(targetId) {
                       if (targetId === 'home-screen' && Date.now() < blockHomeJumpUntil) return;
-                      if ((targetId === 'phone-screen' || targetId === 'uwu-community-screen') && (function() { try { return getComputedStyle(document.documentElement).getPropertyValue('--text-moment2').trim() !== ''; } catch (e) { return false; } })()) {
-                        // 美化皮肤带「动态/朋友圈」页（--text-moment2 有定义）时，发现这一栏打开皮肤的动态页，而不是原版社区页
-                        scr.classList.remove('active'); document.body.classList.remove('ohni-full');
-                        var __pm = document.getElementById('phone-screen'); if (__pm) __pm.style.display = '';
-                        var rm = origSwitch.call(this, 'phone-screen'); syncBottomNavState('phone-screen');
-                        document.querySelectorAll('.bottom-nav .nav-item').forEach(function(b) { b.classList.toggle('active', b.dataset.target === 'uwu-community-screen'); });
-                        return rm;
-                      }
                       if (targetId === 'phone-screen') { scr.classList.remove('active'); document.body.classList.remove('ohni-full'); var r = origSwitch.call(this, 'uwu-community-screen'); syncBottomNavState('uwu-community-screen'); return r; }
                       var res = origSwitch.apply(this, arguments); syncBottomNavState(targetId);
                       if (targetId === 'peek-screen') setTimeout(injectPeekDeleteBtn, 30);
@@ -6550,33 +6545,38 @@ jobs:
           /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity:NSAllowsArbitraryLoads bool true" "$PLIST" || true
           /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity:NSAllowsLocalNetworking bool true" "$PLIST" || true
 
-      - name: Custom App Icon (optional)
+      - name: Custom App Icon
         run: |
-          # 仓库根目录放一张 app-icon.png（或 .jpg/.jpeg，大小写不限，建议 1024x1024 方形）就会替换 App 图标
+          # 系统通知 / 系统弹窗 / 设置里显示的图标，读的是编译进 App 的 Assets.car，
+          # 安装(侧载)时临时换的图标不会影响它——所以必须在这里把图标烧进工程。
+          # 做法：仓库根目录放一张 app-icon.png（或 .jpg/.jpeg，建议 1024x1024 方形）。
           SRC=$(find . -maxdepth 1 -type f \( -iname 'app-icon.png' -o -iname 'app-icon.jpg' -o -iname 'app-icon.jpeg' \) | head -1)
-          # 找不到就放宽：根目录里任何文件名带 icon 的 png/jpg（排除构建目录）
+          # 找不到就放宽：根目录/一层子目录里任何文件名带 icon 的 png/jpg（排除构建目录）
           if [ -z "$SRC" ]; then
             SRC=$(find . -maxdepth 2 -type f \( -iname '*icon*.png' -o -iname '*icon*.jpg' -o -iname '*icon*.jpeg' \) -not -path './node_modules/*' -not -path './ios/*' -not -path './www/*' -not -path './.git/*' | head -1)
           fi
-          # 仓库里没放图标文件时，从链接下载（GitHub 的构建机器能上网）
+          # 仓库里没放图标文件时，从链接下载；下载下来必须真的是图片，否则当作没找到
           if [ -z "$SRC" ]; then
-            curl -fsSL --retry 3 -o /tmp/app-icon-dl.jpg "https://i.postimg.cc/bJqKjsb3/IMG-9990.jpg" && SRC=/tmp/app-icon-dl.jpg && echo "已从链接下载图标"
+            if curl -fsSL --retry 3 -A "Mozilla/5.0" -o /tmp/app-icon-dl.bin "https://i.postimg.cc/bJqKjsb3/IMG-9990.jpg" && file -b --mime-type /tmp/app-icon-dl.bin | grep -q "^image/"; then
+              SRC=/tmp/app-icon-dl.bin; echo "已从链接下载图标"
+            else
+              echo "::warning::图标链接下载失败或不是有效图片"
+            fi
           fi
-          echo "仓库根目录文件："; ls -la . | head -40
-          if [ -n "$SRC" ]; then
-            echo "找到图标文件：$SRC"
-            ICONSET="ios/App/App/Assets.xcassets/AppIcon.appiconset"
-            ls -la "$ICONSET" || true
-            cat "$ICONSET/Contents.json" || true
-            # 去掉透明通道（先转 jpeg 再转回 png），并缩放到 1024
-            sips -s format jpeg -z 1024 1024 "$SRC" --out /tmp/icon-flat.jpg
-            sips -s format png /tmp/icon-flat.jpg --out /tmp/icon-1024.png
-            for f in "$ICONSET"/*.png; do [ -f "$f" ] && cp /tmp/icon-1024.png "$f"; done
-            cp /tmp/icon-1024.png "$ICONSET/AppIcon-512@2x.png"
-            echo "替换后："; ls -la "$ICONSET"
-          else
-            echo "::warning::没有找到图标文件（请把图片命名为 app-icon.png 放在仓库根目录），保持默认图标"
+          if [ -z "$SRC" ]; then
+            echo "::error::没有找到自定义图标！系统通知/弹窗会显示 Capacitor 默认的蓝白图标。请把图片命名为 app-icon.png 放在仓库根目录后重新构建。"
+            exit 1
           fi
+          echo "使用图标文件：$SRC"
+          ICONSET="ios/App/App/Assets.xcassets/AppIcon.appiconset"
+          cat "$ICONSET/Contents.json" || true
+          # 去掉透明通道（先转 jpeg 再转回 png），并缩放到 1024
+          sips -s format jpeg -z 1024 1024 "$SRC" --out /tmp/icon-flat.jpg
+          sips -s format png /tmp/icon-flat.jpg --out /tmp/icon-1024.png
+          for f in "$ICONSET"/*.png; do [ -f "$f" ] && cp /tmp/icon-1024.png "$f"; done
+          cp /tmp/icon-1024.png "$ICONSET/AppIcon-512@2x.png"
+          echo "替换后："; ls -la "$ICONSET"
+          # 通知用的小图标也走同一份 AppIcon（Capacitor 的 LocalNotifications 没有单独的 iOS 图标）
 
       - name: Build Unsigned IPA
         run: |
