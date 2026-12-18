@@ -2209,7 +2209,13 @@
       list.forEach(function (it) {
         var d = document.createElement('div'); d.className = 'wx-it' + (it.danger ? ' danger' : '');
         d.innerHTML = iconFor(it.label) + '<span>' + shortLabel(it.label) + '</span>';
-        d.addEventListener('click', function (e) { e.stopPropagation(); menu.remove(); try { it.action(); } catch (er) {} });
+        var fired = false, sx = 0, sy = 0, moved = false;
+        var fire = function (e) { if (e) e.stopPropagation(); if (fired) return; fired = true; menu.remove(); try { it.action(); } catch (er) { console.error('[menu] ' + it.label, er); } };
+        // iOS 上长按松手后的第一下点击，click 经常不派发（按下去有高亮但没反应，得再按一次）：抬手时直接触发，click 只做兜底，fired 去重
+        d.addEventListener('touchstart', function (e) { var p = e.touches && e.touches[0]; sx = p ? p.clientX : 0; sy = p ? p.clientY : 0; moved = false; }, { passive: true });
+        d.addEventListener('touchmove', function (e) { var p = e.touches && e.touches[0]; if (p && (Math.abs(p.clientX - sx) > 10 || Math.abs(p.clientY - sy) > 10)) moved = true; }, { passive: true });
+        d.addEventListener('touchend', function (e) { if (moved) return; if (e.cancelable) e.preventDefault(); fire(e); }, { passive: false });  // preventDefault：菜单摘掉后不让这次点击穿透到下面的气泡
+        d.addEventListener('click', fire);
         menu.appendChild(d);
       });
       var arrow = document.createElement('div'); arrow.className = 'wx-arrow'; menu.appendChild(arrow);
