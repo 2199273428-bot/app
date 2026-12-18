@@ -1077,6 +1077,13 @@ soft('www/js/modules/peek.js',
     fs2.writeFileSync('www/ext/dark_mode.css', out);
     console.log('夜间样式瘦身：' + src.length + ' → ' + out.length + ' 字节');
   })();
+  // 桌面/控制台/聊天页是不变色的区域：把被夜间模式改掉的文字色等变量还原成日间的值（聊天里的拓展面板仍用夜间值）
+  (function () {
+    const LIGHT = '--bg-color:#e5eded;--text-color:#2a3032;--white-color:#2a3032;--top-pinned-bg:#e2e2e4;--kkt-icon-color:#000000;--nav-icon-color:#999999;--nav-active-icon-color:#2a3032;--chat-bottom-bar-bg:#ffffff;--func-icon-color:#000000;--folder-pill-bg:#ffffff;--folder-pill-text:#333333;--folder-pill-active-bg:#1e1e1e;--global-title-color:#000000;';
+    const DARK = '--bg-color:#171a1a;--text-color:#d2d5d7;--white-color:#d2d5d7;--top-pinned-bg:#151516;--kkt-icon-color:#ededed;--nav-icon-color:#9b9b9b;--nav-active-icon-color:#d2d5d7;--chat-bottom-bar-bg:#2b2b2b;--func-icon-color:#ededed;--folder-pill-bg:#2b2b2b;--folder-pill-text:#d2d2d2;--folder-pill-active-bg:#414141;--global-title-color:#ededed;';
+    const css = '\nhtml[data-ui="dark"] #home-screen, html[data-ui="dark"] #console-screen, html[data-ui="dark"] #chat-room-screen { ' + LIGHT + ' }\nhtml[data-ui="dark"] #chat-room-screen [data-dmu], html[data-ui="dark"] #chat-room-screen #chat-expansion-panel { ' + DARK + ' }\n';
+    fs2.appendFileSync('www/ext/dark_mode.css', css);
+  })();
   soft('www/ext/dark_mode.js', /return 'off';\s*\n\s*\}\s*\n\s*let mode = storedMode\(\);/, (m) => m.replace("return 'off';", "return 'auto';"));
   // 卡顿修复：原来每个新增节点都对整棵子树做 3 次 querySelectorAll，聊天/列表一渲染就卡；改成只对新增节点本身做一次 matches
   soft('www/ext/dark_mode.js',
@@ -1135,3 +1142,8 @@ softAdd('www/js/chat.js', `
   document.addEventListener('focusout', function (e) { if (e.target && e.target.closest && e.target.closest('.mc-sheet')) setTimeout(function () { if (!document.activeElement || !document.activeElement.closest || !document.activeElement.closest('.mc-sheet')) hide(); }, 120); }, true);
 })();
 `);
+
+// ===== 线上角色限制：开着时在提示词最后再强调一遍（原来只在开头一句，AI 容易忘）=====
+soft('www/js/modules/chat_ai_prompt.js',
+  /\r?\n    return prompt;\r?\n\}\r?\n\r?\n\/\/ [^\r\n]*\r?\nfunction countTextTokens/,
+  () => "\n    try { if (localStorage.getItem('uwu_online_role') !== '0') { prompt += `\\n【线上限制·再次强调】这是纯线上聊天。无论人设、世界书或之前的聊天里怎么写：不要提议、暗示、答应或回忆“线下见面/见面吃饭/来找你/去你那里/现实里见”这类内容；对方主动提起，也只用“我们只能在这里聊”之类自然带过，不要答应，也不要自己再提起。\\n`; } } catch (e) {}\n    return prompt;\n}\n\n// Token 估算\nfunction countTextTokens");
