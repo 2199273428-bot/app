@@ -1067,6 +1067,16 @@ soft('www/js/modules/peek.js',
 (function () {
   const fs2 = require('fs');
   if (!fs2.existsSync('www/ext/dark_mode.css') || !fs2.existsSync('www/ext/dark_mode.js')) { console.log('SKIP dark: 功能包里没有 dark_mode.css/js'); return; }
+  // 瘦身：夜间样式只留常用页面（去掉阅读器/相遇/拓展/心笺等大块），太大会拖慢启动和切页
+  (function () {
+    const KEEP = new Set(['css/base.css', 'css/layout.css', 'css/chat.css', 'css/settings.css', 'css/modules/peek.css', 'css/modules/moments.css', 'css/modules/search.css', 'css/modules/worldbook.css', 'css/modules/journal.css', 'css/modules/chat_archives.css', 'css/modules/phone_status.css', 'css/modules/tavern_presets.css', 'css/modules/steps.css', 'css/modules/more.css', 'css/modules/monitor.css', 'css/modules/tutorial.css', 'css/modules/widget_market.css', 'css/modules/cot_settings.css', 'css/modules/storage.css', 'css/workshop.css', 'css/modules/community.css']);
+    const src = fs2.readFileSync('www/ext/dark_mode.css', 'utf8');
+    const parts = src.split(/^\/\* (css\/[^ ]+)[^*]*\*\/[ \t]*$/m);
+    let out = parts[0];
+    for (let i = 1; i + 1 < parts.length; i += 2) if (KEEP.has(parts[i])) out += '\n/* ' + parts[i] + ' */\n' + parts[i + 1];
+    fs2.writeFileSync('www/ext/dark_mode.css', out);
+    console.log('夜间样式瘦身：' + src.length + ' → ' + out.length + ' 字节');
+  })();
   soft('www/ext/dark_mode.js', /return 'off';\s*\n\s*\}\s*\n\s*let mode = storedMode\(\);/, (m) => m.replace("return 'off';", "return 'auto';"));
   // 卡顿修复：原来每个新增节点都对整棵子树做 3 次 querySelectorAll，聊天/列表一渲染就卡；改成只对新增节点本身做一次 matches
   soft('www/ext/dark_mode.js',
