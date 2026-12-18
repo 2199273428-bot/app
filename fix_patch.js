@@ -1068,8 +1068,30 @@ soft('www/js/modules/peek.js',
   const fs2 = require('fs');
   if (!fs2.existsSync('www/ext/dark_mode.css') || !fs2.existsSync('www/ext/dark_mode.js')) { console.log('SKIP dark: 功能包里没有 dark_mode.css/js'); return; }
   soft('www/ext/dark_mode.js', /return 'off';\s*\n\s*\}\s*\n\s*let mode = storedMode\(\);/, (m) => m.replace("return 'off';", "return 'auto';"));
+  // 卡顿修复：原来每个新增节点都对整棵子树做 3 次 querySelectorAll，聊天/列表一渲染就卡；改成只对新增节点本身做一次 matches
+  soft('www/ext/dark_mode.js',
+    /function markProtected\(root\) \{[\s\S]*?\n    \}\n    markProtected\(document\.documentElement\);\n    new MutationObserver\(\(muts\) => \{ for \(const m of muts\) m\.addedNodes\.forEach\(markProtected\); \}\)\n        \.observe\(document\.documentElement, \{ childList: true, subtree: true \}\);/,
+    () => `function markProtected(root) {
+        if (!root || root.nodeType !== 1) return;
+        for (const [attr, sel] of PROTECT) {
+            try {
+                if (root.matches(sel)) root.setAttribute(attr, '');
+                root.querySelectorAll(sel).forEach(el => el.setAttribute(attr, ''));
+            } catch (e) {}
+        }
+    }
+    function markLight(n) {
+        if (!n || n.nodeType !== 1 || !(n.id || n.className)) return;
+        for (const [attr, sel] of PROTECT) { try { if (n.matches(sel)) n.setAttribute(attr, ''); } catch (e) {} }
+    }
+    markProtected(document.documentElement);
+    new MutationObserver((muts) => { for (const m of muts) m.addedNodes.forEach(markLight); })
+        .observe(document.documentElement, { childList: true, subtree: true });`);
+  // index.html：先清掉可能已有的，再各加一份（避免样式/脚本重复加载）
+  let h = fs2.readFileSync('www/index.html', 'utf8');
+  h = h.replace(/<link rel="stylesheet" href="ext\/dark_mode\.css">\s*/g, '').replace(/<script src="ext\/dark_mode\.js"><\/script>\s*/g, '');
   const boot = '<script>(function(){try{var m=localStorage.getItem("uwu_dark_mode")||"auto";var d=m==="on"||(m==="auto"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.setAttribute("data-ui",d?"dark":"light");if(d){var c=document.createElement("meta");c.name="color-scheme";c.content="dark";document.head.appendChild(c);var b=document.createElement("style");b.id="dm-boot";b.textContent="html{background:#121315}";document.head.appendChild(b);}}catch(e){}})();</script>';
-  soft('www/index.html', /<head[^>]*>/i, (m) => m + '\n' + boot);
-  soft('www/index.html', /<\/head>/i, () => '<link rel="stylesheet" href="ext/dark_mode.css">\n</head>');
-  soft('www/index.html', /<\/body>/i, () => '<script src="ext/dark_mode.js"></script>\n</body>');
+  h = h.replace(/<head[^>]*>/i, (m) => m + '\n' + boot);
+  const hi = h.toLowerCase().indexOf('</head>'); if (hi >= 0) h = h.slice(0, hi) + '<link rel="stylesheet" href="ext/dark_mode.css">\n<script src="ext/dark_mode.js" defer></script>\n' + h.slice(hi);
+  fs2.writeFileSync('www/index.html', h);
 })();
