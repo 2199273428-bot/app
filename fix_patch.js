@@ -1139,3 +1139,7 @@ softAdd('www/js/chat.js', `
   document.addEventListener('focusout', function (e) { if (e.target && e.target.closest && e.target.closest('.mc-sheet')) setTimeout(function () { if (!document.activeElement || !document.activeElement.closest || !document.activeElement.closest('.mc-sheet')) hide(); }, 120); }, true);
 })();
 `);
+
+// ===== 锁屏播放器：保活音频每次重新播放都会把标题写成「UwU 持续运行增强」，这里改成直接用「Morri： 运行中」+ 自选头像 =====
+edit('www/js/modules/keep_alive.js', /title: 'UwU 持续运行增强',\s*artist: '保持网页任务活跃'\s*\}\);/, m =>
+  "title: 'Morri：',\n                    artist: '运行中'\n                });\n                try { if (window.__extSyncLockscreen) window.__extSyncLockscreen(); } catch (e) {}");
