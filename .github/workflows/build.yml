@@ -6533,6 +6533,12 @@ jobs:
       - name: Apply bug fixes
         run: node fix_patch.js
 
+      - name: Apply express waybill card and address form
+        run: node express_patch.js
+
+      - name: Apply call intent fallback
+        run: node call_intent_patch.js
+
       - name: Initialize Capacitor iOS Project
         run: |
           npm init -y
