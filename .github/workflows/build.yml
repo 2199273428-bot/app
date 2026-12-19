@@ -6539,6 +6539,9 @@ jobs:
       - name: Apply call intent fallback
         run: node call_intent_patch.js
 
+      - name: Apply time hint dedupe
+        run: node timegap_dedupe_patch.js
+
       - name: Initialize Capacitor iOS Project
         run: |
           npm init -y
