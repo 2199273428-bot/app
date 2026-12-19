@@ -6536,6 +6536,9 @@ jobs:
       - name: Apply express waybill card and address form
         run: node express_patch.js
 
+      - name: Apply direct buy (pay on the spot) and store-only family card notice
+        run: node direct_buy_patch.js
+
       - name: Apply call intent fallback
         run: node call_intent_patch.js
 
