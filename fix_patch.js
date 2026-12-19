@@ -158,7 +158,7 @@ add('www/js/modules/chat_render.js', `(function () {
           }
           const before = chat.history[idx - 1];
           const gap = prev ? message.timestamp - prev.timestamp : 0;
-          if (prev && gap > 30 * 60 * 1000 && !(before && /^msg_visual_timesense_/.test(before.id || ''))) {
+          if (prev && gap > 30 * 60 * 1000 && !(before && /^msg_(?:visual|context)_timesense_/.test(before.id || ''))) {
             const note = { id: 'msg_visual_timesense_' + message.timestamp, role: 'system', content: '[system-display:距离上次聊天已经过去 ' + formatTimeGap(gap) + ']', parts: [], timestamp: message.timestamp - 2 };
             if (chatType === 'group') note.senderId = 'user_me';
             chat.history.splice(idx, 0, note);
@@ -460,6 +460,7 @@ wr('www/js/modules/shop_store.js', String.raw`// --- 店铺名匹配：商品放
         fruit:   ['果然新鲜水果店', '甜心果切', '鲜果时光水果店'],
         bakery:  ['麦香坊烘焙', '糖罐子甜品屋', '奶油小熊烘焙', '云朵蛋糕房', '雪域冰淇淋工坊'],
         noodle:  ['毛大叔南昌拌粉', '老张记兰州拉面', '陈记潮汕牛肉粿条', '阿婆的小馄饨', '重庆小面·巷子里', '螺蛳粉研究所', '蜀香缘麻辣烫'],
+        light:   ['青柠轻食厨房', 'Sunny早午餐', '森林沙拉研究所'],
         rice:    ['黄焖鸡米饭·老店', '王姐家常小炒', '日日鲜寿司屋', '小确幸便当铺', '深夜食堂·烧鸟屋', '大碗饭堂', '隔壁老李盖浇饭'],
         flower:  ['花间集花店', '晚风花坊', '一束光鲜花工作室'],
         gadget:  ['极客岛数码', '电小二数码专营店', '咔哒键盘工坊', '像素森林数码'],
@@ -473,7 +474,7 @@ wr('www/js/modules/shop_store.js', String.raw`// --- 店铺名匹配：商品放
     // 商品类别 -> 可以去哪些店铺池里挑（同一类别里再按名字稳定地挑一家）
     const HOME = {
         milktea: ['milktea'], coffee: ['coffee'], snack: ['store', 'snack'], pkgdrink: ['store'], brew: ['store'], instant: ['store'],
-        bakery: ['bakery'], fruit: ['fruit', 'store'], noodle: ['noodle'], rice: ['rice'],
+        bakery: ['bakery'], fruit: ['fruit', 'store'], noodle: ['noodle'], rice: ['rice'], light: ['light'],
         flower: ['flower'], gadget: ['gadget'], clothes: ['clothes'], pill: ['pill'], gift: ['gift'],
         jewelry: ['jewelry'], beauty: ['beauty'], general: ['general']
     };
@@ -482,7 +483,7 @@ wr('www/js/modules/shop_store.js', String.raw`// --- 店铺名匹配：商品放
         ['pill',    /药|维生素|感冒|口罩|创可贴|胶囊|冲剂|退烧|止痛/],
         ['jewelry', /耳钉|耳环|耳饰|耳坠|耳夹|耳线|项链|吊坠|手链|手镯|手串|脚链|戒指|指环|发夹|发圈|发饰|发卡|发箍|发带|发绳|头绳|头饰|鲨鱼夹|抓夹|饰品|首饰|胸针|银饰|金饰|珠宝/],
         ['beauty',  /口红|唇釉|唇膏|唇彩|润唇|粉底|散粉|粉饼|气垫|腮红|眼影|睫毛|眉笔|眼线|高光|修容|定妆|香水|香氛|面霜|精华|防晒|护肤|化妆|美妆|指甲油|美甲|卸妆|乳液|爽肤水|身体乳/],
-        ['general', /面膜|牙膏|牙刷|纸巾|洗发|沐浴|毛巾|洗衣|垃圾袋|保温杯|雨伞|收纳|洗面奶|护手霜|钱包|书包|背包|腰包|水杯|马克杯|玻璃杯|眼罩|枕头|文具|笔记本(?!电脑)|手帐|贴纸/],
+        ['general', /面膜|牙膏|牙刷|纸巾|洗发|沐浴|毛巾|洗衣|垃圾袋|保温杯|雨伞|收纳|洗面奶|护手霜|钱包|书包|背包|腰包|水杯|马克杯|玻璃杯|眼罩|枕头|餐巾|餐具|餐垫|文具|笔记本(?!电脑)|手帐|贴纸/],
         ['flower',  /鲜花|花束|玫瑰|绿植|盆栽|向日葵|百合|康乃馨|郁金香|满天星|花(?!生|菜|椒|甲|胶|茶)/],
         ['clothes', /衣|裙|裤|鞋|帽|袜|外套|围巾|卫衣|包包|手套|T恤/],
         ['gadget',  /手机|耳机|充电|键盘|鼠标|相机|音箱|数据线|投影|手表|电池|台灯|小夜灯|电动|电子|电脑|平板/],
@@ -490,6 +491,7 @@ wr('www/js/modules/shop_store.js', String.raw`// --- 店铺名匹配：商品放
         ['pkgdrink', /可乐|雪碧|汽水|[橙苹葡柚桃梨]汁|果汁|矿泉水|苏打水|气泡水|酸奶|牛奶|养乐多|椰子水|椰汁|运动饮料|能量饮料|饮料|啤酒|红牛|王老吉|凉茶|豆奶|燕麦奶|饮用水|纯净水|冰红茶|冰绿茶|东方树叶|茶π|无糖茶|瓶装|酒/],
         // 冲饮/茶包/姜茶这类是「买回去自己冲」的东西，去便利店，不去奶茶店
         ['brew',    /姜茶|姜枣茶|姜糖|红糖|冲饮|冲泡|茶包|袋泡|茶叶|花茶|养生茶|枸杞茶|红枣茶|桂圆茶|柚子茶|挂耳|速溶|咖啡粉|咖啡豆/],
+        ['light',   /轻食|沙拉|早午餐|brunch|wagas|能量碗|减脂餐|健身餐/i],
         ['milktea', /奶茶|奶盖|波波|啵啵|珍珠|芋泥|杨枝甘露|果茶|柠檬茶|多肉|红茶|绿茶|乌龙|茉莉|奶绿|甜筒|圣代|冰淇淋|柠檬水|冰沙|气泡茶|奶昔|茶(?!叶蛋)/],
         ['coffee',  /咖啡|拿铁|美式|卡布|摩卡|馥芮白|澳白|冷萃/],
         ['snack',   /零食|薯片|辣条|坚果|核桃|瓜子|巧克力|糖果|软糖|硬糖|棒棒糖|奶糖|水果糖|话梅|肉干|果冻|山楂|锅巴|爆米花|膨化|威化|海苔|鱿鱼丝|鸭脖|鸡爪|饼干|花生|开心果|腰果|蛋卷|牛轧糖|果脯|芒果干/],
@@ -498,7 +500,7 @@ wr('www/js/modules/shop_store.js', String.raw`// --- 店铺名匹配：商品放
         ['fruit',   /水果|苹果|香蕉|橙|西瓜|草莓|芒果|葡萄|榴莲|车厘子|果切|荔枝|蓝莓|橘|桃|梨|柚|哈密瓜|樱桃|菠萝|猕猴桃|火龙果/],
         // 「粉」「面」必须是吃的才算：拌粉/汤粉/米粉、拉面/拌面/牛肉面…；粉色、粉底、面霜、面膜都不算
         ['noodle',  /(?:拌|炒|汤|米|河|酸辣|肠|螺蛳|宽|凉|红薯|土豆|肉|鸡|鸭|牛|羊|鱼|骨|蛋)粉|粉丝|粉面|[拉刀拌炒汤牛肉热干凉担阳春油泼烩细宽米]面|面条|面片|馄饨|饺|米线|麻辣烫|螺蛳|冒菜|抄手|粿条/],
-        ['rice',    /饭|粥|煲|盖浇|便当|寿司|烧鸟|串|汤|肉|鸡|鱼|排骨|汉堡|披萨|薯条|炒|烧|蒸|虾|蛋|菜|锅|饼|包子|馒头|煎|烤|卤|套餐|鸭|牛|羊|猪|腿|翅/]
+        ['rice',    /餐(?!巾|具|垫|盘)|牛排|意面|意大利面|拌饭|火锅|烤肉|三文鱼|麦当劳|肯德基|汉堡王|必胜客|赛百味|塔斯汀|萨莉亚|饭|粥|煲|盖浇|便当|寿司|烧鸟|串|汤|肉|鸡|鱼|排骨|汉堡|披萨|薯条|炒|烧|蒸|虾|蛋|菜|锅|饼|包子|馒头|煎|烤|卤|套餐|鸭|牛|羊|猪|腿|翅/]
     ];
     // 店名 -> 店铺类型
     const SHOP_RULES = [
@@ -522,7 +524,7 @@ wr('www/js/modules/shop_store.js', String.raw`// --- 店铺名匹配：商品放
         flower: ['flower'], pill: ['pill'], gadget: ['gadget'], clothes: ['clothes'], gift: ['gift'],
         jewelry: ['jewelry', 'gift'], beauty: ['beauty'],
         store: ['snack', 'pkgdrink', 'brew', 'instant', 'fruit', 'bakery', 'general', 'gift', 'jewelry', 'beauty'],
-        restaurant: ['noodle', 'rice']
+        restaurant: ['noodle', 'rice', 'light']
     };
 
     function hash(s) { let h = 0; for (const ch of String(s)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; }
