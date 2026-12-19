@@ -1,0 +1,36 @@
+/* 快递面单卡片（普通快递）—— 白底纸质面单，夜间模式下也保持白色 */
+.exp-bubble {
+  box-sizing: border-box; width: 300px; max-width: 100%; margin: 0 8px;
+  background: #fff; color: #111; border-radius: 6px; overflow: hidden;
+  border: 1px solid rgba(0, 0, 0, .10);
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", "Microsoft YaHei", sans-serif;
+  line-height: 1.35; text-align: left; -webkit-text-size-adjust: none;
+}
+.exp-bubble * { box-sizing: border-box; }
+.exp-head { display: flex; align-items: center; gap: 8px; padding: 12px 12px 8px; }
+.exp-logo { width: 42px; height: 30px; flex: none; }
+.exp-brand { display: flex; flex-direction: column; }
+.exp-brand b { font-size: 20px; font-weight: 800; letter-spacing: 1px; line-height: 1.1; }
+.exp-brand i { font-size: 11px; font-weight: 700; font-style: italic; letter-spacing: .3px; }
+.exp-time { font-size: 11px; padding: 4px 12px 8px; border-bottom: 1.5px solid #111; }
+.exp-bar-h { margin: 10px 14px 0; height: 46px; }
+.exp-bar-h svg { width: 100%; height: 100%; display: block; }
+.exp-no { text-align: center; font-size: 15px; font-weight: 800; letter-spacing: 1px; padding: 6px 0 8px; border-bottom: 1.5px solid #111; font-variant-numeric: tabular-nums; }
+.exp-body { display: flex; align-items: stretch; }
+.exp-left { flex: 1; min-width: 0; }
+.exp-right { flex: none; width: 38px; margin: 14px 12px 14px 8px; }
+.exp-right svg { width: 100%; height: 100%; display: block; min-height: 170px; }
+.exp-row { display: flex; align-items: flex-start; gap: 10px; padding: 10px 8px 10px 12px; border-bottom: 1.5px solid #111; }
+.exp-hub { align-items: center; padding-top: 8px; padding-bottom: 8px; font-size: 13px; }
+.exp-hub b { font-weight: 800; }
+.exp-tag { flex: none; width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 800; border-radius: 50%; margin-top: 1px; }
+.exp-sq { border: 1.5px solid #111; border-radius: 2px; }
+.exp-dark { background: #222; color: #fff; }
+.exp-ring { border: 1.5px solid #111; }
+.exp-col { flex: 1; min-width: 0; }
+.exp-big { display: block; font-size: 15px; font-weight: 800; word-break: break-all; }
+.exp-col p { margin: 3px 0 0; font-size: 11px; color: #222; word-break: break-all; }
+.exp-col p.exp-phone { color: #555; }
+.exp-remark { padding: 10px 8px 12px 12px; font-size: 11px; }
+.exp-remark b { display: block; font-size: 13px; font-weight: 800; margin-bottom: 4px; }
+.exp-remark p { margin: 0; color: #222; }
