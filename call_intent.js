@@ -2,8 +2,14 @@
 // 由 call_intent_patch.js 追加到 www/js/modules/chat_ai.js 末尾，并在 AI 回复逐条处理时调用。
 (function () {
   // 在说要打电话 / 让你接电话
-  const SAY = /接(一下|下)?(我(的)?)?(电话|视频|语音)|我(这就|现在|马上|先)?(给你)?打(过去|给你|电话|视频|语音)|给你打(个|一个)?(电话|视频|语音)|打给你|拨(给你|过去)|(电话|视频|语音)(这就|马上)?(打)?(过去|过来)了/;
+  // 必须是「我」在打 / 让你接「我的」电话；单独一句「注意接电话」「快接电话」不算（可能是外卖、快递等第三方来电）
+  const SAY = /接(一下|下)?我(的)?(电话|视频|语音)|我(这就|现在|马上|先)?(给你)?打(过去|给你|电话|视频|语音)|给你打(个|一个)?(电话|视频|语音)|打给你|拨(给你|过去)|(电话|视频|语音)(这就|马上)?(打)?(过去|过来)了/;
   // 不算：否定 / 疑问 / 其实是在叫用户打给 Ta
+  // 放宽：不带「我」的「快接电话 / 接一下电话」也算，但句子要短，且不能带提醒、叙述、假设类的词
+  const LOOSE = /接(一下|下)?(电话|视频|语音)/;
+  const REMIND = /注意|留意|记得|别忘|提醒|小心|当心|等(着|会|下|一下)|待会|一会|可能|万一|如果|要是|有(人|个)?来电|来电|的电话|在接|正在接|刚接|没接|已经接|接了|接过|接到|接听/;
+  // 提到外卖 / 快递等第三方：多半是在提醒用户接别人的电话，不是 Ta 自己要打
+  const THIRD = /外卖|快递|骑手|外送|配送|送餐|送货|取件|跑腿|师傅|物业|门卫|保安|店家|商家|客服|司机|装修|维修/;
   const NOT = /不(要|用|想)?接|别接|没法接|接不了|不方便|[？?]|你.{0,5}(打给我|打过来|打来|给我打|拨给我)|(打给我|给我打|打过来给我)/;
 
   window.__callIntentCheck = function (item, chat, chatId, chatType) {
@@ -15,7 +21,8 @@
       if (!wrapped) return;
       const text = wrapped[1].replace(/<thinking>[\s\S]*?<\/thinking>/g, '');
       if (!text.trim() || /发起了(视频|语音)通话/.test(text)) return;
-      if (!SAY.test(text) || NOT.test(text)) return;
+      const said = SAY.test(text) || (text.length <= 30 && LOOSE.test(text) && !REMIND.test(text));
+      if (!said || NOT.test(text) || THIRD.test(text)) return;
       const type = /视频/.test(text) ? 'video' : 'voice';
       const scheduledAt = Date.now();
       setTimeout(function () {
