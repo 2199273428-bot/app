@@ -9,6 +9,8 @@
   const LOOSE = /接(一下|下)?(电话|视频|语音)/;
   const REMIND = /注意|留意|记得|别忘|提醒|小心|当心|等(着|会|下|一下)|待会|一会|可能|万一|如果|要是|有(人|个)?来电|来电|的电话|在接|正在接|刚接|没接|已经接|接了|接过|接到|接听/;
   // 提到外卖 / 快递等第三方：多半是在提醒用户接别人的电话，不是 Ta 自己要打
+  // 将来 / 愿望 / 假设：「晚点到酒店给你打电话」「明天打给你」「好想给你打电话」是以后的事，现在不弹
+  const FUTURE = /晚点|晚些|晚一点|待会|等会|等下|等一下|一会|稍后|稍晚|回头|之后|以后|改天|明天|明早|今晚|晚上|下次|有空|到了|到(酒店|家|公司|学校|宿舍|地方|那边|那儿|机场|站)|下(车|班|课|飞机)|上车|在路上|路上|回(去|家)|落地|等我|再(给你)?打|再打给你|会(给你)?打|得(给你)?打|想(给你)?打|准备|打算|能不能|可以(给你)?打|行不行/;
   const THIRD = /外卖|快递|骑手|外送|配送|送餐|送货|取件|跑腿|师傅|物业|门卫|保安|店家|商家|客服|司机|装修|维修/;
   const NOT = /不(要|用|想)?接|别接|没法接|接不了|不方便|[？?]|你.{0,5}(打给我|打过来|打来|给我打|拨给我)|(打给我|给我打|打过来给我)/;
 
@@ -21,7 +23,7 @@
       if (!wrapped) return;
       const text = wrapped[1].replace(/<thinking>[\s\S]*?<\/thinking>/g, '');
       if (!text.trim() || /发起了(视频|语音)通话/.test(text)) return;
-      const said = SAY.test(text) || (text.length <= 30 && LOOSE.test(text) && !REMIND.test(text));
+      const said = !FUTURE.test(text) && (SAY.test(text) || (text.length <= 30 && LOOSE.test(text) && !REMIND.test(text)));
       if (!said || NOT.test(text) || THIRD.test(text)) return;
       const type = /视频/.test(text) ? 'video' : 'voice';
       const scheduledAt = Date.now();
