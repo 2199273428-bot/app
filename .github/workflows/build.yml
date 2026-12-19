@@ -6539,6 +6539,12 @@ jobs:
       - name: Apply direct buy (pay on the spot) and store-only family card notice
         run: node direct_buy_patch.js
 
+      - name: Fix quote reply with nested brackets (quoting voice messages)
+        run: node quote_nested_patch.js
+
+      - name: Show timestamp divider when a time-gap note is inserted
+        run: node time_gap_divider_patch.js
+
       - name: Apply call intent fallback
         run: node call_intent_patch.js
 
