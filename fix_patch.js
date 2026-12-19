@@ -1300,3 +1300,36 @@ edit('www/js/modules/chat_ai_prompt.js', /prompt \+= `21\. 不要主动终止聊
     prompt += character.videoCallEnabled
         ? ('\n22. **通话规则（非常重要）**：想给' + character.myName + '打电话时，必须单独输出一条通话指令——视频：[' + character.realName + '向' + character.myName + '发起了视频通话]，语音：[' + character.realName + '向' + character.myName + '发起了语音通话]。系统收到指令后才会弹出来电界面，这才算真正打过去了。只在文字里说“我打给你了”“快接电话”“接一下电话”而没有输出指令，等于没有打。输出通话指令后本轮立刻结束，不要再写任何内容；在' + character.myName + '接听之前，不要当作对方已经接了（接通、拒接、未接听，系统都会另外告诉你）。更不要用“[' + character.realName + '的语音：…]”这种语音消息假装在通话——语音消息只是普通的聊天消息，不是通话。')
         : ('\n22. **通话规则**：你现在没有拨打电话的能力。不要说“接电话”“我打给你了”，也不要用语音消息假装在通话；想通话的话，可以用文字表达想听到对方的声音，让' + character.myName + '自己打给你。');`);
+
+// ===== 聊天列表预览 / 时间戳 / 卡片 不刷新 =====
+// 1) 回到聊天列表时一律重画一遍：之前只有部分操作会重画，删掉的消息（尤其是单条删除、撤回）会一直留在预览里，要等新消息覆盖。
+edit('www/js/ui.js', /if \(targetScreen\) targetScreen\.classList\.add\('active'\);/, m => m + String.raw`
+    if (targetId === 'chat-list-screen' && typeof renderChatList === 'function') { try { renderChatList(); } catch (e) {} }`);
+
+// 2) 新消息追加气泡时，时间戳要和上一条「真正的上一条」比，而不是固定拿历史里倒数第二条。
+//    AI 隔很久才回时会先插入一条「距离上次聊天…」提示，倒数第二条变成了这条提示，时间间隔算成 0，时间戳就不显示，退出再进（整页重绘）才出现。
+edit('www/js/modules/chat_render.js', /const prevMsg = history\[history\.length - 2\];/g,
+  () => 'const __ix = history.lastIndexOf(message); const prevMsg = __ix > 0 ? history[__ix - 1] : history[history.length - 2];');
+
+// 3) AI 回复结束后，当前正在看的聊天稳定地重绘一次（保持滚动位置）：时间戳、卡片等和整页重绘保持一致，不用退出再进。
+add('www/js/modules/chat_ai.js', String.raw`(function () {
+  if (typeof getAiReply !== 'function' || getAiReply.__refreshWrapped) return;
+  const orig = getAiReply;
+  let timer = 0;
+  const wrapped = async function (chatId, chatType) {
+    try { return await orig.apply(this, arguments); }
+    finally {
+      clearTimeout(timer);
+      timer = setTimeout(function () {
+        try {
+          if (typeof currentChatId === 'undefined' || currentChatId !== chatId || currentChatType !== chatType) return;
+          const room = document.getElementById('chat-room-screen');
+          if (!room || !room.classList.contains('active')) return;
+          if (typeof window.__rerenderKeepPosition === 'function') window.__rerenderKeepPosition();
+        } catch (e) {}
+      }, 120);
+    }
+  };
+  wrapped.__refreshWrapped = true;
+  getAiReply = wrapped;
+})();`);
