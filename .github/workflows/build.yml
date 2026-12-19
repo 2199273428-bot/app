@@ -4488,7 +4488,7 @@ jobs:
                 card.querySelector('#ext-req-notify-btn').addEventListener('click', async function() {
                   var ok = await requestSystemNotifyPermission();
                   if (typeof showToast === 'function') {
-                    showToast(ok ? '系统通知权限已开启' : '请在手机设置 → 小手机 → 通知中允许');
+                    showToast(ok ? '系统通知权限已开启' : '请在手机设置 → Morri： → 通知中允许');
                   }
                 });
 
@@ -6545,6 +6545,9 @@ jobs:
       - name: Show timestamp divider when a time-gap note is inserted
         run: node time_gap_divider_patch.js
 
+      - name: Moment notice name (remark, nickname, real name)
+        run: node moment_notice_name_patch.js
+
       - name: Apply call intent fallback
         run: node call_intent_patch.js
 
@@ -6558,7 +6561,7 @@ jobs:
           cat << 'EOF' > capacitor.config.json
           {
             "appId": "com.custom.miniphone",
-            "appName": "小手机",
+            "appName": "Morri：",
             "webDir": "www",
             "backgroundColor": "#1a1a1c",
             "server": {
