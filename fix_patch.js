@@ -444,12 +444,120 @@ add('www/css/settings.css', `.feature-card { position: relative; }
 .feature-card.is-on .fc-more { display: flex; }
 html[data-ui="dark"] .fc-more { background: #3a3d42; color: #e6e9ee; }`);
 
-// ---- 店铺名匹配（原 qzz 包的 shop_store.js；新包没有，补回来）
-if (!fs.existsSync('www/js/modules/shop_store.js')) {
-  wr('www/js/modules/shop_store.js', "// --- 店铺名匹配：商品放在什么店里卖，要和店的类型对得上 ---\n//   奶茶店(蜜雪冰城/茶百道…)只卖奶茶饮品；「xx商店/便利店」卖零食、瓶装饮料、泡面、水果、日用品等杂货，\n//   但不卖现做的饭；零食铺只卖零食；餐馆卖饭和面。同一件商品永远出现在同一家店。\n(function () {\n    const POOLS = {\n        milktea: ['蜜雪冰城', '茶百道', '古茗', '沪上阿姨', '霸王茶姬', '一点点', '喜茶', '奈雪的茶', '阿嬷手作茶铺', '鲜果摇摇茶', '茶里茶气', '半糖主义饮品'],\n        coffee:  ['瑞幸咖啡', '库迪咖啡', '山野咖啡·拾光店', '猫爪咖啡馆'],\n        store:   ['小确幸商店', '晴天便利商店', '夜猫子商行', '街角补给站', '木子家的小店', '喝了么优选', '全家便利店', '罗森便利店'],\n        snack:   ['嘎嘣脆零食铺', '馋嘴猫零食研究所', '小馋猫零食铺'],\n        fruit:   ['果然新鲜水果店', '甜心果切', '鲜果时光水果店'],\n        bakery:  ['麦香坊烘焙', '糖罐子甜品屋', '奶油小熊烘焙', '云朵蛋糕房', '雪域冰淇淋工坊'],\n        noodle:  ['毛大叔南昌拌粉', '老张记兰州拉面', '陈记潮汕牛肉粿条', '阿婆的小馄饨', '重庆小面·巷子里', '螺蛳粉研究所', '蜀香缘麻辣烫'],\n        rice:    ['黄焖鸡米饭·老店', '王姐家常小炒', '日日鲜寿司屋', '小确幸便当铺', '深夜食堂·烧鸟屋', '大碗饭堂', '隔壁老李盖浇饭'],\n        flower:  ['花间集花店', '晚风花坊', '一束光鲜花工作室'],\n        gadget:  ['极客岛数码', '电小二数码专营店', '咔哒键盘工坊', '像素森林数码'],\n        clothes: ['衣橱小姐·女装', '阿木潮牌店', '针织小铺', '好好穿衣服饰'],\n        pill:    ['同仁大药房·24h', '安心药房', '小白医药铺'],\n        gift:    ['拾光礼物工坊', '盲盒星球', '心动小物', '拾光礼品屋'],\n        general: ['小确幸杂货铺', '晴天百货', '街角补给站', '日常用品铺', '松果生活馆']\n    };\n    // 商品类别 -> 可以去哪些店铺池里挑（同一类别里再按名字稳定地挑一家）\n    const HOME = {\n        milktea: ['milktea'], coffee: ['coffee'], snack: ['store', 'snack'], pkgdrink: ['store'], instant: ['store'],\n        bakery: ['bakery'], fruit: ['fruit', 'store'], noodle: ['noodle'], rice: ['rice'],\n        flower: ['flower'], gadget: ['gadget'], clothes: ['clothes'], pill: ['pill'], gift: ['gift'], general: ['general']\n    };\n    // 商品名 -> 类别（越靠前越优先）\n    const ITEM_RULES = [\n        ['pill',    /药|维生素|感冒|口罩|创可贴|胶囊|冲剂|退烧|止痛/],\n        ['general', /面膜|牙膏|牙刷|纸巾|洗发|沐浴|毛巾|洗衣|垃圾袋|保温杯|雨伞|收纳|洗面奶|护手霜/],\n        ['flower',  /鲜花|花束|玫瑰|绿植|盆栽|向日葵|百合|康乃馨|郁金香|满天星|花(?!生|菜|椒|甲|胶|茶)/],\n        ['clothes', /衣|裙|裤|鞋|帽|袜|外套|围巾|卫衣|包包|手套|T恤/],\n        ['gadget',  /手机|耳机|充电|键盘|鼠标|相机|音箱|数据线|投影|手表|电池|台灯|小夜灯|电动|电子/],\n        ['gift',    /礼物|礼盒|玩偶|公仔|贺卡|摆件|香薰|挂件|盲盒|手办|钥匙扣/],\n        ['pkgdrink', /可乐|雪碧|汽水|[橙苹葡柚桃梨]汁|果汁|矿泉水|苏打水|气泡水|酸奶|牛奶|养乐多|椰子水|椰汁|运动饮料|能量饮料|饮料|啤酒|红牛|王老吉|凉茶|豆奶|燕麦奶|饮用水|纯净水|冰红茶|冰绿茶|东方树叶|茶π|无糖茶|瓶装|酒/],\n        ['milktea', /奶茶|奶盖|波波|啵啵|珍珠|芋泥|杨枝甘露|果茶|柠檬茶|多肉|红茶|绿茶|乌龙|茉莉|奶绿|甜筒|圣代|冰淇淋|柠檬水|冰沙|气泡茶|奶昔|茶(?!叶蛋)/],\n        ['coffee',  /咖啡|拿铁|美式|卡布|摩卡|馥芮白|澳白|冷萃/],\n        ['snack',   /零食|薯片|辣条|坚果|核桃|瓜子|巧克力|糖果|软糖|硬糖|棒棒糖|奶糖|水果糖|话梅|肉干|果冻|山楂|锅巴|爆米花|膨化|威化|海苔|鱿鱼丝|鸭脖|鸡爪|饼干|花生|开心果|腰果|蛋卷|牛轧糖|果脯|芒果干/],\n        ['instant', /方便面|泡面|自热|火腿肠|饭团|三明治|关东煮|茶叶蛋|速食|麦片|罐头|卤蛋|豆干|香肠/],\n        ['bakery',  /蛋糕|面包|甜点|甜品|可颂|泡芙|马卡龙|布丁|吐司|曲奇|蛋挞|慕斯|提拉米苏|甜甜圈|华夫|司康|贝果|烘焙|千层/],\n        ['fruit',   /水果|苹果|香蕉|橙|西瓜|草莓|芒果|葡萄|榴莲|车厘子|果切|荔枝|蓝莓|橘|桃|梨|柚|哈密瓜|樱桃|菠萝|猕猴桃|火龙果/],\n        ['noodle',  /粉|面|馄饨|饺|米线|麻辣烫|螺蛳|冒菜|抄手/],\n        ['rice',    /饭|粥|煲|盖浇|便当|寿司|烧鸟|串|汤|肉|鸡|鱼|排骨|汉堡|披萨|薯条|炒|烧|蒸|虾|蛋|菜|锅|饼|包子|馒头|煎|烤|卤|套餐|鸭|牛|羊|猪|腿|翅/]\n    ];\n    // 店名 -> 店铺类型\n    const SHOP_RULES = [\n        ['milktea', /蜜雪|茶百道|古茗|沪上阿姨|霸王茶姬|一点点|喜茶|奈雪|茶铺|茶饮|茶坊|奶茶|摇摇茶|半糖|茶/],\n        ['coffee',  /咖啡|coffee|cafe|瑞幸|库迪/i],\n        ['snack',   /零食|零嘴|坚果/],\n        ['fruit',   /水果|果切/],\n        ['bakery',  /烘焙|蛋糕|面包|甜品|冰淇淋|甜点|糕点/],\n        ['flower',  /花店|花坊|鲜花|花间/],\n        ['pill',    /药房|药店|医药/],\n        ['gadget',  /数码|键盘|电器/],\n        ['clothes', /服饰|女装|男装|潮牌|针织|衣橱/],\n        ['gift',    /礼物|盲盒|小物|礼品/],\n        ['store',   /商店|便利|超市|商行|杂货|百货|小卖部|补给站|生活馆|小店|优选|日用品/]\n    ];\n    // 每种店铺类型接受哪些商品类别\n    const ACCEPTS = {\n        milktea: ['milktea'], coffee: ['coffee', 'bakery'], snack: ['snack', 'pkgdrink'], fruit: ['fruit'], bakery: ['bakery'],\n        flower: ['flower'], pill: ['pill'], gadget: ['gadget'], clothes: ['clothes'], gift: ['gift'],\n        store: ['snack', 'pkgdrink', 'instant', 'fruit', 'bakery', 'general', 'gift'],\n        restaurant: ['noodle', 'rice']\n    };\n\n    function hash(s) { let h = 0; for (const ch of String(s)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; }\n    function classifyItem(name) {\n        const n = String(name || '');\n        for (const [c, re] of ITEM_RULES) if (re.test(n)) return c;\n        return 'general';\n    }\n    function classifyShop(name) {\n        const n = String(name || '');\n        for (const [c, re] of SHOP_RULES) if (re.test(n)) return c;\n        return 'restaurant';\n    }\n    function pickShop(itemName) {\n        const cat = classifyItem(itemName);\n        const homes = HOME[cat] || ['general'];\n        const h = hash(itemName);\n        const pool = POOLS[homes[h % homes.length]];\n        return pool[(h >>> 3) % pool.length];\n    }\n    // given 是 AI / 数据里已经给的店名：对得上就用，对不上（奶茶店卖零食、零食店卖饭）就换成合适的店\n    function resolveShop(itemName, given) {\n        const g = String(given || '').trim();\n        if (g) {\n            const accepted = ACCEPTS[classifyShop(g)] || [];\n            if (accepted.includes(classifyItem(itemName))) return g;\n        }\n        return pickShop(itemName);\n    }\n    window.ShopStore = { POOLS, classifyItem, classifyShop, pickShop, resolveShop };\n})();\n");
-}
+// ---- 店铺名匹配（商品要和店的类型对得上）
+// 底包自带的 shop_store.js 规则太粗：名字里有个「粉」「面」就当成拌粉/面馆，有个「茶」就当成奶茶店，
+// 所以不管底包有没有，这里都用修正版整个覆盖（耳钉→饰品店，姜茶→便利店，粉底/面霜→美妆店）。
+wr('www/js/modules/shop_store.js', String.raw`// --- 店铺名匹配：商品放在什么店里卖，要和店的类型对得上 ---
+//   奶茶店(蜜雪冰城/茶百道…)只卖奶茶饮品；「xx商店/便利店」卖零食、瓶装饮料、冲饮、泡面、水果、日用品等杂货，
+//   但不卖现做的饭；零食铺只卖零食；餐馆卖饭和面；饰品、美妆各有自己的店。同一件商品永远出现在同一家店。
+//   规则顺序很重要：越具体的类别越靠前，「粉」「面」「茶」这种单字只在前面都没命中时才轮到。
+(function () {
+    const POOLS = {
+        milktea: ['蜜雪冰城', '茶百道', '古茗', '沪上阿姨', '霸王茶姬', '一点点', '喜茶', '奈雪的茶', '阿嬷手作茶铺', '鲜果摇摇茶', '茶里茶气', '半糖主义饮品'],
+        coffee:  ['瑞幸咖啡', '库迪咖啡', '山野咖啡·拾光店', '猫爪咖啡馆'],
+        store:   ['小确幸商店', '晴天便利商店', '夜猫子商行', '街角补给站', '木子家的小店', '喝了么优选', '全家便利店', '罗森便利店'],
+        snack:   ['嘎嘣脆零食铺', '馋嘴猫零食研究所', '小馋猫零食铺'],
+        fruit:   ['果然新鲜水果店', '甜心果切', '鲜果时光水果店'],
+        bakery:  ['麦香坊烘焙', '糖罐子甜品屋', '奶油小熊烘焙', '云朵蛋糕房', '雪域冰淇淋工坊'],
+        noodle:  ['毛大叔南昌拌粉', '老张记兰州拉面', '陈记潮汕牛肉粿条', '阿婆的小馄饨', '重庆小面·巷子里', '螺蛳粉研究所', '蜀香缘麻辣烫'],
+        rice:    ['黄焖鸡米饭·老店', '王姐家常小炒', '日日鲜寿司屋', '小确幸便当铺', '深夜食堂·烧鸟屋', '大碗饭堂', '隔壁老李盖浇饭'],
+        flower:  ['花间集花店', '晚风花坊', '一束光鲜花工作室'],
+        gadget:  ['极客岛数码', '电小二数码专营店', '咔哒键盘工坊', '像素森林数码'],
+        clothes: ['衣橱小姐·女装', '阿木潮牌店', '针织小铺', '好好穿衣服饰'],
+        pill:    ['同仁大药房·24h', '安心药房', '小白医药铺'],
+        gift:    ['拾光礼物工坊', '盲盒星球', '心动小物', '拾光礼品屋'],
+        jewelry: ['小桃饰品店', '星野饰品集合店', '月光首饰铺', '猫眼石饰品屋'],
+        beauty:  ['橘子美妆小铺', '悦己美妆集合店', '小满护肤研究所'],
+        general: ['小确幸杂货铺', '晴天百货', '街角补给站', '日常用品铺', '松果生活馆']
+    };
+    // 商品类别 -> 可以去哪些店铺池里挑（同一类别里再按名字稳定地挑一家）
+    const HOME = {
+        milktea: ['milktea'], coffee: ['coffee'], snack: ['store', 'snack'], pkgdrink: ['store'], brew: ['store'], instant: ['store'],
+        bakery: ['bakery'], fruit: ['fruit', 'store'], noodle: ['noodle'], rice: ['rice'],
+        flower: ['flower'], gadget: ['gadget'], clothes: ['clothes'], pill: ['pill'], gift: ['gift'],
+        jewelry: ['jewelry'], beauty: ['beauty'], general: ['general']
+    };
+    // 商品名 -> 类别（越靠前越优先）
+    const ITEM_RULES = [
+        ['pill',    /药|维生素|感冒|口罩|创可贴|胶囊|冲剂|退烧|止痛/],
+        ['jewelry', /耳钉|耳环|耳饰|耳坠|耳夹|耳线|项链|吊坠|手链|手镯|手串|脚链|戒指|指环|发夹|发圈|发饰|发卡|发箍|发带|发绳|头绳|头饰|鲨鱼夹|抓夹|饰品|首饰|胸针|银饰|金饰|珠宝/],
+        ['beauty',  /口红|唇釉|唇膏|唇彩|润唇|粉底|散粉|粉饼|气垫|腮红|眼影|睫毛|眉笔|眼线|高光|修容|定妆|香水|香氛|面霜|精华|防晒|护肤|化妆|美妆|指甲油|美甲|卸妆|乳液|爽肤水|身体乳/],
+        ['general', /面膜|牙膏|牙刷|纸巾|洗发|沐浴|毛巾|洗衣|垃圾袋|保温杯|雨伞|收纳|洗面奶|护手霜|钱包|书包|背包|腰包|水杯|马克杯|玻璃杯|眼罩|枕头|文具|笔记本(?!电脑)|手帐|贴纸/],
+        ['flower',  /鲜花|花束|玫瑰|绿植|盆栽|向日葵|百合|康乃馨|郁金香|满天星|花(?!生|菜|椒|甲|胶|茶)/],
+        ['clothes', /衣|裙|裤|鞋|帽|袜|外套|围巾|卫衣|包包|手套|T恤/],
+        ['gadget',  /手机|耳机|充电|键盘|鼠标|相机|音箱|数据线|投影|手表|电池|台灯|小夜灯|电动|电子|电脑|平板/],
+        ['gift',    /礼物|礼盒|玩偶|公仔|贺卡|摆件|香薰|蜡烛|挂件|盲盒|手办|钥匙扣/],
+        ['pkgdrink', /可乐|雪碧|汽水|[橙苹葡柚桃梨]汁|果汁|矿泉水|苏打水|气泡水|酸奶|牛奶|养乐多|椰子水|椰汁|运动饮料|能量饮料|饮料|啤酒|红牛|王老吉|凉茶|豆奶|燕麦奶|饮用水|纯净水|冰红茶|冰绿茶|东方树叶|茶π|无糖茶|瓶装|酒/],
+        // 冲饮/茶包/姜茶这类是「买回去自己冲」的东西，去便利店，不去奶茶店
+        ['brew',    /姜茶|姜枣茶|姜糖|红糖|冲饮|冲泡|茶包|袋泡|茶叶|花茶|养生茶|枸杞茶|红枣茶|桂圆茶|柚子茶|挂耳|速溶|咖啡粉|咖啡豆/],
+        ['milktea', /奶茶|奶盖|波波|啵啵|珍珠|芋泥|杨枝甘露|果茶|柠檬茶|多肉|红茶|绿茶|乌龙|茉莉|奶绿|甜筒|圣代|冰淇淋|柠檬水|冰沙|气泡茶|奶昔|茶(?!叶蛋)/],
+        ['coffee',  /咖啡|拿铁|美式|卡布|摩卡|馥芮白|澳白|冷萃/],
+        ['snack',   /零食|薯片|辣条|坚果|核桃|瓜子|巧克力|糖果|软糖|硬糖|棒棒糖|奶糖|水果糖|话梅|肉干|果冻|山楂|锅巴|爆米花|膨化|威化|海苔|鱿鱼丝|鸭脖|鸡爪|饼干|花生|开心果|腰果|蛋卷|牛轧糖|果脯|芒果干/],
+        ['instant', /方便面|泡面|自热|火腿肠|饭团|三明治|关东煮|茶叶蛋|速食|麦片|罐头|卤蛋|豆干|香肠/],
+        ['bakery',  /蛋糕|面包|甜点|甜品|可颂|泡芙|马卡龙|布丁|吐司|曲奇|蛋挞|慕斯|提拉米苏|甜甜圈|华夫|司康|贝果|烘焙|千层/],
+        ['fruit',   /水果|苹果|香蕉|橙|西瓜|草莓|芒果|葡萄|榴莲|车厘子|果切|荔枝|蓝莓|橘|桃|梨|柚|哈密瓜|樱桃|菠萝|猕猴桃|火龙果/],
+        // 「粉」「面」必须是吃的才算：拌粉/汤粉/米粉、拉面/拌面/牛肉面…；粉色、粉底、面霜、面膜都不算
+        ['noodle',  /(?:拌|炒|汤|米|河|酸辣|肠|螺蛳|宽|凉|红薯|土豆|肉|鸡|鸭|牛|羊|鱼|骨|蛋)粉|粉丝|粉面|[拉刀拌炒汤牛肉热干凉担阳春油泼烩细宽米]面|面条|面片|馄饨|饺|米线|麻辣烫|螺蛳|冒菜|抄手|粿条/],
+        ['rice',    /饭|粥|煲|盖浇|便当|寿司|烧鸟|串|汤|肉|鸡|鱼|排骨|汉堡|披萨|薯条|炒|烧|蒸|虾|蛋|菜|锅|饼|包子|馒头|煎|烤|卤|套餐|鸭|牛|羊|猪|腿|翅/]
+    ];
+    // 店名 -> 店铺类型
+    const SHOP_RULES = [
+        ['milktea', /蜜雪|茶百道|古茗|沪上阿姨|霸王茶姬|一点点|喜茶|奈雪|茶铺|茶饮|茶坊|奶茶|摇摇茶|半糖|茶/],
+        ['coffee',  /咖啡|coffee|cafe|瑞幸|库迪/i],
+        ['snack',   /零食|零嘴|坚果/],
+        ['fruit',   /水果|果切/],
+        ['bakery',  /烘焙|蛋糕|面包|甜品|冰淇淋|甜点|糕点/],
+        ['flower',  /花店|花坊|鲜花|花间/],
+        ['pill',    /药房|药店|医药/],
+        ['gadget',  /数码|键盘|电器/],
+        ['clothes', /服饰|女装|男装|潮牌|针织|衣橱/],
+        ['jewelry', /饰品|首饰|珠宝|银饰/],
+        ['beauty',  /美妆|护肤|化妆/],
+        ['gift',    /礼物|盲盒|小物|礼品/],
+        ['store',   /商店|便利|超市|商行|杂货|百货|小卖部|补给站|生活馆|小店|优选|日用品|日常用品|用品铺/]
+    ];
+    // 每种店铺类型接受哪些商品类别（杂货/百货店什么都能卖一点，但不卖现做的饭）
+    const ACCEPTS = {
+        milktea: ['milktea'], coffee: ['coffee', 'bakery'], snack: ['snack', 'pkgdrink'], fruit: ['fruit'], bakery: ['bakery'],
+        flower: ['flower'], pill: ['pill'], gadget: ['gadget'], clothes: ['clothes'], gift: ['gift'],
+        jewelry: ['jewelry', 'gift'], beauty: ['beauty'],
+        store: ['snack', 'pkgdrink', 'brew', 'instant', 'fruit', 'bakery', 'general', 'gift', 'jewelry', 'beauty'],
+        restaurant: ['noodle', 'rice']
+    };
+
+    function hash(s) { let h = 0; for (const ch of String(s)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; }
+    function classifyItem(name) {
+        const n = String(name || '');
+        for (const [c, re] of ITEM_RULES) if (re.test(n)) return c;
+        return 'general';
+    }
+    function classifyShop(name) {
+        const n = String(name || '');
+        for (const [c, re] of SHOP_RULES) if (re.test(n)) return c;
+        return 'restaurant';
+    }
+    function pickShop(itemName) {
+        const cat = classifyItem(itemName);
+        const homes = HOME[cat] || ['general'];
+        const h = hash(itemName);
+        const pool = POOLS[homes[h % homes.length]];
+        return pool[(h >>> 3) % pool.length];
+    }
+    // given 是 AI / 数据里已经给的店名：对得上就用，对不上（奶茶店卖零食、零食店卖饭）就换成合适的店
+    function resolveShop(itemName, given) {
+        const g = String(given || '').trim();
+        if (g) {
+            const accepted = ACCEPTS[classifyShop(g)] || [];
+            if (accepted.includes(classifyItem(itemName))) return g;
+        }
+        return pickShop(itemName);
+    }
+    window.ShopStore = { POOLS, classifyItem, classifyShop, pickShop, resolveShop };
+})();`);
 edit('www/js/modules/shop.js', /const shop = it\.shop \|\| pick\(SHOP_SHOPS, 0\);/, () => "const shop = (window.ShopStore ? window.ShopStore.resolveShop(it.name, it.shop) : (it.shop || pick(SHOP_SHOPS, 0)));");
-edit('www/index.html', /(<script src="js\/modules\/shop\.js"><\/script>)/, (m) => '<script src="js/modules/shop_store.js"></script>\n    ' + m);
+if (!/js\/modules\/shop_store\.js/.test(fs.readFileSync('www/index.html', 'utf8'))) {
+  edit('www/index.html', /(<script src="js\/modules\/shop\.js"><\/script>)/, (m) => '<script src="js/modules/shop_store.js"></script>\n    ' + m);
+}
 
 // ---- 陪伴页面：改成黑白（粉色全部转成灰阶；饱和的强调色变成深灰黑）
 {
@@ -1184,3 +1292,11 @@ const __saveDataOnce = async () => {
 // ===== 点引用块 → 「定位到原文位置」→ 跳到原消息（原文再早也会自动加载历史）；脚本在 quote_jump.js =====
 add('www/js/chat.js', fs.readFileSync(__dirname + '/quote_jump.js', 'utf8'));
 
+
+// ===== 通话规则：AI 想打电话必须输出通话指令（系统才会弹出来电界面）=====
+// 现象：AI 只在文字里说「快接电话」，没有输出指令，于是没有来电界面，AI 又当作用户已经接了、用语音消息假装通话。
+// 这里往主聊天提示词最后补一条规则：没指令=没打；发出指令后等系统告知接通/拒接/未接；语音消息不是通话；没开通话功能时也别假装能打。
+edit('www/js/modules/chat_ai_prompt.js', /prompt \+= `21\. 不要主动终止聊天进程[^`]*`;/, m => m + String.raw`
+    prompt += character.videoCallEnabled
+        ? ('\n22. **通话规则（非常重要）**：想给' + character.myName + '打电话时，必须单独输出一条通话指令——视频：[' + character.realName + '向' + character.myName + '发起了视频通话]，语音：[' + character.realName + '向' + character.myName + '发起了语音通话]。系统收到指令后才会弹出来电界面，这才算真正打过去了。只在文字里说“我打给你了”“快接电话”“接一下电话”而没有输出指令，等于没有打。输出通话指令后本轮立刻结束，不要再写任何内容；在' + character.myName + '接听之前，不要当作对方已经接了（接通、拒接、未接听，系统都会另外告诉你）。更不要用“[' + character.realName + '的语音：…]”这种语音消息假装在通话——语音消息只是普通的聊天消息，不是通话。')
+        : ('\n22. **通话规则**：你现在没有拨打电话的能力。不要说“接电话”“我打给你了”，也不要用语音消息假装在通话；想通话的话，可以用文字表达想听到对方的声音，让' + character.myName + '自己打给你。');`);
