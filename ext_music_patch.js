@@ -799,6 +799,11 @@
   // ------------------------------------------------------------
   function formatSpecialChatListPreview(msg) {
     if (!msg) return '';
+    // 转账 / 亲属卡的「待接收 / 已过期」提示：列表里直接显示这行字，不再简写成 [转账]
+    if (typeof msg.id === 'string' && msg.id.indexOf('msg_pc_') === 0 && msg.id.indexOf('msg_pc_ctx_') !== 0) {
+      var __pc = /^\[system-display:([\s\S]*)\]$/.exec(String(msg.content || '').trim());
+      if (__pc && __pc[1].trim()) return __pc[1].trim();
+    }
     if (msg.musicTogether) return '[邀请你一起听]';
     if (msg.musicShare) return '[音乐]';
     if (msg.forwardCard) return '[聊天记录]';
@@ -848,6 +853,7 @@
         var m = ch.history[i];
         if (!m || m.isHidden || m.hideInChat || m.isMusicMemory) continue;
         if (m.role === 'system' && /^\[system:/i.test(String(m.content || ''))) continue;
+        if (typeof m.id === 'string' && m.id.indexOf('msg_pc_ctx_') === 0) continue;   // 给 AI 看的隐藏说明，列表里跳过
         targetLabel = formatSpecialChatListPreview(m);
         break;
       }
