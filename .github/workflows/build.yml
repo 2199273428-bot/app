@@ -5322,7 +5322,7 @@ jobs:
               var PANEL_ONLY_LABELS = [
                 '重回', '相册', '识图', '语音', '转账', '礼物', '剧情', '日记',
                 '管理', 'TA相册', '捕获', '隔空投送', '商城', '通话', '日历', '健康',
-                '红包', '存档', '文件', '发送定位', '名片', '投票', '问卷', '暂停'
+                '红包', '存档', '文件', '发送定位', '名片', '投票', '问卷', '暂停', '相遇'
               ];
 
               function ensureCustomMenuBtnNode(panel) {
@@ -5350,6 +5350,7 @@ jobs:
                   var label = nameEl ? nameEl.textContent.trim() : (el.textContent || '').trim();
                   if (!label || label === CUSTOM_MENU_LABEL || el.id === 'ext-panel-customize-btn') return;
                   if (PANEL_ONLY_LABELS.indexOf(label) < 0) return;
+                  if (label === '相遇' && typeof currentChatType !== 'undefined' && currentChatType === 'group') return;
                   var iconEl = el.querySelector('.expansion-item-icon');
                   var iconHtml = iconEl ? iconEl.innerHTML : '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/></svg>';
                   foundMap.set(label, { key: label, label: label, iconHtml: iconHtml, el: el });
@@ -5889,6 +5890,7 @@ jobs:
                 bindGlobalCustomMenuTrigger();
                 if (typeof window.setupCalendarFeature === 'function') try { window.setupCalendarFeature(); } catch (e) {}
                 if (typeof window.setupHealthFeature === 'function') try { window.setupHealthFeature(); } catch (e) {}
+                if (typeof window.setupOfflineTheaterFeature === 'function' && !(typeof currentChatType !== 'undefined' && currentChatType === 'group')) try { window.setupOfflineTheaterFeature(); } catch (e) {}
                 var panel = document.getElementById('chat-expansion-panel');
                 var grid = panel ? panel.querySelector('.expansion-grid') : null;
                 if (!panel || !grid) return;
@@ -6553,6 +6555,9 @@ jobs:
 
       - name: Apply time hint dedupe
         run: node timegap_dedupe_patch.js
+
+      - name: Add 相遇 (offline theater) and 预设 (tavern presets) from qqd
+        run: node meet_preset_patch.js
 
       - name: Initialize Capacitor iOS Project
         run: |
