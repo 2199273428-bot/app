@@ -1702,6 +1702,7 @@ jobs:
                 notes.push('【分享个人名片指令】：想把认识的朋友、同事或新角色推荐给对方加好友时，单独发一条：@@CARD|对方网名|性格与身份简介|开场招呼语@@');
                 notes.push('【发送文件指令】：想发文档、代码、笔记、备忘清单等文件给对方时，单独发一条：@@FILE|文件名.后缀|文件内容@@');
                 if (typeof window.healthPromptText === 'function') { var ht = window.healthPromptText(chat); if (ht) notes.push(ht); }
+                if (typeof window.mcpPromptText === 'function') { try { var mpt = window.mcpPromptText(chat); if (mpt) notes.push(mpt); } catch (e) {} }
                 if (typeof window.phoneStatusPromptText === 'function') { try { var pst = window.phoneStatusPromptText(chat); if (pst) notes.push(pst); } catch (e) {} }
                 notes.push('【健康记录指令】：单独发 @@HEALTH|经期开始|YYYY-MM-DD@@ 或 @@HEALTH|经期结束|YYYY-MM-DD@@ 或 @@HEALTH|吃药|药名@@');
                 if (typeof window.calendarPromptText === 'function') { var ct = window.calendarPromptText(chat); if (ct) notes.push(ct); }
@@ -6564,6 +6565,9 @@ jobs:
 
       - name: Make AI phone calls context-aware
         run: node call_flex_patch.js
+
+      - name: Add MCP (更多 page entry, per-character switch, tool calling)
+        run: node mcp_patch.js
 
       - name: Initialize Capacitor iOS Project
         run: |
