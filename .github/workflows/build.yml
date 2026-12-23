@@ -6559,6 +6559,12 @@ jobs:
       - name: Add 相遇 (offline theater) and 预设 (tavern presets) from qqd
         run: node meet_preset_patch.js
 
+      - name: Fix kaomoji shown as bilingual and capture screenshot hang
+        run: node kaomoji_capture_patch.js
+
+      - name: Make AI phone calls context-aware
+        run: node call_flex_patch.js
+
       - name: Initialize Capacitor iOS Project
         run: |
           npm init -y
