@@ -6569,6 +6569,9 @@ jobs:
       - name: Add MCP (更多 page entry, per-character switch, tool calling)
         run: node mcp_patch.js
 
+      - name: Remove placeholder Calendar entry from More page
+        run: node remove_more_calendar_patch.js
+
       - name: Initialize Capacitor iOS Project
         run: |
           npm init -y
