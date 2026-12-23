@@ -27,6 +27,7 @@
     function parseBody(text, ctype, id) {
         text = String(text || '').trim();
         if (!text) return null;
+        if (/^</.test(text)) throw new Error('这个地址返回的是网页，不是 MCP 接口。请填设置页保存后给你的「MCP 链接」，不是网站首页。');
         if (/event-stream/i.test(ctype || '') || /^(event|data):/m.test(text) && !/^[{\[]/.test(text)) {
             let found = null;
             text.split(/\r?\n\r?\n/).forEach(block => {
